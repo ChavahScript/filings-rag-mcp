@@ -222,3 +222,4 @@ In order:
 11. Give the sources of the planning figures, relabel the hygiene and planted-bug sections, and settle ties and escapes in the tests
 12. Complete the published interface: every name the tests call, the schema, the eval.toml layout and the retry classifiers
 13. Add the log of the review and its fixes (this entry)
+14. Write the home-path rule of H2 as a pattern that does not match its own text
