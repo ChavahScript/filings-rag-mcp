@@ -778,7 +778,7 @@ The mean input and output tokens per request:
 - An attempt costs `claude_request_usd` of the usage it reported: its input, output, cache-read and cache-write tokens, each at its price in section 1 (no cache tokens are expected).
 - The Haiku rate card is chosen per attempt by its prompt tokens, which are its input, cache-read and cache-write tokens together: up to 100,000 gives the lower prices.
 - A request costs the sum of its attempts (section 15). That is its row's `cost_usd`.
-- Cost per 1,000 = the mean request cost over the requests that succeeded × 1,000, at list price.
+- Cost per 1,000 = the mean request cost over the requests that succeeded × 1,000, at list price, retried attempts included.
 - A Batch API line = the same × 0.5. It is computed, not run.
 
 **Nemotron.** The wall-clock hours of the run, from the first request sent to the last response ended, × $0.8048 ÷ the number of questions × 1,000.
@@ -1266,7 +1266,7 @@ A repeat of a failed run (section 13) is named `<run>-repeat`, for example `--ru
 | `citation_correct`, `no_valid_citation`, `citation_correct_among_correct` | object | `value`, a fraction, and `n`, its denominator (section 12.3) |
 | `latency_s` | object | `ttfa_p50`, `ttfa_p90`, `total_p50` and `total_p90` in seconds, and `n` (section 12.4) |
 | `tokens_mean` | object | `input` and `output` (section 12.5) |
-| `cost_per_1000_usd` | object | `list`; `batch`, `null` for Nemotron; `basis`, a string (section 12.6) |
+| `cost_per_1000_usd` | object | `list`; `batch`, `null` for Nemotron; `basis`, a string (section 12.6). For Claude both figures include retried attempts, and `basis` is "list price, from the usage of every attempt, including retried attempts" |
 | `latency_where`, `gpu_clocks` | string | as in `comparison.json`; `gpu_clocks` in the Nemotron entries only |
 | `retrieval` | object | `single` and `shared`, each with `recall_at_10` and `mrr_at_10` of the fused list; `recall_at`, in which `fused`, `vector` and `fulltext` each map `"1"`, `"3"`, `"5"` and `"10"` to the mean page recall; and `n` (section 12.2) |
 | `main_comparison` | object | the object of `comparison.json` (section 18) |
@@ -1284,7 +1284,7 @@ A repeat of a failed run (section 13) is named `<run>-repeat`, for example `--ru
   2. The table. Its header is `| Run | Configuration | Accuracy [95 % interval] | Citations correct | Total time p50 / p90 | Cost per 1,000 questions |`, then `|---|---|---|---|---|---|`, then one row per entry of `runs`, in order, with the cells `` `<setting>/<run>` ``, `label`, accuracy, citations, time and cost.
   3. One line for each of `single` and `shared` that `retrieval` holds, in that order: ``Retrieval, `<setting>` setting: page recall@10 <recall_at_10>, MRR@10 <mrr_at_10>.`` This paragraph is left out if `retrieval` holds neither.
   4. The grader: `The grader agrees with the numeric checker on <agree> of <n> single-number answers (<value>).` If `grader_checks.blind_agreement` is `null`, the sentence of section 11.3 follows ("The grader was checked against the deterministic numeric checker on the 52 single-number questions only. The planned blind check of answers by a person was not done, so the grader is not validated on the other questions."); otherwise ` It agrees with the owner's blind labels on <agree> of <n> items (<value>).`
-  5. The line "Times are taken where each engine runs: Nemotron's on the GPU host, Claude's from the Mac over the internet (SPEC 12.4). Costs: Claude's at list price, Nemotron's from GPU hours (SPEC 12.6)."
+  5. The line "Times are taken where each engine runs: Nemotron's on the GPU host, Claude's from the Mac over the internet (SPEC 12.4). Costs: Claude's at list price, including retried attempts; Nemotron's from GPU hours (SPEC 12.6)."
 - **Formats.** A fraction x is written `format(100 * x, ".1f") + " %"`, and an interval of fractions as `"[" + format(100 * lo, ".1f") + ", " + format(100 * hi, ".1f") + "]"`.
   - Accuracy: the value, a space, the interval `ci95`, then `, <correct> of <n>`, for example `60.0 % [52.0, 67.5], 90 of 150`.
   - Citations: the value of `citation_correct`, then ` of <n>`.
@@ -1372,7 +1372,7 @@ Every figure comes from `results/summary.json` (section 17). In `comparison.json
 
 In `main_comparison`, `verdict` is one of `passes`, `inferior`, `inconclusive`, `inconclusive (grader)` and `no verdict`; `verdict_text` is the whole text reported, from section 13: the provisional prefix if any, the wording, the repeat ending if any, and the sentence of each disclosed check. An `inferior` verdict's wording begins "Nemotron is worse by more than 10 points: …". `favouring_nemotron` holds the difference, intervals and verdict of the intervals under the imputation favouring Nemotron; `grader_agreement` holds d and its Newcombe interval for each check, with `disclosed` true when it is disclosed next to the verdict.
 
-There is one entry in `engines` per run of the `single` setting. `batch` is `null` for Nemotron. `latency_where` is "from the Mac over the internet to the API, 8 requests in flight" for the Claude runs, and `gpu_clocks` is only in the Nemotron entries.
+There is one entry in `engines` per run of the `single` setting. `batch` is `null` for Nemotron. For the Claude runs, `latency_where` is "from the Mac over the internet to the API, 8 requests in flight", and `cost_per_1000_usd.basis` is the Claude basis of section 17, which says that the figures include retried attempts. `gpu_clocks` is only in the Nemotron entries.
 
 **`site-export/traces/<financebench_id>.json`**, for three questions fixed before any run: `financebench_id_01028` (domain-relevant), `financebench_id_10130` (metrics-generated, two evidence items) and `financebench_id_00299` (novel-generated). They are chosen with `rng = random.Random(20261215)`: for each question type in sorted order, the id at index ⌊rng.random() × count⌋ of that type's ids in file order. Each file:
 

@@ -641,7 +641,7 @@ Retrieval, `single` setting: page recall@10 0.873, MRR@10 0.712.
 
 The grader agrees with the numeric checker on 48 of 52 single-number answers (92.3 %). The grader was checked against the deterministic numeric checker on the 52 single-number questions only. The planned blind check of answers by a person was not done, so the grader is not validated on the other questions.
 
-Times are taken where each engine runs: Nemotron's on the GPU host, Claude's from the Mac over the internet (SPEC 12.4). Costs: Claude's at list price, Nemotron's from GPU hours (SPEC 12.6).
+Times are taken where each engine runs: Nemotron's on the GPU host, Claude's from the Mac over the internet (SPEC 12.4). Costs: Claude's at list price, including retried attempts; Nemotron's from GPU hours (SPEC 12.6).
 ```
 
 | # | Check | Pass |
