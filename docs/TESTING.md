@@ -250,6 +250,13 @@ Question: What was revenue? {passages}
 | T10.16 | `answer_one` for `claude-haiku-5-5` with a fake client whose stream starts with a `message.model` of `"claude-sonnet-5-5"`; of `"claude-haiku-5-5-20261001"`; of `"claude-haiku-5-5-latest"`. And `run_requests` with `run_config(load_eval(), "nemotron-off")`, the fake server of T10.12, and a fake stream whose second chunk has `"model": "other"` | `error` with the reason `model_mismatch`, after 1 attempt; `answered`; `error`, `model_mismatch`. The `run_requests` row is `error`, `model_mismatch`, after 1 attempt |
 | T10.17 | `consume_stream`, framed as T10.2, with a thinking block only, then `stop_reason` `"max_tokens"` | status `no_answer`, flagged `truncated`, not queued for grading |
 | T10.18 | `run_config(load_eval(), name)` for the seven runs of SPEC 23.3, and for `nemotron-off-repeat` and `haiku-1-repeat` | each dict has exactly the keys of SPEC 23.1 for its engine, with the values of its table; `nemotron-off` and `haiku-1-repeat` give the two dicts that SPEC 23.1 shows; `nemotron-on` has `reasoning` true, `temperature` 0.6 and `top_p` 0.95; `run_config(load_eval(), "haiku-3")` raises `KeyError` naming it |
+| T10.19 | `clock_lock` on a clock file whose header is H (below) and whose line is `2026/12/15 10:00:00.000, 210 MHz, 2040 MHz, 2040 MHz, 2040 MHz, 6251 MHz, 6251 MHz, 0x0000000000000001, Not Active`; then that line with the application graphics clock `810 MHz`; with the application memory clock `5001 MHz`; with the last value `Active`; and with `Active` under a header whose last name is `clocks_event_reasons.applications_clocks_setting`. Then `record_clocks` with a fake `run_cmd` that returns the 810 MHz file, and with one that returns the first | `[]`; `["clocks.applications.graphics"]`; `["clocks.applications.memory"]`; `["clocks_throttle_reasons.applications_clocks_setting"]`; `["clocks_event_reasons.applications_clocks_setting"]`. `record_clocks` writes exactly the bytes `run_cmd` returned, calls it once with `["nvidia-smi", "--query-gpu=<fields>", "--format=csv"]`, and returns `["clocks.applications.graphics"]`, then `[]`; `--clocks` exits with 3, then 0 |
+
+T10.19, the header H of the clock file (as nvidia-smi prints it, a CHECK at M5):
+
+```text
+timestamp, clocks.current.sm [MHz], clocks.max.sm [MHz], clocks.applications.graphics [MHz], clocks.default_applications.graphics [MHz], clocks.applications.memory [MHz], clocks.default_applications.memory [MHz], clocks_throttle_reasons.active, clocks_throttle_reasons.applications_clocks_setting
+```
 
 T10.2, the fake raw events, each a (time, event) pair. The events are `types.SimpleNamespace` objects with the SDK's attribute names (SPEC 10.2):
 
