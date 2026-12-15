@@ -201,7 +201,7 @@ The scripts are kept outside the repository.
 - No extra Haiku run without thinking (SPEC 0, PLAN "Not done").
 - The GPU stays at stock clocks, never locked (SPEC 10.1).
 - CLAUDE.md keeps its title, and is exempt from the wording rule (CLAUDE.md, TESTING H1).
-- Publishing on the owner's own website counts as non-commercial use, pending the owner's confirmation (NOTICE, PLAN to-do 6).
+- Publishing on the owner's own website counts as non-commercial use, pending the owner's confirmation (NOTICE, PLAN to-do 6). The owner confirmed on 2026-12-15 that the website is non-commercial (the sixth fix pass, below).
 - `uv` runs this repository's code everywhere, the GPU host included; vLLM runs from the host's pinned environment (CLAUDE.md).
 - pytest exiting with 1 is expected until M1's first commit (PLAN M1).
 

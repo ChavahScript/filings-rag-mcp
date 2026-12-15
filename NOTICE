@@ -35,9 +35,10 @@ The numeric examples in docs/TESTING.md, such as the reference answers in
 T11.5 and T10.9, are synthetic. They were made up in the shapes that the
 reference answers take, and none is copied from FinanceBench.
 
-Use: non-commercial. Publishing the results on the owner's own website is
-treated as non-commercial use; the owner confirms this before anything is
-published (docs/PLAN.md, the owner's to-do 6).
+Use: non-commercial. The owner's own website, where the results may be
+published, is non-commercial: the owner confirmed this on 2026-12-15
+(LOG.md). Whether anything is published is still the owner's decision
+(docs/PLAN.md, the owner's to-do 6).
 
 The FinanceBench PDFs
 ---------------------

@@ -1498,7 +1498,7 @@ There is one entry in `engines` per run of the `single` setting. `batch` is `nul
 
 The passage texts in these three files are short quotations from public filings, with links to the source. Whether they are published is part of the owner's publishing decision.
 
-`site-export/` is git-ignored. The export carries FinanceBench's attribution and license: `dataset` in `project.json`, and `attribution` in each trace, as NOTICE does. Publishing it on the owner's own website is treated as non-commercial use under CC BY-NC 4.0; the owner confirms that before anything is published (PLAN, to-do 6).
+`site-export/` is git-ignored. The export carries FinanceBench's attribution and license: `dataset` in `project.json`, and `attribution` in each trace, as NOTICE does. Publishing it on the owner's own website is non-commercial use under CC BY-NC 4.0: the owner confirmed on 2026-12-15 that the website is non-commercial (LOG). Whether anything is published is the owner's to-do 6 (PLAN).
 
 ## 19. EDGAR live path (demo, not evaluated)
 

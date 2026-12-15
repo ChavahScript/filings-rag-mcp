@@ -294,7 +294,7 @@ The URLs, sizes and SHA-256 go to `results/edgar-demo.json`. The documents stay 
 
 | What | License | How it is used |
 |---|---|---|
-| FinanceBench questions and answers | CC BY-NC 4.0 | non-commercial; attributed in README, NOTICE and the website export. No committed file holds the questions: results name them by id (SPEC 16). Model answers and grader reasons are committed and can quote the reference answers. The website export (git-ignored) shows the questions and reference answers of three traces, unchanged. The ids, document names, counts and page numbers in these docs, and in `docs/checks/`, come from the dataset (NOTICE). The numeric examples in TESTING are synthetic |
+| FinanceBench questions and answers | CC BY-NC 4.0 | non-commercial: the owner's own website, where the results may be published, is non-commercial, as the owner confirmed on 2026-12-15; attributed in README, NOTICE and the website export. No committed file holds the questions: results name them by id (SPEC 16). Model answers and grader reasons are committed and can quote the reference answers. The website export (git-ignored) shows the questions and reference answers of three traces, unchanged. The ids, document names, counts and page numbers in these docs, and in `docs/checks/`, come from the dataset (NOTICE). The numeric examples in TESTING are synthetic |
 | FinanceBench PDFs | none stated | locally only. Committed model answers and grader reasons can quote short passages; the passage texts themselves are not committed; the three traces of the website export hold short quotations, if the owner decides to publish them |
 | bge-base-en-v1.5 | MIT | local embeddings |
 | Nemotron Nano 9B v2 FP8 | NVIDIA Open Model License | served on the GPU host |
