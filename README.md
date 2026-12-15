@@ -20,6 +20,12 @@ Question answering over SEC filings with page citations, served to MCP clients, 
   - **Decision rule.** Fixed before any run: a paired non-inferiority test with a 10-point margin, comparing two configurations: Nemotron with reasoning off and at most 2,048 output tokens, against Claude Haiku 5.5 with adaptive thinking at effort medium and at most 16,384 output tokens. The outcome is one of: non-inferior within 10 points; "Nemotron is worse by more than 10 points"; or inconclusive ([SPEC 13](docs/SPEC.md#13-statistics-and-decision-rule)).
 - **Live EDGAR path.** A small client fetches a few recent 10-Ks within the SEC's fair-access rules, for the MCP demo only ([SPEC 19](docs/SPEC.md#19-edgar-live-path-demo-not-evaluated)).
 
+## Results
+
+<!-- results:begin -->
+No results yet.
+<!-- results:end -->
+
 ## Documents
 
 - [Specification](docs/SPEC.md): what every part must do, and the decision rule.

@@ -579,10 +579,67 @@ The ledger, budget and lock are tested on temporary files; the Claude client is 
 
 ## 17. README numbers (SPEC 17)
 
+The fixture F is this `results/summary.json`. Its values are made up, for the formats only:
+
+```json
+{
+  "schema": "filings-rag-mcp/summary/1",
+  "questions": 150,
+  "runs": [
+    {
+      "setting": "single",
+      "run": "nemotron-off",
+      "label": "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens, one L4",
+      "accuracy": {"value": 0.6, "ci95": [0.52, 0.675], "correct": 90, "n": 150},
+      "citation_correct": {"value": 0.7554, "n": 139},
+      "latency_s": {"ttfa_p50": 0.5, "ttfa_p90": 1.25, "total_p50": 3.214, "total_p90": 7.8, "n": 150},
+      "cost_per_1000_usd": {"list": 0.4213, "batch": null, "basis": "synthetic"}
+    },
+    {
+      "setting": "single",
+      "run": "haiku-1",
+      "label": "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens",
+      "accuracy": {"value": 0.62, "ci95": [0.5402, 0.6938], "correct": 93, "n": 150},
+      "citation_correct": {"value": 0.8, "n": 140},
+      "latency_s": {"ttfa_p50": 2.5, "ttfa_p90": 4.1, "total_p50": 6.02, "total_p90": 11.371, "n": 150},
+      "cost_per_1000_usd": {"list": 1.2512, "batch": 0.6256, "basis": "synthetic"}
+    }
+  ],
+  "retrieval": {"single": {"recall_at_10": 0.8734, "mrr_at_10": 0.7116, "n": 150}},
+  "main_comparison": {"verdict_text": "Inconclusive: synthetic verdict text for this test."},
+  "grader_checks": {
+    "numeric_agreement": {"value": 0.9231, "ci95": [0.8183, 0.9697], "agree": 48, "n": 52},
+    "numeric_kappa": 0.84,
+    "blind_agreement": null,
+    "grader_repeat_changes": null
+  }
+}
+```
+
+`render_results(F)` returns exactly this block, B, with no newline at its end:
+
+```text
+**Main comparison.** Inconclusive: synthetic verdict text for this test.
+
+| Run | Configuration | Accuracy [95 % interval] | Citations correct | Total time p50 / p90 | Cost per 1,000 questions |
+|---|---|---|---|---|---|
+| `single/nemotron-off` | Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens, one L4 | 60.0 % [52.0, 67.5], 90 of 150 | 75.5 % of 139 | 3.21 / 7.80 s | $0.42 |
+| `single/haiku-1` | Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens | 62.0 % [54.0, 69.4], 93 of 150 | 80.0 % of 140 | 6.02 / 11.37 s | $1.25 |
+
+Retrieval, `single` setting: page recall@10 0.873, MRR@10 0.712.
+
+The grader agrees with the numeric checker on 48 of 52 single-number answers (92.3 %). The grader was checked against the deterministic numeric checker on the 52 single-number questions only. The planned blind check of answers by a person was not done, so the grader is not validated on the other questions.
+
+Times are taken where each engine runs: Nemotron's on the GPU host, Claude's from the Mac over the internet (SPEC 12.4). Costs: Claude's at list price, Nemotron's from GPU hours (SPEC 12.6).
+```
+
 | # | Check | Pass |
 |---|---|---|
-| T17.1 | `python -m filings.readme --check README.md` | passes on the committed README; fails after one number in the table is changed |
-| T17.2 | a figure missing from `results/summary.json` | shows as `[X]` |
+| T17.1 | `render_results(F)` | exactly B |
+| T17.2 | F with four figures missing: the key `ci95` taken out of `haiku-1`'s `accuracy`, `nemotron-off`'s `latency_s.total_p90` set to `null`, the key `mrr_at_10` taken out of `retrieval.single`, and the key `main_comparison` taken out | B with four changes and no other: the first line is `**Main comparison.** [X]`; `nemotron-off`'s time cell is `[X]`; `haiku-1`'s accuracy cell is `[X]`; the retrieval line ends `MRR@10 [X].` |
+| T17.3 | F with `grader_checks.blind_agreement` set to `{"value": 0.85, "ci95": [0.7389, 0.919], "agree": 51, "n": 60}`; then `render_results(None)` | B with its grader paragraph replaced by `The grader agrees with the numeric checker on 48 of 52 single-number answers (92.3 %). It agrees with the owner's blind labels on 51 of 60 items (85.0 %).`; then `No results yet.` |
+| T17.4 | `main(["--check", "README.md"])`, run from the repository root while `results/summary.json` does not exist | returns 0; the only line between the markers is `No results yet.` |
+| T17.5 | in a temporary folder, a copy of README and F saved as `summary.json`: `main(["--write", <copy>, "--summary", <summary.json>])`, then `--check` with the same arguments; then one digit of the block changed and `--check` again; then three copies of README with broken markers (no begin line; two begin lines; the end line before the begin line), each given to `--write` and to `--check` | `--write` returns 0, puts B and a newline between the marker lines, and leaves every byte outside them as it was; `--check` returns 0; after the change it returns 1 and the file is unchanged; for each broken copy both return 2 and the file is unchanged |
 
 ## 18. Website export (SPEC 18)
 

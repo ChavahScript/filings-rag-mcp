@@ -1182,7 +1182,7 @@ Files:
 | `results/answers/<setting>/<run>.jsonl` | the answer rows above, one per question | yes |
 | `results/answers/<setting>/<run>-meta.json` | the meta above; for Nemotron with the server command, start-up lines, package freeze, clocks and GPU samples summary | yes |
 | `results/grades/grader.jsonl`, `grader-repeat.jsonl`, `numeric.jsonl` | labels and reasons | yes |
-| `results/summary.json` | every reported figure, with its definition and n | yes |
+| `results/summary.json` | every reported figure, with its n (section 17) | yes |
 | `results/spend.jsonl` | the API spend ledger of section 15 | yes |
 | `results/planted.txt` | the planted-bug check (TESTING P) | yes |
 | `site-export/` | the website export of section 18, which holds the questions and reference answers of the three traces | no (git-ignored) |
@@ -1197,11 +1197,98 @@ A repeat of a failed run (section 13) is named `<run>-repeat`, for example `--ru
 
 ## 17. README numbers
 
-README's results table is written from `results/summary.json` by `python -m filings.readme --write README.md`, between `<!-- results:begin -->` and `<!-- results:end -->`. CI runs `--check`. A figure not measured is `[X]`. No number gets into README any other way. Until the first results exist, README shows no numbers.
+**`results/summary.json`**, written by `python -m filings.summary` (behind the gate, section 14), holds every reported figure with its n. README and the website export (section 18) take their figures from it and from nothing else. A figure not measured is `null`. Its layout, with every figure `null`:
+
+```json
+{
+  "schema": "filings-rag-mcp/summary/1",
+  "meta": {"command": ["filings.summary"], "…": "…"},
+  "questions": 150,
+  "runs": [
+    {
+      "setting": "single",
+      "run": "nemotron-off",
+      "label": "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens, one L4",
+      "status_counts": {"answered": null, "refused": null, "no_answer": null, "error": null, "not_run": null},
+      "label_counts": {"correct": null, "incorrect": null, "declined": null, "ungraded": null},
+      "accuracy": {"value": null, "ci95": [null, null], "correct": null, "n": 150},
+      "by_doc_type": {"10k": {"value": null, "ci95": [null, null], "correct": null, "n": 112}, "10q": {"…": "…"}, "8k": {"…": "…"}, "Earnings": {"…": "…"}},
+      "by_question_type": {"domain-relevant": {"value": null, "ci95": [null, null], "correct": null, "n": 50}, "metrics-generated": {"…": "…"}, "novel-generated": {"…": "…"}},
+      "declined_rate": null,
+      "refused_rate": null,
+      "citation_correct": {"value": null, "n": null},
+      "no_valid_citation": {"value": null, "n": null},
+      "citation_correct_among_correct": {"value": null, "n": null},
+      "latency_s": {"ttfa_p50": null, "ttfa_p90": null, "total_p50": null, "total_p90": null, "n": null},
+      "tokens_mean": {"input": null, "output": null},
+      "cost_per_1000_usd": {"list": null, "batch": null, "basis": "…"},
+      "latency_where": "on the GPU host over the loopback address, 8 requests in flight",
+      "gpu_clocks": "…"
+    }
+  ],
+  "retrieval": {
+    "single": {"recall_at_10": null, "mrr_at_10": null, "recall_at": {"fused": {"1": null, "3": null, "5": null, "10": null}, "vector": {"…": "…"}, "fulltext": {"…": "…"}}, "n": 150},
+    "shared": {"…": "…"}
+  },
+  "main_comparison": {"…": "the object of comparison.json"},
+  "other_comparisons": [
+    {"setting": "single", "a": "nemotron-on", "b": "haiku-1", "subset": null, "difference_points": null, "ci95_bootstrap_points": [null, null], "flips": null}
+  ],
+  "grader_checks": {"numeric_agreement": null, "numeric_kappa": null, "blind_agreement": null, "grader_repeat_changes": null},
+  "grader": {"grades": null, "ungraded": null, "max_tokens_ungraded": null, "usd": null, "usd_per_grade": null},
+  "spend_usd": null,
+  "prices": [{"item": "claude-haiku-5-5", "price": "…", "date": "2026-11-03"}]
+}
+```
+
+| Key | Type | Value |
+|---|---|---|
+| `schema` | string | `"filings-rag-mcp/summary/1"` |
+| `meta` | object | the meta of section 16 for the `summary` command |
+| `questions` | int | 150 |
+| `runs` | list of objects | one per run made, in this order: `single/nemotron-off`, `single/nemotron-on`, `single/nemotron-off-2`, `single/haiku-1`, `single/haiku-2`, `single/sonnet`, `shared/nemotron-off`, `shared/haiku`. A repeat (section 13) comes right after its run. A run not made is left out; a failed or stopped run is kept |
+| `setting`, `run` | string | as in `results/answers/<setting>/<run>.jsonl` |
+| `label` | string | the configuration, named as in `comparison.json` (section 18) |
+| `status_counts` | object | each status of section 10.3 → its number of rows |
+| `label_counts` | object | `correct`, `incorrect`, `declined` and `ungraded` → number of rows |
+| `accuracy`, and each value of `by_doc_type` (`10k`, `10q`, `8k`, `Earnings`) and of `by_question_type` | object | `value`, which is `correct` / `n` as a fraction; `ci95`, its Wilson interval (section 13) as fractions; `correct` and `n`, ints (section 12.1) |
+| `declined_rate`, `refused_rate` | float | the rows labelled `declined`, and the `refused` rows, as fractions of the run's 150 rows |
+| `citation_correct`, `no_valid_citation`, `citation_correct_among_correct` | object | `value`, a fraction, and `n`, its denominator (section 12.3) |
+| `latency_s` | object | `ttfa_p50`, `ttfa_p90`, `total_p50` and `total_p90` in seconds, and `n` (section 12.4) |
+| `tokens_mean` | object | `input` and `output` (section 12.5) |
+| `cost_per_1000_usd` | object | `list`; `batch`, `null` for Nemotron; `basis`, a string (section 12.6) |
+| `latency_where`, `gpu_clocks` | string | as in `comparison.json`; `gpu_clocks` in the Nemotron entries only |
+| `retrieval` | object | `single` and `shared`, each with `recall_at_10` and `mrr_at_10` of the fused list; `recall_at`, in which `fused`, `vector` and `fulltext` each map `"1"`, `"3"`, `"5"` and `"10"` to the mean page recall; and `n` (section 12.2) |
+| `main_comparison` | object | the object of `comparison.json` (section 18) |
+| `other_comparisons` | list of objects | the comparisons of section 13, in its order, each with `setting`, `a`, `b`, `subset` (`null`, or the document or question type), `difference_points`, `ci95_bootstrap_points`, and `flips` (an int for `haiku-2` − `haiku-1`, else `null`) |
+| `grader_checks` | object | `numeric_agreement` and `blind_agreement`, each `null` or an object with `value` (a fraction), `ci95` (Wilson), `agree` and `n`; `blind_agreement` is `null` while the owner's labels do not exist. `numeric_kappa`, a float or `null`. `grader_repeat_changes`, `null` or an object with `changed` and `n` (section 11.4) |
+| `grader` | object | `grades`, `ungraded` and `max_tokens_ungraded` (ints); `usd` and `usd_per_grade`, at the batch price paid (section 12.6) |
+| `spend_usd` | float | the ledger total (section 15) when the summary was written |
+| `prices` | list of objects | `item`, `price` and `date` of each price used, as in `comparison.json` |
+
+**The README block.** `python -m filings.readme --write README.md` writes the lines between the line `<!-- results:begin -->` and the line `<!-- results:end -->`. Nothing outside the markers changes. CI runs `--check README.md`. No measured figure gets into README any other way.
+
+- **No summary.** While `results/summary.json` does not exist, the block is the one line `No results yet.`
+- **With a summary**, the block is these paragraphs, in this order, separated by one blank line:
+  1. `**Main comparison.** ` followed by `main_comparison.verdict_text`.
+  2. The table. Its header is `| Run | Configuration | Accuracy [95 % interval] | Citations correct | Total time p50 / p90 | Cost per 1,000 questions |`, then `|---|---|---|---|---|---|`, then one row per entry of `runs`, in order, with the cells `` `<setting>/<run>` ``, `label`, accuracy, citations, time and cost.
+  3. One line for each of `single` and `shared` that `retrieval` holds, in that order: ``Retrieval, `<setting>` setting: page recall@10 <recall_at_10>, MRR@10 <mrr_at_10>.`` This paragraph is left out if `retrieval` holds neither.
+  4. The grader: `The grader agrees with the numeric checker on <agree> of <n> single-number answers (<value>).` If `grader_checks.blind_agreement` is `null`, the sentence of section 11.3 follows ("The grader was checked against the deterministic numeric checker on the 52 single-number questions only. The planned blind check of answers by a person was not done, so the grader is not validated on the other questions."); otherwise ` It agrees with the owner's blind labels on <agree> of <n> items (<value>).`
+  5. The line "Times are taken where each engine runs: Nemotron's on the GPU host, Claude's from the Mac over the internet (SPEC 12.4). Costs: Claude's at list price, Nemotron's from GPU hours (SPEC 12.6)."
+- **Formats.** A fraction x is written `format(100 * x, ".1f") + " %"`, and an interval of fractions as `"[" + format(100 * lo, ".1f") + ", " + format(100 * hi, ".1f") + "]"`.
+  - Accuracy: the value, a space, the interval `ci95`, then `, <correct> of <n>`, for example `60.0 % [52.0, 67.5], 90 of 150`.
+  - Citations: the value of `citation_correct`, then ` of <n>`.
+  - Time: `format(total_p50, ".2f") + " / " + format(total_p90, ".2f") + " s"`.
+  - Cost: `"$" + format(list, ".2f")`, from `cost_per_1000_usd`.
+  - Retrieval figures: `format(x, ".3f")`.
+- **`[X]`.** Each table cell, each retrieval figure, the verdict text, and each grader figure (from `<agree>` to the closing parenthesis) is written `[X]` on its own when any value it needs is `null` or missing. The rest of the block does not change (T17.2).
+- **Markers and exit codes.** README must have exactly one line that is `<!-- results:begin -->` and, after it, exactly one line that is `<!-- results:end -->`. The file is everything up to and including the begin line, the block, a newline, and everything from the end line on. `--write` and `--check` read `--summary <path>` (default `results/summary.json`). `--check` returns 0 when the lines between the markers equal the block and 1 when they differ, and then writes both to stderr. If the markers are wrong, both return 2 and change nothing.
 
 ## 18. Website export
 
 `python -m filings.export_site --out site-export` writes three kinds of JSON file for the owner's website to render later. Each has `"schema": "filings-rag-mcp/site-export/1"`. Every figure not measured is `null`. Nothing in them names a person.
+
+Every figure comes from `results/summary.json` (section 17). In `comparison.json`, `engines` holds the entries of `runs` whose setting is `single`, with the keys shown below; `main_comparison`, `grader_checks` and `prices` are copied unchanged; `retrieval` is `recall_at_10` and `mrr_at_10` of `retrieval.single`. Without `results/summary.json`, `engines` is empty and every other figure is `null`. The traces take their answers, grades and passages from the results files of section 16.
 
 **`site-export/project.json`:**
 
@@ -1273,7 +1360,7 @@ README's results table is written from `results/summary.json` by `python -m fili
 }
 ```
 
-In `main_comparison`, `verdict` is one of `passes`, `inferior`, `inconclusive`, `inconclusive (grader)` and `no verdict`; `verdict_text` is its wording from section 13, so an `inferior` verdict reads "Nemotron is worse by more than 10 points: …". `favouring_nemotron` holds the difference, intervals and verdict of the intervals under the imputation favouring Nemotron; `grader_agreement` holds d and its Newcombe interval for each check, with `disclosed` true when it is disclosed next to the verdict.
+In `main_comparison`, `verdict` is one of `passes`, `inferior`, `inconclusive`, `inconclusive (grader)` and `no verdict`; `verdict_text` is the whole text reported, from section 13: the provisional prefix if any, the wording, the repeat ending if any, and the sentence of each disclosed check. An `inferior` verdict's wording begins "Nemotron is worse by more than 10 points: …". `favouring_nemotron` holds the difference, intervals and verdict of the intervals under the imputation favouring Nemotron; `grader_agreement` holds d and its Newcombe interval for each check, with `disclosed` true when it is disclosed next to the verdict.
 
 There is one entry in `engines` per run of the `single` setting. `batch` is `null` for Nemotron. `latency_where` is "from the Mac over the internet to the API, 8 requests in flight" for the Claude runs, and `gpu_clocks` is only in the Nemotron entries.
 
@@ -1641,6 +1728,12 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 **`filings.meta`:** `run_meta(command: list[str], gate: GateInfo, started: datetime, ended: datetime, **extra) -> dict`, the `meta` object of section 16, with `extra` added as further keys. For the development set, `gate` is `filings.freeze.dev_info(repo)`: `GateInfo(None, <HEAD>, None, ())`.
 
 **`filings.collect`:** `check_prompt_hashes(runs: dict[str, dict[str, str]]) -> None`, where `runs` maps each run to its question ids and their prompt SHA-256; it raises `ValueError`, naming the id and the runs (T16.1). `collect(setting: str, run: str, repo: Path) -> None` reads the files of a GPU session (section 16) under `repo/data/runs/`, makes its checks, and only then writes `results/answers/<setting>/<run>.jsonl` and `<run>-meta.json`.
+
+**`filings.summary`:** `main(argv: list[str] | None = None) -> int` calls the gate, then writes `results/summary.json` (section 17) from the results files of section 16.
+
+**`filings.readme`:** `BEGIN = "<!-- results:begin -->"` and `END = "<!-- results:end -->"`; `render_results(summary: dict | None) -> str`, the block of section 17 without a final newline (`None`: no summary); `replace_block(text: str, block: str) -> str`, which raises `ValueError` unless the markers are as section 17 requires; `main(argv: list[str] | None = None) -> int`, with `--write <path>` or `--check <path>`, and `--summary <path>`, which returns 0, 1 or 2 (section 17). It does not call the gate: it reads only README and `results/summary.json`.
+
+**`filings.export_site`:** `main(argv: list[str] | None = None) -> int`, with `--out <dir>`, calls the gate, then writes the files of section 18.
 
 **`filings.blind`:** `draw_sample(grades: dict[str, dict[str, tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str, str]]`, where `grades[run][id]` is (question type, label) and each item is (part, run, id), as section 11.3; `write_packet(sample: list[tuple[str, str, str]], answers: dict[tuple[str, str], dict], out_dir: Path, seed: int = 20261217) -> None` writes `packet.csv` and `key.json`.
 
