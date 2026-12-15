@@ -46,7 +46,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 - **Needs:** the owner's to-do 1 (Claude sign-in and budget).
 - **Claude:** Haiku and Sonnet live, and the grader through the Batch API, on the development set; two passes within `--budget-usd 15` (SPEC 15).
-- **Measured, then fixed by amendment before the freeze:** the prompt tokens, the engines' output tokens, and the grader's output tokens, which set its `max_tokens` and the grading budget (SPEC 11.1, 15).
+- **Measured, then fixed by amendment before the freeze:** the prompt tokens, the engines' output tokens, and the grader's output tokens, which set its `max_tokens` and the grading budget (SPEC 11.1, 15). The plan's worst case, with the reserve for repeating both main runs, must then be at most $100; if it is not, runs are dropped in the order of SPEC 15, and if it still is not, nothing more is spent.
 - **First GPU session** (at most 45 minutes):
   1. The hash check of DATA ("Nemotron on the GPU host"), then `hostrun --record-host`, which records the vLLM environment for the freeze (SPEC 14). The record is copied to the Mac.
   2. The GPU clocks recorded at stock (SPEC 10.1). If a clock lock is found, the session stops and reports it.
@@ -122,7 +122,7 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 
 1. **Claude API sign-in and budget** (before M5).
    - Sign in from your own terminal with `ant auth login` (a Claude Console account), or set `ANTHROPIC_API_KEY` in the shell. Nothing here reads either.
-   - Approve the API budget. The planning estimate is $25 to $73, about $58 at the middle assumption, and about $86 in the worst case with both main runs repeated (SPEC 15). The cap is $100, kept by the spend ledger.
+   - Approve the API budget. The planning estimate is $25 to $73, about $58 with 2,500 output tokens an answer and 3,000 a grade, and about $86 in the worst case with both main runs repeated and 4,000 output tokens a grade (SPEC 15). The cap is $100, kept by the spend ledger. If the worst case measured at M5 exceeds $100, runs are dropped before the freeze in the order SPEC 15 gives.
 2. **`.env` for the EDGAR demo** (before M13). Copy `.env.example` to `.env` and fill `SEC_USER_AGENT` with your name and a contact e-mail address, as the SEC asks. `.env` is git-ignored and is read only through `uv run --env-file .env`.
 3. **Start Docker Desktop** (before M3). It is not started for you.
 4. **Blind labels** (after M9). Fill the `label` column (correct, incorrect or declined) of the 60 rows in `private/blind/packet.csv` without opening `private/blind/key.json`, then say so. If this is not done, README says the grader was checked against the numeric checker only (SPEC 11.3).

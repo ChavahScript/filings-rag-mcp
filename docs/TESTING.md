@@ -312,6 +312,7 @@ Every recorded `/tokenize` body is exactly `{"model": "nemotron-fp8", "messages"
 | T11.7 | `draw_sample` and `write_packet` on the fixture below | see below |
 | T11.8 (data) | the trace selection of SPEC 18 | `financebench_id_01028`, `financebench_id_10130`, `financebench_id_00299` |
 | T11.9 | `grading_groups` on the keys `("single", "nemotron-off", "q1")`, `("single", "haiku-1", "q1")`, `("single", "nemotron-off", "q2")`, `("single", "haiku-1", "q2")`, `("single", "sonnet", "q1")`, `("shared", "haiku", "q1")` | group 1: `("single", "nemotron-off", "q2")`, `("single", "haiku-1", "q2")`, `("single", "haiku-1", "q1")`, `("single", "nemotron-off", "q1")`; group 2: `("shared", "haiku", "q1")`, `("single", "sonnet", "q1")`. Each group is its sorted keys shuffled by a new `random.Random(20261215)` |
+| T11.10 | `grade_all` with `batch_size=2` on four keys of group 1 (`("single", "nemotron-off", "q1")`, `("single", "haiku-1", "q1")`, `("single", "nemotron-off", "q2")`, `("single", "haiku-1", "q2")`), the fake client of T11.3 with every result `succeeded` with a valid grade and usage input 1,000 and output 100, and a budget whose limit is 1.5 × the bound of one batch (`request_bound_usd`, batch price); then the same with a limit below one batch's bound | the second batch is created only after `retrieve` has returned `ended` for the first and its two results are settled; all four are graded, and the budget never stops. With the lower limit, `create` is never called, all four are `ungraded`, and the budget has stopped |
 
 T11.6 table (rows: grader; columns: the other labels; order: correct, incorrect, declined): `[[40, 4, 1], [3, 9, 0], [0, 1, 2]]`.
 
@@ -341,6 +342,7 @@ T11.7, the blind sample of SPEC 11.3. **Fixture:** ids `q000` … `q149`; the qu
 - The stratified ids of `nemotron-off` are `q041`, `q029`, `q098`, `q072`, `q102`, `q149`; of `nemotron-on` `q042`, `q027`, `q086`, `q077`, `q108`, `q138`; of `haiku-1` `q025`, `q008`, `q060`, `q080`, `q138`, `q114`; of `haiku-2` `q034`, `q044`, `q098`, `q095`, `q136`, `q148`; of `sonnet` `q026`, `q003`, `q057`, `q056`, `q129`, `q114`, each two per type in type order.
 - No (run, id) appears twice.
 - **Few discordant ids.** With `haiku-1` given the labels of `nemotron-off` except at `q001`, `q002`, `q050` and `q149`, where they are swapped: D is those 4 ids, drawn in the order `q001`, `q002`, `q149`, `q050`, and the sample has 38 items.
+- **A dropped run.** With `sonnet` taken out of `grades`, `draw_sample` returns the first 54 tuples of the full draw and no more.
 - **Packet.** For the 60-item draw, `random.Random(20261217).shuffle(list(range(60)))` begins `13, 42, 10, 40, 22`, so packet item 1 is drawn item 13 (0-based), `("discordant", "haiku-1", "q122")`. `packet.csv` has no run name, no part and no grader label; `key.json` maps all 60 item numbers to (part, run, id).
 
 **T11.5 (a) (data).** The selection pattern of SPEC 11.2 picks exactly these 52 ids, in file order (`financebench_id_` + the number):
@@ -568,6 +570,7 @@ The ledger, budget and lock are tested on temporary files; the Claude client is 
 | T15.5 | a fake stream that fails after a `message_start` with input 100 and a `message_delta` with output 20 (Sonnet) | the request settles at 100 × $2 + 20 × $10 per million = 0.0004 |
 | T15.6 | a second API command while the first holds `data/api.lock` | exits with an error before any request |
 | T15.7 | `run_requests` with `run_config(load_eval(), "nemotron-off")`, 4 prompts, the fake server of T10.12 (5,000 tokens each), `stop_at=10.0` and `concurrency=1`, so the order is fixed. The fake clock starts at 0 and only the fake streams move it, setting it before each line they yield. The streams of prompts 1 and 2 are complete streams of two lines (a chunk with model `nemotron-fp8`, content `"Final answer: 1"`, finish reason `stop` and usage, then `data: [DONE]`), yielded at 2 and 4, and at 6 and 8. The stream of prompt 3 yields a content chunk at 9 and another at 11 | rows 1 and 2 `answered`; row 3 `not_run`, its stream closed after the line at 11; row 4 `not_run`, never sent; rows 3 and 4 have the reason `stop_line`; `open_stream` was called exactly 3 times, each time with the clock below 10 |
+| T15.8 | `Budget(limit_usd=0.5)` on an empty ledger | `fits(0.3)` is true; after `reserve("k1", 0.3)`, `fits(0.3)` is false and `stopped` is false; after `settle("k1", 0.1)`, `fits(0.3)` is true (0.4 ≤ 0.5); after `reserve("k2", 0.45)` is refused, `fits(0.01)` is false |
 
 ## 16. Results files and commands (SPEC 16)
 
