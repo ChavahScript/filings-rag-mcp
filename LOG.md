@@ -135,3 +135,90 @@ In order:
 7. Add the plan and the workflow skeleton
 8. Add README and CLAUDE.md
 9. Add the log of the specification stage (this file)
+
+## 2026-12-15: Review and fixes
+
+An independent review of the specification found 4 blocking findings, 15 that should be fixed and 6 minor ones. This pass fixed all 25, in the commits listed below. The decisions taken on the judgment calls are listed after the checks.
+
+**Not run:** no retrieval, no model, no container, no GPU session, no ssh, no Anthropic API call and no SEC request. No test question has been retrieved, answered or graded.
+
+**Test-set exposure** (SPEC 0). The question profile, the scale phrases and the numeric checker of SPEC 11.2, and the choice of the 52 single-number questions, were written with the 150 test questions and their reference answers in view. The data checks in `docs/checks/` read them. No retrieval, engine or grader run has used a test question. The numeric examples of TESTING T10.9 and T11.5 were real reference answers; they are now synthetic, in the same shapes (NOTICE).
+
+### Sources read
+
+- **vLLM** on GitHub at the tag v0.35.0 (commit `4cc0dd4cb95e7cbe783e2532778520cfda95b914`): `vllm/entrypoints/serve/tokenize/api_router.py`, `protocol.py` and `serving.py`, for the `/tokenize` request and answer of SPEC 10.1.
+- **AWS's price list** for EC2 on demand, the file behind the EC2 on-demand price page: `https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/US%20East%20(N.%20Virginia)/Linux/index.json`, gzip-compressed JSON, read on 2026-12-15. Its `manifest.hawkFilePublicationDate` is 2026-12-14T21:59:58Z. The entry "g6 xlarge US East N. Virginia Linux" has `rateCode` `TPKUC6XYSUQ3VFK2.JRTCKXETXF.6YS6EN2CT7`, `price` 0.8048000000, 4 vCPU and 16 GiB (SPEC 1).
+- **Installed packages**, read in the project's environment:
+  - `mcp` 2.3.0: `MCPServer`, `run(transport="stdio")`, `@mcp.tool(annotations=…)`, `Client` and `StdioServerParameters` (SPEC 8, T8.5);
+  - `anthropic` 2.21.0: the raw stream events, `RefusalStopDetails`, the Message Batches methods and result types, and how a stream's `error` event is raised (SPEC 10.2, 11.1, 23.4);
+  - pytest 9.2.0: a `-m` on the command line replaces the one in `addopts`, checked with a throwaway test outside the repository (TESTING, "Harness").
+- **Claude prices:** the Claude API reference used here, whose price table is dated 2026-11-03 (SPEC 1).
+- **The block figures of SPEC 10.1** ("Memory") come from a start-up log of this checkpoint on the GPU host, written on 2026-12-14 under vLLM 0.35.0, with `--max-model-len 4096`, `--max-num-seqs 64` and the other flags of SPEC 10.1. Its lines: "Setting attention block size to 1344 tokens", KV-cache group sizes (4096 ×7, 1344), "424 KV cache blocks (8.7 GiB) fit within the requested 19.88 GiB", "GPU KV cache size: 157,882 tokens, Maximum concurrency for 4,096 tokens per request: 38.55x" and "Extended KV cache to 424 blocks (8.70 GiB)".
+- **The Mac:** `sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize` printed `Apple M5`, `10` and `17179869184` (SPEC 2).
+
+### Data checks
+
+1. **Where `doc_link` points**, at 09:26:00Z:
+
+   ```sh
+   uv run --no-project --python 3.13 python -I docs/checks/doc_links.py \
+     data/financebench/financebench_merged.jsonl docs/checks/doc_links.json
+   ```
+
+   Each of the 84 documents has one `doc_link`. By the form of the URL, with nothing fetched: 63 end in `.pdf`, 4 are Adobe viewer pages and 17 are other pages. So SPEC 8 links pages to the pinned GitHub copy of each PDF.
+2. **FinanceBench text in the repository:**
+
+   ```sh
+   uv run --no-project --python 3.13 python -I docs/checks/committed_text.py \
+     data/financebench/financebench_merged.jsonl $(git ls-files)
+   ```
+
+   - A first version, kept outside the repository, found 8 reference answers of 4 to 9 characters, all in the examples of T10.9 and T11.5. Those examples were then replaced.
+   - After that it found no question text and no 6-word run of a question or of an answer anywhere. The only answers still found were numbers of 4 characters that occur by chance: a price, a figure in a test table, and version numbers in `uv.lock`.
+   - The committed check, run at the end of this pass over every tracked file, found no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more. It prints ids and paths only.
+
+### Expected values
+
+Every new expected value was computed twice, by two methods, and the two agreed in every case. These are T10.9, T11.5 (b), (d) and (e), T11.7, T11.9, the new rows of T12.5, T13.4, T13.8, T13.9, T15.1 to T15.3 and T19.6. Two examples:
+
+- the Tango interval of T13.8 was found once by bisection in floating point, and once by regula falsi in 60-digit decimals;
+- the blind draw of T11.7 came once from `random.sample`, and once from a rewrite of its algorithm on `getrandbits`.
+
+The scripts are kept outside the repository.
+
+### Checks
+
+- `uv run ruff check`: "All checks passed!".
+- `uv run ruff format --check`: "14 files already formatted".
+- `uv lock --check`: 60 packages resolved, the lock unchanged.
+- `uv run pytest -q` still stops with exit 1, because no `tests/` folder exists yet. M1's first commit adds `tests/conftest.py` (PLAN M1).
+
+### Decisions on the judgment calls
+
+- The grader runs through the Message Batches API; the engines run live (SPEC 11.1).
+- The blind check has 60 labels: 30 from the answers on which `nemotron-off` and `haiku-1` disagree, and 30 stratified (SPEC 11.3).
+- The primary verdict is the conservative one: Haiku's refusals and empty answers count as correct, and Nemotron's errors as wrong. The sensitivity verdict "refusals count" counts Haiku's refusals and empty answers as wrong (SPEC 13).
+- No extra Haiku run without thinking (SPEC 0, PLAN "Not done").
+- The GPU stays at stock clocks, never locked (SPEC 10.1).
+- CLAUDE.md keeps its title, and is exempt from the wording rule (CLAUDE.md, TESTING H1).
+- Publishing on the owner's own website counts as non-commercial use, pending the owner's confirmation (NOTICE, PLAN to-do 6).
+- `uv` runs this repository's code everywhere, the GPU host included; vLLM runs from the host's pinned environment (CLAUDE.md).
+- pytest exiting with 1 is expected until M1's first commit (PLAN M1).
+
+### Commits
+
+In order:
+
+1. Settle the stdio call of the MCP server and the /tokenize format of vLLM 0.35.0
+2. Define the freeze commit, the gate over the frozen paths and the run packet
+3. Deselect api and gpu tests by default and state when the network guard is lifted
+4. Keep unfinished runs from deciding the verdict, and add a spend ledger
+5. Validate the grader against both main runs, add the Tango interval, and name both configurations
+6. Grade through the Message Batches API, price cache tokens per model, and redo the estimate
+7. Keep the GPU at stock clocks, record them, and say the latencies are not head-to-head
+8. Fix the reading of Claude answers, the development pages, the DSN guard and the EDGAR window
+9. Add NOTICE, link pages to the pinned PDFs, and keep FinanceBench question and answer text out of the repository
+10. State the wording rule and its exceptions, allow ssh and rsync to the GPU host only, and say what M1 commits first
+11. Give the sources of the planning figures, relabel the hygiene and planted-bug sections, and settle ties and escapes in the tests
+12. Complete the published interface: every name the tests call, the schema, the eval.toml layout and the retry classifiers
+13. Add the log of the review and its fixes (this entry)
