@@ -61,6 +61,8 @@ What is not claimed:
 - **GPU cost.** It assumes the GPU is busy the whole time (section 12.6).
 - **Latency.** The two setups differ. Claude's latency includes the network path from the Mac to the API. The Nemotron client runs on the GPU host next to the server (section 10.1).
 - **Repeats.** There is one run per configuration, except Haiku (two) and the optional Nemotron repeat. vLLM at temperature 0 is not guaranteed to give the same output under batching.
+- **Configurations, not models.** The verdict compares two configurations: Claude Haiku 5.5 with adaptive thinking at effort `medium` and up to 16,384 output tokens, and Nemotron with reasoning off and up to 2,048. A Haiku run with thinking turned off, which the API accepts at this effort, would be a closer match; it is not run, to stay within the budget.
+- **The grader.** The labels come from a model. It is checked against the numeric checker on the 52 single-number questions, and against a person's blind labels only if they are made; without them the verdict is provisional (section 13).
 
 Out of scope: fine-tuning, rerankers, query rewriting, more than one search per question, and any tuning on the 150 questions.
 
@@ -584,25 +586,30 @@ The checker is deterministic and uses no model. It applies to the 52 questions w
 
 ### 11.3 Blind labels by the owner
 
-This is a to-do, and nothing is claimed until it is done.
+This is a to-do. The labels are not a precondition of the verdict: without them the verdict is published as provisional (section 13).
 
-**Sample.** 60 answers: 15 from each of `single/nemotron-off`, `single/nemotron-on`, `single/haiku-1` and `single/sonnet`, and within each run 5 per question type. Draw with `rng = random.Random(20261216)`: for each run in that order, and each question type in sorted order, `rng.sample(sorted(ids of that type with a graded answer in that run), 5)`.
+**Sample.** `draw_sample` draws 2m + 30 answers of the `single` setting with one generator, `rng = random.Random(20261216)`. An id "has a grader label" in a run when the grader gave it `correct`, `incorrect` or `declined` there.
+
+1. **Discordant pairs.** D is the sorted list of ids that have a grader label in both `nemotron-off` and `haiku-1`, and are `correct` in exactly one of the two. `rng.sample(D, m)` draws m = min(15, len(D)) ids. Both answers of each drawn id are items, `nemotron-off` first: 2m items, 30 when D holds at least 15 ids.
+2. **Stratified.** Then, for each run in the order `nemotron-off`, `nemotron-on`, `haiku-1`, `haiku-2`, `sonnet`, and each question type in sorted order (`domain-relevant`, `metrics-generated`, `novel-generated`): `rng.sample(pool, 2)`, where pool is the sorted ids of that type that have a grader label in that run and were not drawn for that run in step 1. 30 items.
+
+Each item is a tuple (part, run, id), with part `"discordant"` or `"stratified"`, in the order drawn. Ids sort as strings.
 
 **Packet.** `private/blind/packet.csv` (git-ignored) has one row per item:
 
-- the item number, 1 to 60, in an order shuffled with `random.Random(20261217)`;
+- the item number, 1 to 2m + 30. Row k holds the drawn item at position `order[k - 1]`, where `order = list(range(2m + 30))` shuffled with `random.Random(20261217).shuffle`;
 - the question, the reference answer, the analyst's note and the candidate's visible answer;
 - empty `label` and `note` columns for the owner.
 
-It shows no run or engine name and no grader label. The key from item to (run, id) is in `private/blind/key.json`, and only the scoring command reads it.
+It shows no run or engine name, no part and no grader label. The key from item number to (part, run, id) is in `private/blind/key.json`, and only the scoring command reads it.
 
-**Score.** `python -m filings.blind score` writes `results/grades/blind-summary.json`. It reports agreement with the grader as a percent with a Wilson interval and as Cohen's kappa, per run and pooled, and lists the disagreements.
+**Score.** `python -m filings.blind score` writes `results/grades/blind-summary.json`. It reports agreement with the grader as a percent with a Wilson interval and as Cohen's kappa: per run, for each part, and pooled. It lists the disagreements. The agreement of `nemotron-off` and of `haiku-1`, over all their items, feeds the grader rule of section 13.
 
-If the labels are never made, README says: "The grader was checked against the deterministic numeric checker on the 52 single-number questions only; the planned blind check of 60 answers by a person was not done." No blind figure then appears anywhere.
+If the labels are never made, README says: "The grader was checked against the deterministic numeric checker on the 52 single-number questions only. The planned blind check of answers by a person was not done, so the grader is not validated on the other questions." No blind figure then appears anywhere, and the verdict is marked provisional (section 13).
 
 ### 11.4 Grader repeat
 
-The 60 answers of 11.3 are graded a second time after the first pass, with the same requests. The number of labels that change out of 60 is reported. The first pass's labels are used everywhere else.
+The answers of the blind sample (11.3) are graded a second time after the first pass, with the same requests. The number of labels that change is reported, out of the sample's size. The first pass's labels are used everywhere else.
 
 ## 12. Metrics
 
@@ -670,24 +677,35 @@ The mean input and output tokens per request:
 
 **Main comparison.** `single/nemotron-off` minus `single/haiku-1`, paired by question. With a_i and b_i in {0, 1} the correct indicators, the difference in points is d = 100 × (mean(a) − mean(b)).
 
-**Its 95 % interval** is a paired bootstrap percentile interval:
+**Its 95 % intervals.** Two intervals, both on the 150 pairs after imputation (below):
 
-```python
-rng = numpy.random.Generator(numpy.random.PCG64(20261215))
-idx = rng.integers(0, 150, size=(100_000, 150))  # one call, int64
-d_j = 100 * (a[idx].sum(axis=1) - b[idx].sum(axis=1)) / 150
-L, U = numpy.quantile(d_j, [0.025, 0.975], method="linear")
-```
+- **Bootstrap.** The paired bootstrap percentile interval [L_b, U_b]:
 
-**Exact McNemar**, for information only (the verdict uses the interval): with b = Nemotron right and Haiku wrong, and c = the reverse, p = min(1, 2 × Σ_{i=0}^{min(b, c)} C(b + c, i) / 2^(b + c)), and p = 1 when b + c = 0.
+  ```python
+  rng = numpy.random.Generator(numpy.random.PCG64(20261215))
+  idx = rng.integers(0, 150, size=(100_000, 150))  # one call, int64
+  d_j = 100 * (a[idx].sum(axis=1) - b[idx].sum(axis=1)) / 150
+  L, U = numpy.quantile(d_j, [0.025, 0.975], method="linear")
+  ```
 
-**Imputation for the verdict.** In the main comparison only:
+- **Tango.** The score interval [L_t, U_t] for a paired difference of proportions (Tango, Statistics in Medicine 17, 1998). With n = 150, n10 the questions where only Nemotron is correct and n01 those where only Haiku is, and Δ the difference as a fraction:
+  - Z(Δ) = (n10 − n01 − nΔ) / √(n · (2q + Δ(1 − Δ))),
+  - where q = (√(k₁² − 4·k₂·k₀) − k₁) / (2·k₂) is the restricted maximum-likelihood estimate of P(only Haiku correct), with k₂ = 2n, k₁ = −(n10 + n01) + Δ(2n − n10 + n01) and k₀ = −n01 · Δ(1 − Δ).
+  - The interval is every Δ with |Z(Δ)| ≤ z. Z falls as Δ rises, so L_t solves Z = z on [−1, Δ̂] and U_t solves Z = −z on [Δ̂, 1], where Δ̂ = (n10 − n01) / n; a bound with no solution is −1 or 1. Both are found by bisection to 1e-12 and reported in points.
+  - When n10 = n01 = 0 the interval is ±z² / (n + z²).
 
-- a `haiku-1` row that is `error`, `not_run` or `ungraded` counts as correct;
-- a `nemotron-off` row that is `error`, `no_answer`, `not_run` or `ungraded` counts as incorrect;
-- their numbers are reported next to the verdict.
+**Exact McNemar**, for information only (the verdict uses the intervals): with b = Nemotron right and Haiku wrong, and c = the reverse, p = min(1, 2 × Σ_{i=0}^{min(b, c)} C(b + c, i) / 2^(b + c)), and p = 1 when b + c = 0.
 
-An engine refusal is a real outcome and counts as not correct.
+**Imputation for the verdict.** In the main comparison only, a row with no usable grade is filled in against Nemotron. The primary verdict uses the conservative column; the other gives a sensitivity verdict:
+
+| Row | Primary | Sensitivity "refusals count" |
+|---|---|---|
+| `haiku-1`: `error`, `not_run` or `ungraded` | correct | correct |
+| `haiku-1`: `refused` | correct | not correct |
+| `haiku-1`: `no_answer` (no visible text, as when the output tokens run out while thinking) | correct | not correct |
+| `nemotron-off`: `error`, `no_answer`, `not_run` or `ungraded` | not correct | not correct |
+
+The number of rows imputed in each way is reported next to each verdict.
 
 **Failed main run.** A run of the main comparison fails if more than 5 of its 150 rows are `error`, `not_run` or `ungraded` once its grading, with the grading retry, has ended.
 
@@ -697,13 +715,38 @@ An engine refusal is a real outcome and counts as not correct.
 - **`haiku-1`** is repeated on the Mac at once, within the budget (section 15).
 - **`nemotron-off`**: a failure that is known when the run is collected (more than 5 rows `error` or `not_run`) is repeated in the same GPU session if the stop line leaves time, before any run not yet started, and `nemotron-off-2` is then dropped. Otherwise, and for a failure found only at grading, the repeat needs a third GPU session of at most 1 hour (PLAN): `hostrun --verify-model`, the same server command and the same packet.
 
-**Verdict**, with a margin of 10 points and L and U given to one decimal:
+**Verdict of the intervals**, with a margin of 10 points:
 
-| Verdict | Condition | Wording |
-|---|---|---|
-| passes | L > −10 | "Non-inferior within 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off) on one L4 is at most 10 points less accurate than Claude Haiku 5.5 (95 % interval of the difference: [L, U] points)." |
-| fails | U < −10 | "Worse by more than 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off) on one L4 is less accurate than Claude Haiku 5.5 by more than the margin (95 % interval of the difference: [L, U] points)." |
-| inconclusive | otherwise | "Inconclusive: the 95 % interval of the difference, [L, U] points, contains −10." |
+| Verdict | Condition |
+|---|---|
+| passes | L_b > −10 and L_t > −10 |
+| fails | U_b < −10 and U_t < −10 |
+| inconclusive | otherwise |
+
+**The verdict reported** is decided in this order:
+
+1. **No verdict** if a run of the main comparison failed and its repeat did not settle it (above).
+2. **Inconclusive (grader)** if the grader's agreement differs between `nemotron-off` and `haiku-1` by more than 10 points, either with the numeric checker (section 11.2, the rows of the 52 questions where both gave a label) or with the owner's blind labels (section 11.3, all items of each run). Agreement is a percent; the gap is |agreement on `nemotron-off` − agreement on `haiku-1`|.
+3. Otherwise, the verdict of the intervals.
+
+If the owner's blind labels do not exist, the verdict is **provisional**: it is reported with "Provisional: grader not validated on non-numeric questions." in front.
+
+**Wording**, with every bound given to one decimal. Each names both configurations:
+
+| Verdict | Wording |
+|---|---|
+| passes | "Non-inferior within 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 is at most 10 points less accurate than Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens). 95 % intervals of the difference: [L_b, U_b] points (bootstrap), [L_t, U_t] points (Tango)." |
+| fails | "Worse by more than 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 is less accurate than Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) by more than the margin. 95 % intervals of the difference: [L_b, U_b] points (bootstrap), [L_t, U_t] points (Tango)." |
+| inconclusive | "Inconclusive: for Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 against Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) on these 150 questions, the 95 % intervals of the difference, [L_b, U_b] points (bootstrap) and [L_t, U_t] points (Tango), do not both lie above −10 or both below it." |
+| inconclusive (grader) | "Inconclusive (grader): the grader's agreement with [the numeric checker or the owner's labels] differs by [g] points between Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) and Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens), more than the 10 allowed." |
+| no verdict | "No verdict: [run] has [k] rows that are errors, not run or ungraded, more than the 5 allowed[, and so does its repeat]." |
+
+A verdict from a repeat run ends with " (from the repeat run [run]-repeat)".
+
+**Sensitivity verdicts**, by the same intervals and table, are reported next to the verdict and never in its place:
+
+- **"refusals count"**: the imputation's sensitivity column;
+- **"numeric checker"**: on the 52 single-number questions, the checker's label replaces the grader's wherever the checker gave `correct`, `incorrect` or `declined` (an `unparsed` row keeps the grader's label), with the primary imputation.
 
 **Other comparisons** get an interval by the same bootstrap and no verdict:
 
@@ -933,7 +976,7 @@ README's results table is written from `results/summary.json` by `python -m fili
   "engines": [
     {
       "run": "nemotron-off",
-      "label": "Nemotron Nano 9B v2 FP8, reasoning off, one L4",
+      "label": "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens, one L4",
       "accuracy": {"value": null, "ci95": [null, null], "correct": null, "n": 150},
       "by_doc_type": {"10k": null, "10q": null, "8k": null, "Earnings": null},
       "by_question_type": {"domain-relevant": null, "metrics-generated": null, "novel-generated": null},
@@ -946,8 +989,13 @@ README's results table is written from `results/summary.json` by `python -m fili
   ],
   "main_comparison": {
     "a": "nemotron-off", "b": "haiku-1",
-    "difference_points": null, "ci95_points": [null, null], "margin_points": 10,
-    "verdict": null, "verdict_text": null, "mcnemar_p": null, "imputed_rows": {"a": null, "b": null}
+    "a_label": "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens",
+    "b_label": "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens",
+    "difference_points": null, "ci95_bootstrap_points": [null, null], "ci95_tango_points": [null, null],
+    "margin_points": 10, "verdict": null, "provisional": null, "from_repeat": null, "verdict_text": null,
+    "grader_gap_points": {"numeric_checker": null, "blind": null},
+    "sensitivity": {"refusals_count": null, "numeric_checker": null},
+    "mcnemar_p": null, "imputed_rows": {"a": null, "b": null}
   },
   "retrieval": {"recall_at_10": null, "mrr_at_10": null},
   "grader_checks": {"numeric_agreement": null, "numeric_kappa": null, "blind_agreement": null, "grader_repeat_changes": null},

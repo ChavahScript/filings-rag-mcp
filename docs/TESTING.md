@@ -259,11 +259,20 @@ Every recorded `/tokenize` body is exactly `{"model": "nemotron-fp8", "messages"
 | T11.4 | `grading_order` on 10 keys `("s", "r", "q0")` … `("s", "r", "q9")` | `random.Random(20261215).shuffle` of the sorted list gives the items at positions `[8, 0, 3, 6, 9, 4, 2, 7, 1, 5]`: q8, q0, q3, q6, q9, q4, q2, q7, q1, q5 |
 | T11.5 | the numeric checker | parts (a) to (e) below |
 | T11.6 | `cohen_kappa` on the table below | p_o = 17/20 = 0.85, p_e = 44/75, kappa = 79/124 = 0.6370967741935484 (tolerance 1e-15) |
-| T11.7 | `draw_sample` with 4 runs, each with 3 question types of 50 ids (the first type's ids are `q00` … `q49`) | 60 items, 15 per run, 5 per type per run; the first draw (first run, first type) is `q04`, `q28`, `q13`, `q48`, `q35`; the packet has no run name and no grader label; the key covers all 60 |
+| T11.7 | `draw_sample` and `write_packet` on the fixture below | see below |
 | T11.8 (data) | the trace selection of SPEC 18 | `financebench_id_01028`, `financebench_id_10130`, `financebench_id_00299` |
 | T11.9 | `grading_groups` on the keys `("single", "nemotron-off", "q1")`, `("single", "haiku-1", "q1")`, `("single", "nemotron-off", "q2")`, `("single", "haiku-1", "q2")`, `("single", "sonnet", "q1")`, `("shared", "haiku", "q1")` | group 1: `("single", "nemotron-off", "q2")`, `("single", "haiku-1", "q2")`, `("single", "haiku-1", "q1")`, `("single", "nemotron-off", "q1")`; group 2: `("shared", "haiku", "q1")`, `("single", "sonnet", "q1")`. Each group is its sorted keys shuffled by a new `random.Random(20261215)` |
 
 T11.6 table (rows: grader; columns: the other labels; order: correct, incorrect, declined): `[[40, 4, 1], [3, 9, 0], [0, 1, 2]]`.
+
+T11.7, the blind sample of SPEC 11.3. **Fixture:** ids `q000` … `q149`; the question type of `qN` is `domain-relevant` for N < 50, `metrics-generated` for 50 ≤ N < 100 and `novel-generated` above. `grades[run][id] = (question_type, label)` for the five runs: `nemotron-off` is `correct` when N % 3 == 0 and `incorrect` otherwise; `haiku-1` is `correct` when N % 2 == 0 and `incorrect` otherwise; `nemotron-on`, `haiku-2` and `sonnet` are `correct` everywhere.
+
+- D has 75 ids, and `draw_sample(grades)` returns 60 tuples (part, run, id).
+- The 30 discordant items are, in order, `("discordant", "nemotron-off", id)` then `("discordant", "haiku-1", id)` for the ids `q020`, `q112`, `q052`, `q141`, `q135`, `q128`, `q122`, `q040`, `q064`, `q015`, `q014`, `q118`, `q134`, `q110`, `q039`.
+- The stratified ids of `nemotron-off` are `q041`, `q029`, `q098`, `q072`, `q102`, `q149`; of `nemotron-on` `q042`, `q027`, `q086`, `q077`, `q108`, `q138`; of `haiku-1` `q025`, `q008`, `q060`, `q080`, `q138`, `q114`; of `haiku-2` `q034`, `q044`, `q098`, `q095`, `q136`, `q148`; of `sonnet` `q026`, `q003`, `q057`, `q056`, `q129`, `q114`, each two per type in type order.
+- No (run, id) appears twice.
+- **Few discordant ids.** With `haiku-1` given the labels of `nemotron-off` except at `q001`, `q002`, `q050` and `q149`, where they are swapped: D is those 4 ids, drawn in the order `q001`, `q002`, `q149`, `q050`, and the sample has 38 items.
+- **Packet.** For the 60-item draw, `random.Random(20261217).shuffle(list(range(60)))` begins `13, 42, 10, 40, 22`, so packet item 1 is drawn item 13 (0-based), `("discordant", "haiku-1", "q122")`. `packet.csv` has no run name, no part and no grader label; `key.json` maps all 60 item numbers to (part, run, id).
 
 **T11.5 (a) (data).** The selection pattern of SPEC 11.2 picks exactly these 52 ids, in file order (`financebench_id_` + the number):
 
@@ -387,22 +396,53 @@ T13.2, `mcnemar_exact` (exact):
 | 1, 9 | 11/512 = 0.021484375 |
 | 15, 10 | 1779879/4194304 = 0.42435622215270996 |
 
-T13.4, `verdict`:
+T13.4, `verdict(bootstrap, tango)`, each an interval (L, U) in points:
 
-| L, U | Verdict |
+| Bootstrap L, U | Tango L, U | Verdict |
+|---|---|---|
+| −3.3333333333333335, 10.0 | −3.38288931602496, 10.24695957241197 | passes (the data of T13.3 and T13.8) |
+| −3.3, 10.0 | −3.3, 10.0 | passes |
+| −12.0, −10.5 | −12.0, −10.5 | fails |
+| −10.0, 5.0 | −10.0, 5.0 | inconclusive (L is not above −10) |
+| −15.0, −10.0 | −15.0, −10.0 | inconclusive (U is not below −10) |
+| −9.99, 0.0 | −9.99, 0.0 | passes |
+| −9.0, 5.0 | −10.0, 5.0 | inconclusive (Tango's L is not above −10) |
+| −10.0, 5.0 | −9.0, 5.0 | inconclusive (the bootstrap's L is not above −10) |
+| −15.0, −10.5 | −15.0, −10.0 | inconclusive (Tango's U is not below −10) |
+| −15.0, −10.0 | −15.0, −10.5 | inconclusive (the bootstrap's U is not below −10) |
+
+T13.8, `tango_interval(n10, n01, n=150)` in points (tolerance 1e-9):
+
+| n10, n01 | Interval |
 |---|---|
-| −3.3, 10.0 | passes |
-| −12.0, −10.5 | fails |
-| −10.0, 5.0 | inconclusive (L is not above −10) |
-| −15.0, −10.0 | inconclusive (U is not below −10) |
-| −9.99, 0.0 | passes |
+| 15, 10 | [−3.38288931602496, 10.24695957241197] |
+| 20, 35 | [−19.59821995844900, −0.31683259632268] |
+| 0, 0 | [−2.49702443680766, 2.49702443680766], which is ±100 z² / (150 + z²) |
+| 10, 25 | [−17.89476096600437, −2.38257129762680] |
+
+At each bound the score Z equals z (lower) or −z (upper) within 1e-9.
+
+T13.9, `final_verdict`, with the verdict of the intervals as given:
+
+| Intervals' verdict | Failed-row counts (`nemotron-off`, `haiku-1`) | Agreement gaps (checker, blind) | Blind labels | Result |
+|---|---|---|---|---|
+| passes | 5, 0 | 8.03921568627451, 4.0 | yes | passes |
+| passes | 6, 0 | 8.0, 4.0 | yes | no verdict |
+| passes | 0, 0 | 12.156862745098039, 4.0 | yes | inconclusive (grader) |
+| passes | 0, 0 | 3.0, 10.0 | yes | passes (a gap of 10 is not more than 10) |
+| passes | 0, 0 | 3.0, 10.5 | yes | inconclusive (grader) |
+| fails | 0, 0 | 3.0, none | no | fails, provisional |
+| passes | 6, 0 | 12.156862745098039, none | no | no verdict (this rule comes first) |
+
+The gaps above are `agreement_gap(45, 50, 50, 51)` = |90 − 98.0392…| = 8.03921568627451 and `agreement_gap(40, 50, 47, 51)` = 12.156862745098039 (tolerance 1e-12).
 
 | # | Check | Pass |
 |---|---|---|
 | T13.3 | `paired_bootstrap(a, b, B=20000, seed=20261215)` with a = 115 ones then 35 zeros as `[1]*100 + [1]*15 + [0]*10 + [0]*25`, and b = `[1]*100 + [0]*15 + [1]*10 + [0]*25` (d = 3.33 points) | (−3.3333333333333335, 10.0) points, tolerance 1e-12; the first row of `rng.integers(0, 150, size=(20000, 150))` begins `52, 51, 77, 15, 128`; with `b = a` the result is (0.0, 0.0) |
-| T13.5 | imputation in the main comparison | `nemotron-off` rows `error`, `no_answer`, `not_run`, `ungraded` → 0; `haiku-1` rows `error`, `not_run`, `ungraded` → 1; a `haiku-1` `refused` row → 0; the imputed counts are returned |
+| T13.5 | `impute` in the main comparison | primary: `nemotron-off` rows `error`, `no_answer`, `not_run`, `ungraded` → 0; `haiku-1` rows `error`, `not_run`, `ungraded`, `refused`, `no_answer` → 1. Rule `"refusals_count"`: the same, except that `haiku-1` `refused` and `no_answer` rows → 0. Graded rows → 1 if `correct`, else 0. The counts of each kind of imputed row are returned |
 | T13.6 | `flips([True, True, False, False], [True, False, True, False])` | 2 |
 | T13.7 | `failed_run` on 150 rows (SPEC 13) | 5 rows that are `error`, `not_run` or `ungraded` → false; 6 → true; 5 of them plus one `refused` and one `no_answer` → false |
+| T13.10 | `checker_labels(grader, checker)` with grader labels `{q1: correct, q2: incorrect, q3: correct, q4: declined}` and checker labels `{q1: incorrect, q2: unparsed, q3: correct}` | `{q1: incorrect, q2: incorrect, q3: correct, q4: declined}` |
 
 ## 14. Freeze (SPEC 14)
 
@@ -553,3 +593,8 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | P14 | `citation_correct` ignores the page | T12.3 |
 | P15 | chunk order without code-point collation in SQL | T6.4, T7.7 |
 | P16 | `clean_page_text` maps U+0002 to nothing | T3.1 |
+| P17 | the verdict ignores the Tango interval | T13.4 |
+| P18 | the primary imputation counts a `haiku-1` refusal as not correct | T13.5 |
+| P19 | the stratified draw does not leave out the ids drawn as discordant | T11.7 |
+| P20 | the gate ignores untracked files | T14.3 |
+| P21 | the budget reserves a request only after sending it | T15.4 |
