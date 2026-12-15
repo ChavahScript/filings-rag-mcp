@@ -308,7 +308,7 @@ The URLs, sizes and SHA-256 go to `results/edgar-demo.json`. The documents stay 
 | Nemotron Nano 9B v2 FP8 | NVIDIA Open Model License | served on the GPU host |
 | vLLM | Apache-2.0 | GPU host |
 | PostgreSQL, pgvector | PostgreSQL License | local container |
-| Python packages (`pyproject.toml`) | anthropic Apache-2.0; mcp MIT; numpy BSD-3-Clause (with bundled MIT, Zlib, 0BSD, CC0 parts); onnxruntime MIT; pandas BSD-3-Clause; pgvector MIT; psycopg and psycopg-binary LGPL-3.0-only; pydantic MIT; pypdfium2 BSD-3-Clause and Apache-2.0 (PDFium); tokenizers Apache-2.0; pytest MIT; ruff MIT | dependencies |
+| Python packages (`pyproject.toml`) | anthropic Apache-2.0; mcp MIT; numpy BSD-3-Clause (with bundled MIT, Zlib, 0BSD, CC0 parts); onnxruntime MIT; pandas BSD-3-Clause; pgvector MIT; psycopg and psycopg-binary LGPL-3.0-only; pydantic MIT; pypdfium2 BSD-3-Clause and Apache-2.0 (PDFium); tokenizers Apache-2.0; pytest MIT; ruff MIT; httpx2 BSD-3-Clause (the `License-Expression` of its 2.18.1 metadata) | dependencies |
 | Data checks only | pypdf BSD-3-Clause; cryptography Apache-2.0 or BSD-3-Clause | `uv run --with`, not in `pyproject.toml` |
 
 ## Sizes
