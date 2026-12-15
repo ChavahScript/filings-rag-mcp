@@ -1160,6 +1160,61 @@ Each line of `rows.jsonl` has exactly these keys: `id` and `prompt_sha256` (stri
 
 **Answer rows.** Each line of `results/answers/<setting>/<run>.jsonl`, for both engines and in packet order, has exactly these keys: `id`; `prompt_sha256`; `status` (section 10.3); `reason`; `attempts`; `visible_answer` and `final_answer` (string or `null`); `citations` (list of int) and `bad_citations` (int); `declined` (bool); `flags` (a list of `truncated` and `cache`); `stop_reason` (Claude's `stop_reason` or vLLM's `finish_reason`); `refusal_category`; `model` (Claude's `message.model`, or the one model name of the chunks); `response_id` (Claude's, else `null`); `input_tokens` and `output_tokens` (Claude's usage, or `prompt_tokens` and `completion_tokens`); `cache_write_5m`, `cache_write_1h` and `cache_read` (0 for vLLM); `ttfa` and `total` (seconds after sending, or `null`); `cost_usd` (Claude: the sum of its attempts' settled amounts at list price, section 15; `null` for vLLM).
 
+**Retrieval rows.** Each line of `results/retrieval/<setting>.jsonl`, one per question in the order of the question list (for `dev`, of `dev/questions.jsonl`), has exactly these keys:
+
+- `id`;
+- `gold_pages`: the question's gold pages (section 12.2), as a list of `[doc_id, page]`, duplicates kept;
+- `vector`: the vector list of section 7, as a list of `[chunk key, cosine distance]` in rank order, at most 50;
+- `fulltext`: the full-text list, as a list of `[chunk key, ts_rank]` in rank order, at most 50;
+- `fused`: the fused list, as a list of `[chunk key, RRF score]` in rank order, at most 10: the passages P1 … Pn of the prompt;
+- `prompt_sha256`, as in `prompts.jsonl`.
+
+A synthetic line, for the synthetic row of section 1 in a document of three chunks, with a made-up hash (the file holds it on one line):
+
+```json
+{"id": "financebench_id_99901", "gold_pages": [["ACME_2022_10K", 5]],
+ "vector": [["ACME_2022_10K:p5:c0", 0.1834], ["ACME_2022_10K:p6:c0", 0.2109], ["ACME_2022_10K:p5:c1", 0.295]],
+ "fulltext": [["ACME_2022_10K:p5:c0", 0.0911], ["ACME_2022_10K:p5:c1", 0.0607]],
+ "fused": [["ACME_2022_10K:p5:c0", 0.03278688524590164], ["ACME_2022_10K:p5:c1", 0.03200204813108039],
+           ["ACME_2022_10K:p6:c0", 0.016129032258064516]],
+ "prompt_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"}
+```
+
+**Grade rows.** Each line of `results/grades/grader.jsonl`, one per row that needs a grade (section 11.1, step 1), sorted by (setting, run, id), has exactly these keys:
+
+- `setting`, `run`, `id`, and `custom_id` (section 11.1);
+- `label`: `correct`, `incorrect`, `declined` or `ungraded`;
+- `reason`: the grader's reason, or `null` when the row is `ungraded`;
+- `attempts` (int): the attempts sent, as the ledger counts them (section 15); 0 when the budget kept the grade from being sent;
+- `failures` (list of strings): why each failed try failed, in order. A grade has at most two tries, the first and the retry (section 11.1, step 4): `errored`, `canceled` or `expired` for a batch result of that type, or for a live call that still raised after its last attempt; `refusal` or `max_tokens` for that `stop_reason`; `model_mismatch`; `schema` for a text that fails the schema; and `budget`, last, when the budget kept a try from being sent;
+- `input_tokens` and `output_tokens` (ints): summed over its attempts, from their usage;
+- `usd` (float): the sum of its attempts' settled amounts (section 15), at the price paid.
+
+`grader-repeat.jsonl` has the same layout, with one line per item of the blind sample and the `r__` custom ids (section 11.4). A synthetic line, at the batch price (1,500 × $2 + 900 × $10 per million):
+
+```json
+{"setting": "single", "run": "nemotron-off", "id": "financebench_id_99901",
+ "custom_id": "single__nemotron-off__financebench_id_99901", "label": "correct",
+ "reason": "The candidate's final answer, 1,200 widgets, equals the reference.", "attempts": 1, "failures": [],
+ "input_tokens": 1500, "output_tokens": 900, "usd": 0.012}
+```
+
+**Numeric rows.** Each line of `results/grades/numeric.jsonl`, one per row of every run on the 52 single-number questions (section 11.2), sorted by (setting, run, id), has exactly these keys:
+
+- `setting`, `run` and `id`;
+- `label`: the checker's, `correct`, `incorrect`, `declined` or `unparsed`;
+- `candidate`: the candidate number's value (signed, with its scale word's multiplier), or `null` when there is none;
+- `percent`: whether the candidate is a percent, or `null` when there is none;
+- `grader_label`: the grader's label of the same row, or `null` when the row was not graded;
+- `agree`: whether the two labels are equal, when both are `correct`, `incorrect` or `declined`; `null` otherwise.
+
+A synthetic line:
+
+```json
+{"setting": "single", "run": "haiku-1", "id": "financebench_id_99901", "label": "correct",
+ "candidate": 1200.0, "percent": false, "grader_label": "correct", "agree": true}
+```
+
 Commands, run from the repository root:
 
 | Step | Command |
@@ -1186,12 +1241,12 @@ Files:
 
 | Path | Content | Committed |
 |---|---|---|
-| `results/retrieval/<setting>.jsonl` | per question: id, gold pages, vector and full-text lists (50 each), fused 10 with scores, prompt SHA-256 | yes |
+| `results/retrieval/<setting>.jsonl` | the retrieval rows above, one per question: id, gold pages, vector and full-text lists (50 each), fused 10 with scores, prompt SHA-256 | yes |
 | `results/retrieval/<setting>-summary.json` | recall@k and MRR, overall and by type | yes |
 | `results/packets/<setting>.json` | the run packet of section 14 (hashes only) | yes |
 | `results/answers/<setting>/<run>.jsonl` | the answer rows above, one per question | yes |
 | `results/answers/<setting>/<run>-meta.json` | the meta above; for Nemotron with the server command, start-up lines, package freeze, clocks and GPU samples summary | yes |
-| `results/grades/grader.jsonl`, `grader-repeat.jsonl`, `numeric.jsonl` | labels and reasons | yes |
+| `results/grades/grader.jsonl`, `grader-repeat.jsonl`, `numeric.jsonl` | the grade rows and numeric rows above: labels and reasons | yes |
 | `results/summary.json` | every reported figure, with its n (section 17) | yes |
 | `results/spend.jsonl` | the API spend ledger of section 15 | yes |
 | `results/planted.txt` | the planted-bug check (TESTING P) | yes |
