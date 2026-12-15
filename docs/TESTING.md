@@ -2,7 +2,7 @@
 
 Every test has a number and cites the [SPEC](SPEC.md) section it checks. Its expected values come from SPEC and this file, never from a run of the code.
 
-Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the question and has no test; SPEC 22 (CI) runs the tests below; SPEC 23 is the interface the tests call. Two sections have letters, so that they do not collide with SPEC 22 and 23: H (repository hygiene, H1 to H4) and P (planted bugs, P1 to P28).
+Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the question and has no test; SPEC 22 (CI) runs the tests below; SPEC 23 is the interface the tests call. Two sections have letters, so that they do not collide with SPEC 22 and 23: H (repository hygiene, H1 to H4) and P (planted bugs, P1 to P30).
 
 - Changing an expected value or a tolerance needs a derivation from SPEC, in its own commit, with the reason.
 - Seeds are fixed below and are never drawn again after a failure.
@@ -478,7 +478,7 @@ T13.4, `verdict(bootstrap, tango)`, each an interval (L, U) in points:
 |---|---|---|
 | −3.3333333333333335, 10.0 | −3.38288931602496, 10.24695957241197 | passes (the data of T13.3 and T13.8) |
 | −3.3, 10.0 | −3.3, 10.0 | passes |
-| −12.0, −10.5 | −12.0, −10.5 | fails |
+| −12.0, −10.5 | −12.0, −10.5 | inferior |
 | −10.0, 5.0 | −10.0, 5.0 | inconclusive (L is not above −10) |
 | −15.0, −10.0 | −15.0, −10.0 | inconclusive (U is not below −10) |
 | −9.99, 0.0 | −9.99, 0.0 | passes |
@@ -498,24 +498,41 @@ T13.8, `tango_interval(n10, n01, n=150)` in points (tolerance 1e-9):
 
 At each bound the score Z equals z (lower) or −z (upper) within 1e-9.
 
-T13.9, `final_verdict`, with the verdict of the intervals as given:
+T13.9, `final_verdict`, with the verdicts of the intervals as given, and each check's (d, L, U) in points, from T13.11 (`none`: the check has no items):
 
-| Intervals' verdict | Failed-row counts (`nemotron-off`, `haiku-1`) | Agreement gaps (checker, blind) | Blind labels | Result |
+| Primary | Favouring Nemotron | Failed rows (`nemotron-off`, `haiku-1`) | Agreement (d, L, U): checker; blind | Blind labels | Result |
+|---|---|---|---|---|---|
+| passes | passes | 5, 0 | (−8.03921568627451, −19.5135024757651, 2.03891061881234); (−9.52380952380952, −31.5748727914623, 12.9593065633277) | yes | `FinalVerdict("passes", False, ())` |
+| passes | passes | 6, 0 | (−8.03921568627451, −19.5135024757651, 2.03891061881234); (−9.52380952380952, −31.5748727914623, 12.9593065633277) | yes | `FinalVerdict("no verdict", False, ())` |
+| passes | passes | 0, 6 | (−12.156862745098039, −26.0326455663488, 1.63587059816530); none | no | `FinalVerdict("no verdict", False, ())`: nothing is disclosed with no verdict |
+| passes | passes | 0, 0 | (−12.156862745098039, −26.0326455663488, 1.63587059816530); none | no | `FinalVerdict("passes", True, ("numeric_checker",))`: \|d\| is more than 10 points, but the interval includes 0 |
+| passes | passes | 0, 0 | (−8.03921568627451, −19.5135024757651, 2.03891061881234); (−28.5714285714286, −50.2217968009376, −4.46477505665562) | yes | `FinalVerdict("inconclusive (grader)", False, ())` |
+| passes | passes | 0, 0 | (−12.156862745098039, −26.0326455663488, 1.63587059816530); (−28.5714285714286, −50.2217968009376, −4.46477505665562) | yes | `FinalVerdict("inconclusive (grader)", False, ("numeric_checker",))` |
+| passes | passes | 0, 0 | (28.5714285714286, 4.46477505665562, 50.2217968009376); none | no | `FinalVerdict("inconclusive (grader)", False, ())`: never provisional |
+| passes | passes | 0, 0 | (−15.0, −30.0, 0.0); (15.0, 0.0, 30.0) | yes | `FinalVerdict("passes", False, ("numeric_checker", "blind"))`: an interval that ends at 0 includes it |
+| inferior | inferior | 0, 0 | (−8.03921568627451, −19.5135024757651, 2.03891061881234); none | no | `FinalVerdict("inferior", True, ())` |
+| inferior | inconclusive | 0, 0 | (−8.03921568627451, −19.5135024757651, 2.03891061881234); none | no | `FinalVerdict("inconclusive", True, ())` |
+| inferior | inconclusive | 0, 0 | (−8.03921568627451, −19.5135024757651, 2.03891061881234); (−9.52380952380952, −31.5748727914623, 12.9593065633277) | yes | `FinalVerdict("inconclusive", False, ())` |
+| inferior | passes | 0, 0 | (−8.03921568627451, −19.5135024757651, 2.03891061881234); (−9.52380952380952, −31.5748727914623, 12.9593065633277) | yes | `FinalVerdict("inconclusive", False, ())` |
+| inconclusive | passes | 0, 0 | (−8.03921568627451, −19.5135024757651, 2.03891061881234); (−9.52380952380952, −31.5748727914623, 12.9593065633277) | yes | `FinalVerdict("inconclusive", False, ())`: only the primary verdict can give passes |
+| passes | passes | 6, 0 | (28.5714285714286, 4.46477505665562, 50.2217968009376); none | no | `FinalVerdict("no verdict", False, ())`: this rule comes first |
+
+T13.11, `agreement_difference(k_a, n_a, k_b, n_b)`, the grader rule of SPEC 13 (tolerance 1e-9):
+
+| k_a / n_a, k_b / n_b | d | L | U | The interval |
 |---|---|---|---|---|
-| passes | 5, 0 | 8.03921568627451, 4.0 | yes | passes |
-| passes | 6, 0 | 8.0, 4.0 | yes | no verdict |
-| passes | 0, 0 | 12.156862745098039, 4.0 | yes | inconclusive (grader) |
-| passes | 0, 0 | 3.0, 10.0 | yes | passes (a gap of 10 is not more than 10) |
-| passes | 0, 0 | 3.0, 10.5 | yes | inconclusive (grader) |
-| fails | 0, 0 | 3.0, none | no | fails, provisional |
-| passes | 6, 0 | 12.156862745098039, none | no | no verdict (this rule comes first) |
+| 45 / 50, 50 / 51 | −8.03921568627451 | −19.5135024757651 | 2.03891061881234 | includes 0 |
+| 40 / 50, 47 / 51 | −12.156862745098039 | −26.0326455663488 | 1.63587059816530 | includes 0, though \|d\| is more than 10 |
+| 14 / 21, 20 / 21 | −28.5714285714286 | −50.2217968009376 | −4.46477505665562 | excludes 0 |
+| 20 / 21, 14 / 21 | 28.5714285714286 | 4.46477505665562 | 50.2217968009376 | excludes 0 |
+| 17 / 21, 19 / 21 | −9.52380952380952 | −31.5748727914623 | 12.9593065633277 | includes 0 |
 
-The gaps above are `agreement_gap(45, 50, 50, 51)` = |90 − 98.0392…| = 8.03921568627451 and `agreement_gap(40, 50, 47, 51)` = 12.156862745098039 (tolerance 1e-12).
+d is 100 (k_a / n_a − k_b / n_b): the first two are the differences of 90 % and 98.0392… %, and of 80 % and 92.1568… %.
 
 | # | Check | Pass |
 |---|---|---|
 | T13.3 | `paired_bootstrap(a, b, B=20000, seed=20261215)` with a = 115 ones then 35 zeros as `[1]*100 + [1]*15 + [0]*10 + [0]*25`, and b = `[1]*100 + [0]*15 + [1]*10 + [0]*25` (d = 3.33 points) | (−3.3333333333333335, 10.0) points, tolerance 1e-12; the first row of `rng.integers(0, 150, size=(20000, 150))` begins `52, 51, 77, 15, 128`; with `b = a` the result is (0.0, 0.0) |
-| T13.5 | `impute` in the main comparison | primary: `nemotron-off` rows `error`, `no_answer`, `not_run`, `ungraded` → 0; `haiku-1` rows `error`, `not_run`, `ungraded`, `refused`, `no_answer` → 1. Rule `"refusals_count"`: the same, except that `haiku-1` `refused` and `no_answer` rows → 0. Graded rows → 1 if `correct`, else 0. The counts of each kind of imputed row are returned |
+| T13.5 | `impute` in the main comparison | primary: `nemotron-off` rows `error`, `no_answer`, `not_run`, `ungraded` → 0; `haiku-1` rows `error`, `not_run`, `ungraded`, `refused`, `no_answer` → 1. Rule `"favour_nemotron"`: those `nemotron-off` rows → 1 and those `haiku-1` rows → 0. Rule `"refusals_count"`: as primary, except that `haiku-1` `refused` and `no_answer` rows → 0. Graded rows → 1 if `correct`, else 0, under every rule. The counts of each kind of imputed row are returned, by status. Example: side `"a"` rows (`answered`, `correct`), (`answered`, `incorrect`), (`error`, None), (`no_answer`, None) give `[1, 0, 0, 0]` (primary) and `[1, 0, 1, 1]` (favour_nemotron), with the counts `{"error": 1, "no_answer": 1}`; side `"b"` rows (`answered`, `correct`), (`refused`, None), (`not_run`, None), (`answered`, `declined`) give `[1, 1, 1, 0]`, `[1, 0, 0, 0]` and `[1, 0, 1, 0]` (refusals_count), with the counts `{"refused": 1, "not_run": 1}` under every rule |
 | T13.6 | `flips([True, True, False, False], [True, False, True, False])` | 2 |
 | T13.7 | `failed_run` on 150 rows (SPEC 13) | 5 rows that are `error`, `not_run` or `ungraded` → false; 6 → true; 5 of them plus one `refused` and one `no_answer` → false |
 | T13.10 | `checker_labels(grader, checker)` with grader labels `{q1: correct, q2: incorrect, q3: correct, q4: declined}` and checker labels `{q1: incorrect, q2: unparsed, q3: correct}` | `{q1: incorrect, q2: incorrect, q3: correct, q4: declined}` |
@@ -693,3 +710,5 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | P26 | the page link is built on `doc_link` | T8.8 |
 | P27 | an `error` event in the middle of a Claude stream is never retried | T10.5, T20.8 |
 | P28 | `verify_host` does not check the vLLM environment | T14.11 |
+| P29 | `inferior` is reported from the primary verdict alone, without the imputation favouring Nemotron | T13.9 |
+| P30 | the grader rule fires when \|d\| is more than 10 points, whatever the interval | T13.9 |

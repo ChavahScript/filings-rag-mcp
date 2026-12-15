@@ -707,7 +707,7 @@ This is a to-do. The labels are not a precondition of the verdict: without them 
 1. **Discordant pairs.** D is the sorted list of ids that have a grader label in both `nemotron-off` and `haiku-1`, and are `correct` in exactly one of the two. `rng.sample(D, m)` draws m = min(15, len(D)) ids. Both answers of each drawn id are items, `nemotron-off` first: 2m items, 30 when D holds at least 15 ids.
 2. **Stratified.** Then, for each run in the order `nemotron-off`, `nemotron-on`, `haiku-1`, `haiku-2`, `sonnet`, and each question type in sorted order (`domain-relevant`, `metrics-generated`, `novel-generated`): `rng.sample(pool, 2)`, where pool is the sorted ids of that type that have a grader label in that run and were not drawn for that run in step 1. 30 items.
 
-Each item is a tuple (part, run, id), with part `"discordant"` or `"stratified"`, in the order drawn. Ids sort as strings.
+Each item is a tuple (part, run, id), with part `"discordant"` or `"stratified"`, in the order drawn. Ids sort as strings. When a main run has been replaced by its repeat (section 13), the repeat's answers and labels stand in for it under the run's name, and the draw waits until both main runs are final.
 
 **Packet.** `private/blind/packet.csv` (git-ignored) has one row per item:
 
@@ -811,16 +811,16 @@ The mean input and output tokens per request:
 
 **Exact McNemar**, for information only (the verdict uses the intervals): with b = Nemotron right and Haiku wrong, and c = the reverse, p = min(1, 2 × Σ_{i=0}^{min(b, c)} C(b + c, i) / 2^(b + c)), and p = 1 when b + c = 0.
 
-**Imputation for the verdict.** In the main comparison only, a row with no usable grade is filled in against Nemotron. The primary verdict uses the conservative column; the other gives a sensitivity verdict:
+**Imputation for the verdict.** In the main comparison only, a row with no usable grade is filled in by one of three rules. The primary rule fills it in against Nemotron. The rule favouring Nemotron fills it in the other way; `inferior` is reported only if it holds under both (below). "Refusals count" gives a sensitivity verdict:
 
-| Row | Primary | Sensitivity "refusals count" |
-|---|---|---|
-| `haiku-1`: `error`, `not_run` or `ungraded` | correct | correct |
-| `haiku-1`: `refused` | correct | not correct |
-| `haiku-1`: `no_answer` (no visible text, as when the output tokens run out while thinking) | correct | not correct |
-| `nemotron-off`: `error`, `no_answer`, `not_run` or `ungraded` | not correct | not correct |
+| Row | Primary | Favouring Nemotron | Sensitivity "refusals count" |
+|---|---|---|---|
+| `haiku-1`: `error`, `not_run` or `ungraded` | correct | not correct | correct |
+| `haiku-1`: `refused` | correct | not correct | not correct |
+| `haiku-1`: `no_answer` (no visible text, as when the output tokens run out while thinking) | correct | not correct | not correct |
+| `nemotron-off`: `error`, `no_answer`, `not_run` or `ungraded` | not correct | correct | not correct |
 
-The number of rows imputed in each way is reported next to each verdict.
+The number of rows imputed in each way is reported next to each verdict. The primary rule makes "passes" hard to reach, but it also lowers U, which makes "inferior" easier to reach; and the 5-row limit below does not cap Haiku's `refused` and `no_answer` rows. That is why `inferior` also needs the rule favouring Nemotron.
 
 **Failed main run.** A run of the main comparison fails if more than 5 of its 150 rows are `error`, `not_run` or `ungraded` once its grading, with the grading retry, has ended.
 
@@ -829,36 +829,57 @@ The number of rows imputed in each way is reported next to each verdict.
 - If the repeat fails too, no verdict is reported.
 - **`haiku-1`** is repeated on the Mac at once, within the budget (section 15).
 - **`nemotron-off`**: a failure that is known when the run is collected (more than 5 rows `error` or `not_run`) is repeated in the same GPU session if the stop line leaves time, before any run not yet started, and `nemotron-off-2` is then dropped. Otherwise, and for a failure found only at grading, the repeat needs a third GPU session of at most 1 hour (PLAN): `hostrun --verify-host`, the same server command and the same packet.
+- **Which labels.** Once a main run is replaced by its repeat, everything that this section and section 11.3 say of that run uses the repeat's labels: the verdict, the grader rule below, and the blind draw. The blind packet is drawn only when the two runs of the main comparison are final.
 
 **Verdict of the intervals**, with a margin of 10 points:
 
 | Verdict | Condition |
 |---|---|
 | passes | L_b > −10 and L_t > −10 |
-| fails | U_b < −10 and U_t < −10 |
+| inferior | U_b < −10 and U_t < −10 |
 | inconclusive | otherwise |
+
+"Inferior" means that Nemotron is worse by more than the margin. It is not "failed to show non-inferiority", which is "inconclusive".
+
+**The grader rule.** For each of two checks, the grader's agreement on `nemotron-off` and on `haiku-1` is compared:
+
+- **the numeric checker** (section 11.2): the rows of the 52 questions where both gave a label;
+- **the owner's blind labels** (section 11.3): all items of each run.
+
+With k_a agreements in n_a items on `nemotron-off` and k_b in n_b on `haiku-1`, p_a = k_a / n_a, p_b = k_b / n_b, d = p_a − p_b, and (l_a, u_a) and (l_b, u_b) the Wilson intervals of p_a and p_b (z above), the Newcombe 95 % interval of d (hybrid score, method 10; Newcombe, Statistics in Medicine 17, 1998) is:
+
+- L = d − √((p_a − l_a)² + (u_b − p_b)²);
+- U = d + √((u_a − p_a)² + (p_b − l_b)²).
+
+d, L and U are reported in points (× 100) for each check that has items on both runs. The interval **excludes 0** when L > 0 or U < 0. With about 21 blind items a run, a fixed gap of 10 points would be crossed by chance about one time in five (the second review's estimate, LOG); a 95 % interval excludes 0 by chance about one time in twenty.
 
 **The verdict reported** is decided in this order:
 
 1. **No verdict** if a run of the main comparison failed and its repeat did not settle it (above).
-2. **Inconclusive (grader)** if the grader's agreement differs between `nemotron-off` and `haiku-1` by more than 10 points, either with the numeric checker (section 11.2, the rows of the 52 questions where both gave a label) or with the owner's blind labels (section 11.3, all items of each run). Agreement is a percent; the gap is |agreement on `nemotron-off` − agreement on `haiku-1`|.
-3. Otherwise, the verdict of the intervals.
+2. **Inconclusive (grader)** if the interval of either check excludes 0.
+3. Otherwise, from the verdicts of the intervals under the primary imputation and under the imputation favouring Nemotron:
+   - **passes** if the primary one is `passes`;
+   - **inferior** if both are `inferior`;
+   - **inconclusive** otherwise.
 
-If the owner's blind labels do not exist, the verdict is **provisional**: it is reported with "Provisional: grader not validated on non-numeric questions." in front.
+A check whose |d| is more than 10 points while its interval includes 0 does not change the verdict; it is disclosed next to it, with its interval (wording below). Nothing is disclosed with `no verdict`.
 
-**Wording**, with every bound given to one decimal. Each names both configurations:
+If the owner's blind labels do not exist, a verdict of `passes`, `inferior` or `inconclusive` is **provisional**: it is reported with "Provisional: grader not validated on non-numeric questions." in front. `No verdict` and `inconclusive (grader)` are never marked provisional, since neither rests on the grader being right.
+
+**Wording**, with every bound given to one decimal. Each names both configurations. On the website and in README, the plain wording of `inferior` is "Nemotron is worse by more than 10 points", which is how its text begins:
 
 | Verdict | Wording |
 |---|---|
 | passes | "Non-inferior within 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 is at most 10 points less accurate than Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens). 95 % intervals of the difference: [L_b, U_b] points (bootstrap), [L_t, U_t] points (Tango)." |
-| fails | "Worse by more than 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 is less accurate than Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) by more than the margin. 95 % intervals of the difference: [L_b, U_b] points (bootstrap), [L_t, U_t] points (Tango)." |
+| inferior | "Nemotron is worse by more than 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 is less accurate than Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) by more than the margin, also when every missing answer counts in Nemotron's favour. 95 % intervals of the difference: [L_b, U_b] points (bootstrap), [L_t, U_t] points (Tango); with missing answers in Nemotron's favour, [L_b′, U_b′] and [L_t′, U_t′] points." |
 | inconclusive | "Inconclusive: for Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 against Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) on these 150 questions, the 95 % intervals of the difference, [L_b, U_b] points (bootstrap) and [L_t, U_t] points (Tango), do not both lie above −10 or both below it." |
-| inconclusive (grader) | "Inconclusive (grader): the grader's agreement with [the numeric checker or the owner's labels] differs by [g] points between Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) and Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens), more than the 10 allowed." |
+| inconclusive, when the primary verdict is `inferior` | "Inconclusive: for Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 against Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) on these 150 questions, the 95 % intervals of the difference lie below −10 when missing answers count against Nemotron ([L_b, U_b] and [L_t, U_t] points), but not when they count in its favour ([L_b′, U_b′] and [L_t′, U_t′] points)." |
+| inconclusive (grader) | "Inconclusive (grader): the grader's agreement with [the numeric checker or the owner's labels: the check whose interval excludes 0, the numeric checker if both do] differs by [d] points between Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) and Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens); its 95 % interval, [L, U] points, excludes 0." |
 | no verdict | "No verdict: [run] has [k] rows that are errors, not run or ungraded, more than the 5 allowed[, and so does its repeat]." |
 
-A verdict from a repeat run ends with " (from the repeat run [run]-repeat)".
+A verdict from a repeat run ends with " (from the repeat run [run]-repeat)". A disclosed check adds, after the verdict: " The grader's agreement with [the numeric checker or the owner's labels] differs by [d] points between the two configurations; its 95 % interval, [L, U] points, includes 0."
 
-**Sensitivity verdicts**, by the same intervals and table, are reported next to the verdict and never in its place:
+**Sensitivity verdicts**, by the same intervals and table, are reported next to the verdict and never in its place. Each is `inferior` only if the same labels under the imputation favouring Nemotron also give `inferior`, and `inconclusive` otherwise:
 
 - **"refusals count"**: the imputation's sensitivity column;
 - **"numeric checker"**: on the 52 single-number questions, the checker's label replaces the grader's wherever the checker gave `correct`, `incorrect` or `declined` (an `unparsed` row keeps the grader's label), with the primary imputation.
@@ -1236,9 +1257,14 @@ README's results table is written from `results/summary.json` by `python -m fili
     "b_label": "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens",
     "difference_points": null, "ci95_bootstrap_points": [null, null], "ci95_tango_points": [null, null],
     "margin_points": 10, "verdict": null, "provisional": null, "from_repeat": null, "verdict_text": null,
-    "grader_gap_points": {"numeric_checker": null, "blind": null},
+    "favouring_nemotron": {"difference_points": null, "ci95_bootstrap_points": [null, null], "ci95_tango_points": [null, null], "verdict": null},
+    "grader_agreement": {
+      "numeric_checker": {"difference_points": null, "ci95_points": [null, null], "n_a": null, "n_b": null, "disclosed": null},
+      "blind": {"difference_points": null, "ci95_points": [null, null], "n_a": null, "n_b": null, "disclosed": null}
+    },
     "sensitivity": {"refusals_count": null, "numeric_checker": null},
-    "mcnemar_p": null, "imputed_rows": {"a": null, "b": null}
+    "mcnemar_p": null,
+    "imputed_rows": {"primary": {"a": null, "b": null}, "favouring_nemotron": {"a": null, "b": null}, "refusals_count": {"a": null, "b": null}}
   },
   "retrieval": {"recall_at_10": null, "mrr_at_10": null},
   "grader_checks": {"numeric_agreement": null, "numeric_kappa": null, "blind_agreement": null, "grader_repeat_changes": null},
@@ -1246,6 +1272,8 @@ README's results table is written from `results/summary.json` by `python -m fili
   "notes": []
 }
 ```
+
+In `main_comparison`, `verdict` is one of `passes`, `inferior`, `inconclusive`, `inconclusive (grader)` and `no verdict`; `verdict_text` is its wording from section 13, so an `inferior` verdict reads "Nemotron is worse by more than 10 points: …". `favouring_nemotron` holds the difference, intervals and verdict of the intervals under the imputation favouring Nemotron; `grader_agreement` holds d and its Newcombe interval for each check, with `disclosed` true when it is disclosed next to the verdict.
 
 There is one entry in `engines` per run of the `single` setting. `batch` is `null` for Nemotron. `latency_where` is "from the Mac over the internet to the API, 8 requests in flight" for the Claude runs, and `gpu_clocks` is only in the Nemotron entries.
 
@@ -1589,12 +1617,12 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 - `Z95 = 1.959963984540054`; `wilson(k: int, n: int, z: float = Z95) -> tuple[float, float]`; `mcnemar_exact(b: int, c: int) -> float`.
 - `paired_bootstrap(a: Sequence[int], b: Sequence[int], B: int = 100_000, seed: int = 20261215) -> tuple[float, float]` and `tango_interval(n10: int, n01: int, n: int, z: float = Z95) -> tuple[float, float]`, both in points of a − b.
-- `verdict(bootstrap: tuple[float, float], tango: tuple[float, float], margin: float = 10.0) -> str`: `passes`, `fails` or `inconclusive`.
-- `impute(rows: Sequence[tuple[str, str | None]], side: str, rule: str = "primary") -> tuple[list[int], dict[str, int]]`. Each row is (status, label); `side` is `"a"` (`nemotron-off`) or `"b"` (`haiku-1`); `rule` is `"primary"` or `"refusals_count"` (section 13). It returns the 0 or 1 of each row, and the count of each kind of imputed row.
+- `verdict(bootstrap: tuple[float, float], tango: tuple[float, float], margin: float = 10.0) -> str`: `passes`, `inferior` or `inconclusive`.
+- `impute(rows: Sequence[tuple[str, str | None]], side: str, rule: str = "primary") -> tuple[list[int], dict[str, int]]`. Each row is (status, label); `side` is `"a"` (`nemotron-off`) or `"b"` (`haiku-1`); `rule` is `"primary"`, `"favour_nemotron"` or `"refusals_count"` (section 13). It returns the 0 or 1 of each row, and the count of each kind of imputed row.
 - `failed_run(rows: Sequence[tuple[str, str | None]], max_failed: int = 5) -> bool`.
-- `agreement_gap(agree_a: int, n_a: int, agree_b: int, n_b: int) -> float`, in points.
+- `agreement_difference(agree_a: int, n_a: int, agree_b: int, n_b: int, z: float = Z95) -> tuple[float, float, float]`: d, L and U of the grader rule (section 13), in points (T13.11).
 - `checker_labels(grader: dict[str, str], checker: dict[str, str]) -> dict[str, str]`.
-- `FinalVerdict`: `verdict` (`passes`, `fails`, `inconclusive`, `inconclusive (grader)` or `no verdict`) and `provisional: bool`. `final_verdict(intervals: str, failed: tuple[int, int], gaps: tuple[float | None, float | None], blind_labels: bool, max_failed: int = 5, max_gap: float = 10.0) -> FinalVerdict` (T13.9).
+- `FinalVerdict`: `verdict` (`passes`, `inferior`, `inconclusive`, `inconclusive (grader)` or `no verdict`), `provisional: bool`, and `disclose: tuple[str, ...]`, the checks (`"numeric_checker"`, `"blind"`, in that order) whose |d| is more than 10 points while their interval includes 0, empty when the verdict is `no verdict`. `final_verdict(primary: str, favouring_nemotron: str, failed: tuple[int, int], agreement: tuple[tuple[float, float, float] | None, tuple[float, float, float] | None], blind_labels: bool, max_failed: int = 5, disclose_points: float = 10.0) -> FinalVerdict` applies section 13 in its order (T13.9): `primary` and `favouring_nemotron` are the verdicts of the intervals under the two imputations; `failed` the counts of `error`, `not_run` and `ungraded` rows of the `nemotron-off` and `haiku-1` runs in use (a repeat, if any); `agreement` the (d, L, U) of the checker and of the blind labels, `None` for a check with no items.
 - `cohen_kappa(x: list[str], y: list[str], labels: list[str]) -> float`; `flips(x: list[bool], y: list[bool]) -> int`.
 
 **`filings.cost`:** `claude_request_usd(model: str, input_tokens: int, output_tokens: int, cache_write_5m: int = 0, cache_write_1h: int = 0, cache_read: int = 0, batch: bool = False) -> float`, at the prices of section 1, with Haiku's higher rate card when the input and cache tokens together exceed 100,000; `per_1000(costs: list[float]) -> float`; `gpu_per_1000(wall_seconds: float, n_questions: int, usd_per_hour: float = 0.8048) -> float`.
@@ -1830,7 +1858,7 @@ margin_points = 10
 z = 1.959963984540054
 bootstrap_b = 100000
 max_failed_rows = 5
-max_grader_gap_points = 10
+disclose_agreement_difference_points = 10
 
 [seeds]
 grading_order = 20261215

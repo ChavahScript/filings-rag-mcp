@@ -17,7 +17,7 @@ Question answering over SEC filings with page citations, served to MCP clients, 
   - **Engines.** NVIDIA Nemotron Nano 9B v2 in FP8, served with vLLM on one NVIDIA L4, with reasoning off and on; Claude Haiku 5.5 and Claude Sonnet 5.5 through the Anthropic API, with adaptive thinking at effort medium. Every engine gets the same retrieved passages.
   - **Grading.** A grader model labels each answer. It is checked against a deterministic numeric checker on the single-number questions, and against blind labels by a person if those are made; until then the verdict is provisional.
   - **Reported:** accuracy with confidence intervals; citation correctness; page recall of the retrieval; latency; cost per thousand questions.
-  - **Decision rule.** Fixed before any run: a paired non-inferiority test with a 10-point margin, comparing two configurations: Nemotron with reasoning off and at most 2,048 output tokens, against Claude Haiku 5.5 with adaptive thinking at effort medium and at most 16,384 output tokens.
+  - **Decision rule.** Fixed before any run: a paired non-inferiority test with a 10-point margin, comparing two configurations: Nemotron with reasoning off and at most 2,048 output tokens, against Claude Haiku 5.5 with adaptive thinking at effort medium and at most 16,384 output tokens. The outcome is one of: non-inferior within 10 points; "Nemotron is worse by more than 10 points"; or inconclusive ([SPEC 13](docs/SPEC.md#13-statistics-and-decision-rule)).
 - **Live EDGAR path.** A small client fetches a few recent 10-Ks within the SEC's fair-access rules, for the MCP demo only ([SPEC 19](docs/SPEC.md#19-edgar-live-path-demo-not-evaluated)).
 
 ## Documents
