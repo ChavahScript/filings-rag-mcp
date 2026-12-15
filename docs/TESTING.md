@@ -639,7 +639,7 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 
 | # | Check | Pass |
 |---|---|---|
-| T22.1 | wording in tracked files (except `docs/AGENT-WORKFLOW.md` and the test's own pattern file) | none of the patterns in `tests/test_hygiene.py` match. They cover claims about how the code was produced, and are written with character classes, so the file does not contain the phrases. `git log` has no `Co-Authored-By` line |
+| T22.1 | wording in tracked files (except `docs/AGENT-WORKFLOW.md`, `CLAUDE.md`, which is addressed to coding agents, and the test's own pattern file) | none of the patterns in `tests/test_hygiene.py` match. They cover claims about how the code was produced, and are written with character classes, so the file does not contain the phrases. `git log` has no `Co-Authored-By` line |
 | T22.2 | personal data and secrets | no `/Users/` or other home path, no e-mail address except `test@example.com` in fixtures, no API-key pattern; `git ls-files` lists nothing under `data/`, `models/` or `private/`, and no `.env` |
 | T22.3 | lint | `ruff check` and `ruff format --check` are clean |
 | T22.4 (data) | FinanceBench text in the committed files outside `results/` (`git ls-files`), with the method of `docs/checks/committed_text.py` | no question's text, no 6-word run of a question or of a reference answer, and no whole reference answer of 8 or more characters. The test prints ids and paths only |

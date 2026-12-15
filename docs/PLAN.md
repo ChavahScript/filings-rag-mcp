@@ -11,8 +11,9 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 ## M1. Tests first (TESTING)
 
+- **First commit:** `tests/conftest.py`, with the network guard and the markers, and its own test T19.8, before any other test. Until then there is no `tests/` folder, and `uv run pytest` exits with code 1: `filterwarnings = ["error"]` turns pytest's warning that `testpaths` finds no files into an error. That is expected. CI is not enabled before this commit; its workflow is written in M2 (SPEC 22).
 - The tests of TESTING are written separately, before the code is seen, from SPEC and TESTING alone.
-- They go with stubs of the interface of SPEC 23 that raise `NotImplementedError`, with `tests/conftest.py` (the network guard and the markers), and with `tests/test_hygiene.py`.
+- They go with stubs of the interface of SPEC 23 that raise `NotImplementedError`, and with `tests/test_hygiene.py`.
 - **Exit:** the tests are committed, and every test that needs code fails against the stubs.
 
 ## M2. Implementation (SPEC 2 to 23)
@@ -91,7 +92,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 ## M11. Review
 
-A separate session that did not write the code:
+A review done separately from the implementation:
 
 - reruns the tests and the planted bugs;
 - recomputes every figure in README and `summary.json` from the raw results;

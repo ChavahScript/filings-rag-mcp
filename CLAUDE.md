@@ -17,6 +17,7 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
   - Never invent, round up or tune a number after seeing it. Failed runs are kept and said.
   - README's numbers come only from `python -m filings.readme`.
 - **Code.** Clear code beats clever code. Warnings are errors, and ruff is clean.
+- **Wording.** No tracked file claims how or by what the code was produced. The exceptions are `docs/AGENT-WORKFLOW.md`, which describes the workflow, and this file, which is addressed to coding agents. Elsewhere use neutral wording, such as "written separately, before the code was seen" (TESTING T22.1).
 
 ## 2. Secrets, personal data and the network
 
@@ -28,7 +29,8 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
   - package installs;
   - the downloads of `docs/DATA.md`;
   - Anthropic API calls through `filings.run_claude` and `filings.grade`, within the budget the owner approved (`--budget-usd`);
-  - SEC requests only through `filings.edgar`: at most 2 a second, a stop of at least 10 minutes after any 403 with no way around it, and none from 2027-01-10 00:00 UTC to 2027-01-19 00:00 New York time (SPEC 19).
+  - SEC requests only through `filings.edgar`: at most 2 a second, a stop of at least 10 minutes after any 403 with no way around it, and none from 2027-01-10 00:00 UTC to 2027-01-19 00:00 New York time (SPEC 19);
+  - `ssh` and `rsync` to the host `gpu` only (section 4), with no tunnels and no port forwarding.
 
   Nothing else: no scanning, no tunnels, no port published except on 127.0.0.1.
 - **Downloads are untrusted.** They stay in `data/` or `models/`, and nothing is run from there. Python that reads them runs from the repository root.
@@ -57,7 +59,7 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
 ```sh
 uv sync
 uv run ruff check && uv run ruff format --check
-uv run pytest -q                      # skips, with the reason, what needs the database, models or data
+uv run pytest -q                      # from M1 on (PLAN); skips, with the reason, what needs the database, models or data
 uv run pytest -q -m api               # only with the owner's approved budget (TESTING)
 scripts/db.sh start                   # also: status, stop
 uv run python -m filings.readme --check README.md
