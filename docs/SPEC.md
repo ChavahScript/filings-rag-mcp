@@ -317,10 +317,19 @@ The text that is embedded and indexed (`embed_text`) is the header, `"\n"`, then
 **Server.**
 
 - `mcp` 2.3.0: `mcp = MCPServer(name="filings-search")`, with `from mcp.server import MCPServer`; transport stdio.
-- Started as `uv run --directory <repository> python -m filings.mcp_server`. The module ends with `if __name__ == "__main__": mcp.run(transport="stdio")`. In mcp 2.3.0 that call runs `anyio.run(mcp.run_stdio_async)` and returns when the client closes stdin (read in the installed package, `mcp/server/mcpserver/server.py`).
+- Started as `uv run --directory <repository> python -m filings.mcp_server`. The module ends with `if __name__ == "__main__": raise SystemExit(main())`.
+- `main()` calls `configure(default_deps())`, then calls the embedder once, so that the embedding model is loaded at start, before the first request; then it writes the line `filings-search ready` to stderr, and calls `mcp.run(transport="stdio")`. In mcp 2.3.0 that call runs `anyio.run(mcp.run_stdio_async)` and returns when the client closes stdin (read in the installed package, `mcp/server/mcpserver/server.py`). Start-up needs the model files, not the database.
 - stdout carries only the protocol; logs go to stderr.
 - The database session is read-only (`SET default_transaction_read_only = on` at connect).
-- The embedding model is loaded once, at start.
+- The embedding model is loaded once, at start; a tool call never loads it.
+
+**Dependencies.** The tools reach the database and the embedder only through a `Deps` object, which `configure(deps)` sets for the module:
+
+- `Deps(connect: Callable[[], psycopg.Connection], embedder: Callable[[], Embedder])`, a frozen dataclass.
+- `default_deps(model_dir: Path = Path("models/bge-base-en-v1.5")) -> Deps`: its `connect` returns `filings.db.connect(read_only=True)`, and its `embedder` loads `Embedder(model_dir)` at its first call and returns that same object at every later call.
+- Each tool call opens one connection with `deps.connect()` and closes it before it returns. Only `search_filings` calls `deps.embedder()`.
+- A tool called before `configure` raises `RuntimeError`.
+- Tests pass their own `Deps`: fakes that record their calls (T8.3, T8.7), or a connection to the test database with a shared `Embedder` (T8.2, T8.4, T8.9). A database that is down is a `connect` that raises; the DSN guard of section 2 allows no other way to reach a server that is not there.
 
 Three tools. Their type hints are the schemas. All three are registered with `@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))`, `ToolAnnotations` from `mcp.types`.
 
@@ -363,13 +372,11 @@ https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf890
 - A PDF viewer may ignore the fragment; the label names the page either way.
 - An EDGAR document's URL is the filing document's URL without a fragment; its label adds "(page of the HTML as split here)" (section 19).
 
-**Errors** come back as tool errors whose message says what to fix:
+**Errors** come back as tool errors whose message says what to fix. A tool raises `ToolError(message)`, from `mcp.server.mcpserver.exceptions`; in mcp 2.3.0 the server returns it to the client as a tool result with `isError` set and the message as its text. The checks run in this order, and the first that fails raises:
 
-- an empty query;
-- k out of range;
-- an unknown `doc_id` or company;
-- a page out of range;
-- the database not reachable ("start it with `scripts/db.sh start`").
+1. **The arguments**, before any connection: an empty query (empty after stripping), k outside 1 to 20, a page below 1.
+2. **The connection:** if `deps.connect()` raises `psycopg.Error`, the message says that the database at 127.0.0.1:5435 is not reachable, and to "start it with `scripts/db.sh start`".
+3. **The scope**, before the embedder is called: a `doc_id` or company that no document of the corpus has (for `list_documents` too), and a page above the document's page count.
 
 The evaluation calls the same search function in-process (`filings.search.hybrid_search`), not through MCP. T8.4 checks that the two give the same chunks.
 
@@ -1592,7 +1599,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.edgar`:** `user_agent_from_env(environ: Mapping[str, str] | None = None) -> str`, which raises if the variable is missing or empty; `check_window(now: datetime) -> None`, which raises `ValueError` inside the window of section 19; `decode_body(body: bytes, content_encoding: str | None) -> bytes`; `Fetched` (`url`, `body`, `size`, `sha256`, `content_encoding`, `fetched_utc`); `EdgarClient(user_agent: str, *, stop_file: Path, opener, clock, sleep, now, rand)`, with `.get(url: str) -> Fetched`; `split_html_pages(html: str) -> list[str]`.
 
-**`filings.mcp_server`:** the `MCPServer` instance `mcp`; the tools `search_filings`, `get_page` and `list_documents` of section 8, as module-level functions that the tests also call directly; `citation_url(corpus: str, doc_id: str, page: int, source_url: str) -> str`.
+**`filings.mcp_server`:** the `MCPServer` instance `mcp`; the tools `search_filings`, `get_page` and `list_documents` of section 8, as module-level functions that the tests also call directly, and that raise `ToolError` for the errors of section 8; `Deps`, `configure(deps: Deps) -> None` and `default_deps(model_dir: Path = Path("models/bge-base-en-v1.5")) -> Deps` (section 8); `main(argv: list[str] | None = None) -> int`; `citation_url(corpus: str, doc_id: str, page: int, source_url: str) -> str`.
 
 ### 23.2 Database schema
 
