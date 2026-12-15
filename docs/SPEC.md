@@ -578,7 +578,7 @@ Left out:
 
 **`citations(text, n)`:**
 
-- n is the number of passages in the answer's prompt: the lines of the prompt that start with `[P<i>] `, with i a number (the headers of section 9). Neither `rows.jsonl` nor the run packet holds it: `run_claude` counts it in each prompt it sends, and `collect` in the prompts of `prompts.jsonl` (section 16).
+- n is the number of passages in the answer's prompt, `passage_count(prompt)`. It counts only the passage headers of section 9: the lines of the prompt (split at `"\n"`) that are whole in the form `[P<i>] <company>, <form>, <doc_id>, page <page>`, that is, that match `\[P([0-9]+)\] .+, .+, \S+, page [0-9]+` with `re.fullmatch`. A line that starts with `[P2] ` but is not in this form, such as a line of a chunk's text, is not counted. The headers must be numbered 1, 2, … n in order: the k-th must start with `[P<k>] `. Otherwise `passage_count` raises `ValueError`, naming the first header out of order. Neither `rows.jsonl` nor the run packet holds n: `run_claude` counts it in each prompt it sends, and `collect` in the prompts of `prompts.jsonl` (section 16).
 - Every bracket group whose content is one or more `P<number>` separated by `,` or `;` (spaces allowed) cites those numbers. Examples: `[P2]`, `[P1, P4]`, `[P1;P3]`.
 - Numbers outside 1 … n are left out and counted as bad citations.
 - The result is the sorted set, with the bad count.
@@ -1758,7 +1758,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.prompt`:** `render_passages(passages: list[Passage]) -> str`; `render_answer_prompt(question: str, passages: list[Passage]) -> str`; `render_grader_prompt(question: str, gold_answer: str, justification: str, candidate: str) -> str`; `nemotron_messages(prompt: str, reasoning: bool) -> list[dict]`.
 
-**`filings.answer`:** `visible_answer(completion: str, reasoning: bool) -> str | None`; `final_answer(text: str) -> str | None`; `citations(text: str, n_passages: int) -> tuple[list[int], int]`; `is_declined(final: str | None) -> bool`.
+**`filings.answer`:** `visible_answer(completion: str, reasoning: bool) -> str | None`; `final_answer(text: str) -> str | None`; `passage_count(prompt: str) -> int`, the n of section 10.3, which raises `ValueError` when the headers are not numbered 1 … n in order; `citations(text: str, n_passages: int) -> tuple[list[int], int]`; `is_declined(final: str | None) -> bool`.
 
 **`filings.claude`:**
 
