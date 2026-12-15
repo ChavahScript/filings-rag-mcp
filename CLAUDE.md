@@ -1,0 +1,68 @@
+# Rules for coding agents in this repository
+
+Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [docs/TESTING.md](docs/TESTING.md) that your task names. How the work is split between sessions is in [docs/AGENT-WORKFLOW.md](docs/AGENT-WORKFLOW.md).
+
+## 1. The specification is the law
+
+- **What decides.** `docs/SPEC.md` says what every module and command must do. `docs/TESTING.md` says what is checked and what must come out. Cite the section in code and tests where it helps a reader.
+- **Disagreements.** If code and specification disagree, find out which is wrong. If it is the specification, change it in the same commit and say why. Section numbers never change.
+- **Tests.** Never change an expected value or a tolerance to make a test pass. Tests come from SPEC and TESTING, not from the code. The session that writes a module does not write its tests.
+- **The freeze (SPEC 14).** No retrieval or answer run may touch a FinanceBench question before `config/freeze.json` is committed. Before that, only the development set exists (SPEC 21). Nothing pinned by the freeze changes afterwards. A later fix is an amendment to SPEC, and its runs are repeated in full.
+- **Scope.** Cut scope before correctness, and write what was cut into `docs/PLAN.md`, "Not done".
+- **Numbers.**
+  - An unmeasured number is `[X]`; a fact still to confirm on the machine is `CHECK:`.
+  - Never invent, round up or tune a number after seeing it. Failed runs are kept and said.
+  - README's numbers come only from `python -m filings.readme`.
+- **Code.** Clear code beats clever code. Warnings are errors, and ruff is clean.
+
+## 2. Secrets, personal data and the network
+
+- **`.env`** holds `SEC_USER_AGENT`, and the owner writes it. Never open, print, copy or commit it. Use it only as `uv run --env-file .env …` for the EDGAR commands.
+- **Claude credentials.** The `anthropic` SDK finds them itself (an `ant auth login` profile or `ANTHROPIC_API_KEY`). Never read, print or store them.
+- **Keys.** Never open keys, cookies or certificates anywhere on this Mac.
+- **Personal data.** None in any tracked file: no names, e-mail addresses, home paths, account ids or serial numbers. Private notes go to `private/`, which is git-ignored.
+- **What may leave the Mac:**
+  - package installs;
+  - the downloads of `docs/DATA.md`;
+  - Anthropic API calls through `filings.run_claude` and `filings.grade`, within the budget the owner approved (`--budget-usd`);
+  - SEC requests only through `filings.edgar`: at most 2 a second, a stop of at least 10 minutes after any 403 with no way around it, and none between 2027-01-10 and 2027-01-18 (New York time).
+
+  Nothing else: no scanning, no tunnels, no port published except on 127.0.0.1.
+- **Downloads are untrusted.** They stay in `data/` or `models/`, and nothing is run from there. Python that reads them runs from the repository root.
+- **Tests** never touch the network. A guard fails them if they try; EDGAR tests use fixtures.
+
+## 3. Services on the Mac
+
+- **PostgreSQL** runs only in the container `filings-rag-pg` on `127.0.0.1:5435`, through `scripts/db.sh`. Never touch port 5432 or any other port, container, image or volume. No `docker system prune`, and no removal of anything that is not this project's.
+- **Docker Desktop** is started by the owner. If it is not running, say so and stop.
+- **Stop what you start**: servers, containers, background jobs.
+- **One heavy step at a time.** ONNX Runtime uses 4 threads.
+- **Python.** Use `uv run` (the project's environment) or `uv run --no-project --python 3.13`, never the Homebrew `python3`.
+
+## 4. The GPU host
+
+- **Access.** Reached only as `ssh gpu`. Never start, stop, reboot or reconfigure it (firewall, SSH, idle timer, drivers), and run no cloud-provider command.
+- **Where to work.** In `~/work/filings-rag-mcp`, copied with rsync. The Mac repository is the source of truth; commit on the Mac.
+- **Shared files.** `~/work/models/nemotron-nano-9b-v2-fp8` and `~/work/llm-envs/vllm-0.35.0` are only read: never modify or delete them. Check the free disk before writing anything large.
+- **The server.** vLLM listens on the host's `127.0.0.1:8000` only, and the client runs on the host (SPEC 10.1). No port forwarding.
+- **Timing.** Every timed run: `flock /tmp/gpu-timing.lock <command>`.
+- **Stopping.** Stop the vLLM server you started before the session ends.
+
+## 5. Commands
+
+```sh
+uv sync
+uv run ruff check && uv run ruff format --check
+uv run pytest -q                      # skips, with the reason, what needs the database, models, data or GPU
+scripts/db.sh start                   # also: status, stop
+uv run python -m filings.readme --check README.md
+```
+
+The commands of every run are in SPEC 16.
+
+## 6. Commits
+
+- Small, present tense, plain.
+- Commit only your own paths: `git add -- <paths>`, then `git commit`. If `index.lock` exists, wait 5 seconds and try again.
+- No co-author lines.
+- Never push, rewrite history or force-push.
