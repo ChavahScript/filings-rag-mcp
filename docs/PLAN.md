@@ -71,7 +71,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
   - the image digest;
   - the maximum concurrency at 32,768 tokens in the server's start-up log (SPEC 10.1);
   - the form of vLLM's stream lines (SPEC 10.1);
-  - that the host's driver still prints the clock fields as in the clock captures (SPEC 10.1);
+  - that the host's driver still prints the clock fields as in the clock captures, and `gpu.csv` as in T16.2's fixture (SPEC 10.1);
   - that a batch request accepts the grader's `output_config.format` (SPEC 11.1);
   - the form of the `model` field in responses (SPEC 10.2);
   - the EDGAR CIKs, which are settled at M13 (SPEC conventions).
