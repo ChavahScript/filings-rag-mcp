@@ -503,3 +503,54 @@ In order:
 19. Define a grade's failures once, in the grade rows, and point GradeResult at them
 20. Check at M5 that gpu.csv's header and units are as T16.2 assumes
 21. Add the log of the third review and the fourth fix pass (this entry)
+
+## 2026-12-15: The fifth fix pass
+
+The three questions left open by the fourth fix pass were answered. This pass applies the answers as given, and nothing else.
+
+**Not run:** no network, API, GPU, ssh or SEC call.
+
+The numbers in brackets are those of the commit list below.
+
+### The website export outside the freeze
+
+- The export moves from `filings/export_site.py` to the package `export/` (`python -m export.website`), and its tests to `tests/export/`. SPEC 14 lists both as excluded from the frozen paths. [1]
+- SPEC 18 states the export's rules: it only reads `results/` and writes the site data; nothing in the frozen paths imports it; adding or changing it, or SPEC 18, needs no amendment, and LOG records each change. The export no longer calls the gate. The SPEC conventions name section 18 as the exception to the amendment rule. [1]
+- T18.5 now checks that every number in `project.json` and `comparison.json` equals the matching value of `results/summary.json`, on a summary whose made-up numbers are all different, and that every number in a trace equals that of its `results/` row. [1]
+- The amendment at M12 is gone from SPEC 18, TESTING 18 and PLAN M12. It was there only because the export sat under `filings/`. [1]
+- `export/__init__.py` makes `export` a regular package, and `tests/export/` has no `__init__.py`. With one there, pytest 9.2.0 imports the tests' folder as `export` and fails to collect, in both of its import modes; a run in a scratch folder outside the repository showed it. [1]
+- New H6 reads every `.py` file under the frozen paths with `ast`, and fails on any import of `export`. P33 plants one in `filings/summary.py`. [2]
+
+### One reading rule for nvidia-smi's CSV
+
+SPEC 10.1 states the rule once, and `gpu_clocks`, `clock_lock` and the reading of `gpu.csv` point to it. Names drop their ` [unit]` ending, and `clocks.current.sm` is read as `clocks.sm`. Values drop their unit and are parsed as numbers where they are numeric. The timestamp, hex bitmasks and words such as `Not Active` stay strings. T16.2 now gives the expected `gpu_clocks`. [3]
+
+### Counting n
+
+`passage_count(prompt)` counts only the lines in the full header form `[P<i>] <company>, <form>, <doc_id>, page <page>`. They must be numbered 1 to n in order; otherwise it raises `ValueError`. New T10.20 has a chunk line that starts with `[P2] ` but is not a header, a skipped number and a swapped pair. [4]
+
+### Still open
+
+The draft trace of SPEC 18 holds the question, the reference answer, the passage texts, and the document's company, form and link. No file in `results/` holds them (SPEC 16), and the export now reads only `results/`. SPEC 18 says that M12 settles where they come from, within its rules, or leaves them out.
+
+### Checks
+
+- `uv run ruff check`: "All checks passed!".
+- `uv run ruff format --check`: "14 files already formatted".
+- `uv lock --check --offline`: 60 packages resolved, the lock unchanged.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 26 files read. It found no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more.
+- **The documents:** every table row has its header's number of cells, and every relative link and anchor resolves.
+- **Worked out apart from any code:**
+  - H6, by a checker written from its row and run on ten one-file folders: the six forms of import are reported, and `from . import export`, `import exporter`, the string `export.website` in a call to `print` and an unrelated import are not;
+  - T16.2's `gpu_clocks`, from the header H and the first line of T10.19; its `gpu_samples`, which the rule leaves as they were;
+  - T10.20: 2 for both prompts, where the old rule counted 3 for the first; `ValueError` on the `[P3]` header, and on the first header of the swapped pair.
+
+### Commits
+
+In order:
+
+1. Move the website export out of the frozen paths, to export/
+2. Add H6: no frozen module may import the website export
+3. Read the clock files and gpu.csv by one rule, stated in SPEC 10.1
+4. Count n only from full passage headers, numbered 1 to n in order
+5. Add the log of the fifth fix pass (this entry)
