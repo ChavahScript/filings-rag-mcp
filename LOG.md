@@ -357,3 +357,67 @@ In order:
 14. Give the computed chance rates of the old grader gap and of the interval rule
 15. Add the log of the second review and its fixes (this entry)
 16. Say how grading records a budget stop, and name the budget keys of the grading meta (this entry's list updated in the same commit)
+
+## 2026-12-15: Clock captures and the third fix pass
+
+Clock captures from this GPU host show that the lock rule of SPEC 10.1 cannot see the kind of lock that earlier work on this host set. This pass replaces detection with a reset before every session. It also settles the open questions of the previous entry. Nothing was waived.
+
+**Not run:** no network, API, GPU, ssh or SEC call, and nothing on the GPU host.
+
+### The clock captures
+
+The source is clock captures from the same GPU host, 2026-12-07 and 2026-12-14: nvidia-smi output saved by earlier work on this host, which is not in this repository.
+
+- **The header,** from a query with `--format=csv`: `timestamp, clocks.current.sm [MHz], clocks.current.memory [MHz], temperature.gpu, power.draw [W], utilization.gpu [%], clocks_event_reasons.active, clocks_event_reasons_counters.sw_power_cap [us], clocks_event_reasons_counters.sw_thermal_slowdown [us], clocks_event_reasons_counters.hw_thermal_slowdown [us], clocks_event_reasons_counters.hw_power_brake_slowdown [us]`.
+- **A line:** `2026/12/13 22:54:25.681, 810 MHz, 6251 MHz, 45.84, 20.82 W, 0 %, 0x0000000000000001, 14135772 us, 0 us, 0 us, 0 us`.
+- **What the format shows:** this driver uses the `clocks_event_reasons.*` names, prints `clocks.sm` as `clocks.current.sm [MHz]`, and writes clock values with " MHz".
+- **What a lock looks like.** The lock was set as root with `nvidia-smi -lmc 6251,6251` and `nvidia-smi -lgc 810,810`.
+  - Under it, `clocks_event_reasons.active` read `0x0000000000000000` when busy and `0x0000000000000001` when idle, as it does without a lock.
+  - The idle clocks gave the lock away: 810 and 6251 MHz with it, and 210 and 405 MHz after `nvidia-smi -rgc` and `-rmc`.
+  - Right after a lock command, the clocks still read 210 and 405 MHz for a moment, so a reading taken then misses the lock.
+- **Not captured:** the application-clock fields. So nothing shows whether `-lgc` changes them.
+- **The last session** on this host ended with `-rgc` and `-rmc` at 2026-12-14T07:22Z: idle at 210 and 405 MHz, `0x1`. The instance was then stopped, which also clears a lock.
+
+### What changed
+
+The numbers in brackets are those of the commit list below.
+
+- **The reset.** Before every GPU session, whoever starts the host runs `nvidia-smi -rgc`, `-rmc` and `-rac` on it, all three every time, under the GPU timing lock. They record the clock line before and after each command. A refusal of `-rac` as not supported is recorded, and is not a stop (SPEC 10.1, PLAN M5 step 0, M8). [1]
+- **The secondary check.** `clock_lock`, `hostrun --clocks` and T10.19 stay, as a check for application clocks (`-ac`) only. SPEC 10.1 says that they cannot see an `-lgc` or `-lmc` lock on this driver, and that the reset is what guarantees stock clocks. [1]
+- **The field names** are settled as `clocks_event_reasons.*`, in `[gpu].clock_fields`, `[vllm].sample_fields` and T10.19's header. The CHECK now only confirms that the driver has not changed. [1]
+- **The clocks reported** are those sampled while the runs are busy. [1]
+- **H5.** The pins in `config/eval.toml` must appear verbatim in SPEC 1. SPEC 1's Nemotron row now names its pins file. [2]
+- **"Including retried attempts"** now appears wherever Claude's cost per 1,000 questions is shown: SPEC 12.6, `cost_per_1000_usd` in `summary.json`, the README block, and the site export's `basis`. [3]
+- **The `GRADE_SCHEMA` block** is marked as Python, with `False`, so that it is valid Python. It is also laid out as `ruff format` lays it out: ruff 0.17.7 formats the Python blocks of Markdown files, and the block's two-space indentation failed `ruff format --check` once it was marked. [4, 5]
+
+### The open questions of the previous entry
+
+1. **Clock reset:** replaced by the reset before every session.
+2. **Host entries that no amendment can change:** accepted.
+3. **`[sources]` and `[vllm]` repeating SPEC 1's pins:** accepted, and H5 keeps the two copies equal. The Nemotron pins file is accepted too.
+4. **Claude's cost per 1,000 including retried attempts:** accepted, and said wherever the figure is shown.
+5. **The clock file's header:** settled by the captures.
+6. **The `GRADE_SCHEMA` block:** marked as Python.
+
+### Checks
+
+- `uv run ruff check`: "All checks passed!".
+- `uv run ruff format --check`: "14 files already formatted".
+- `uv lock --check --offline`: 60 packages resolved, the lock unchanged.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 26 files read. It found no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more.
+- **The documents:**
+  - every table row has its header's number of cells, and every relative link and anchor resolves;
+  - T17's block B still equals the reference rendering of its fixture;
+  - the 15 values that H5 checks all appear in SPEC 1;
+  - the `GRADE_SCHEMA` block runs as Python.
+
+### Commits
+
+In order:
+
+1. Reset the GPU clocks before every session, and keep the clock check for application clocks only
+2. Add a hygiene test that keeps the pins in config/eval.toml equal to those of SPEC 1
+3. Say that Claude's cost per 1,000 questions includes retried attempts, wherever it is shown
+4. Mark the GRADE_SCHEMA block as Python
+5. Format the GRADE_SCHEMA block as ruff format does
+6. Add the log of the clock captures and the third fix pass (this entry)
