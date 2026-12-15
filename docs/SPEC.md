@@ -4,7 +4,7 @@
 
 Conventions:
 
-- Section numbers never change. A later change is an amendment, appended to its section with its date and the reason.
+- Section numbers never change. A later change is an amendment, appended to its section with its date and the reason. Section 18, the website export, is the exception: the export changes no result, so that section is changed in place without an amendment, and LOG gives the date and the reason (section 14).
 - `[X]` is a number not measured yet, or a planning assumption until it is measured. `CHECK:` is a fact to confirm on the machine before the freeze (section 14). The exception is the EDGAR demo (section 19): it is not evaluated, its requests need the owner's `SEC_USER_AGENT`, and its CHECK is settled when it runs (PLAN M13).
 - Pages are physical pages counted from 1: the first page of a file is page 1.
 - "Chunk order" (section 4) breaks every tie in this document.
@@ -1001,7 +1001,7 @@ It raises `FreezeError`, naming the file, if one of the ten files or the dataset
 
 T14.4 checks that its values equal this document's.
 
-**Frozen paths:** `filings/`, `prompts/`, `config/`, `scripts/`, `uv.lock` and `pyproject.toml`.
+**Frozen paths:** `filings/`, `prompts/`, `config/`, `scripts/`, `uv.lock` and `pyproject.toml`. Excluded: the website export, `export/`, and its tests, `tests/export/` (section 18). The export only reads `results/` and writes the site data; nothing in the frozen paths imports it; adding or changing it needs no amendment.
 
 **The gate.** `filings.freeze.gate(repo)` raises `FreezeError` unless all of these hold. It checks them in order and raises at the first that fails. `FreezeError` has the attributes `rule` (`"1"` to `"5"`, or `"dataset"` below), `path` (the file concerned, or `None`), and a message that says how to fix it.
 
@@ -1032,9 +1032,9 @@ No amendment can change a `host` entry, since `freeze.json` never changes: a hos
 - retrieval and the run packet: `filings.retrieve`, `filings.packet`;
 - answers: `filings.run_claude`, `filings.collect`;
 - grading: `filings.grade`, `filings.numeric`, `filings.blind`;
-- statistics and export: `filings.summary`, `filings.export_site`.
+- statistics: `filings.summary`.
 
-`filings.hostrun` reads no question file: it checks its run packet (below). With `--setting dev`, these commands read only the development set (section 21) and do not need the gate. `dev` is the third value of `--setting`, next to `single` and `shared`: the 30 questions of `dev/questions.jsonl`, each searched in its own document (the `single` scope) in corpus `dev`, with files under `data/runs/dev/` and `results/…/dev/`.
+`filings.hostrun` reads no question file: it checks its run packet (below). Nor does the website export, which reads only `results/` (section 18) and does not call the gate. With `--setting dev`, these commands read only the development set (section 21) and do not need the gate. `dev` is the third value of `--setting`, next to `single` and `shared`: the 30 questions of `dev/questions.jsonl`, each searched in its own document (the `single` scope) in corpus `dev`, with files under `data/runs/dev/` and `results/…/dev/`.
 
 Only these read the FinanceBench file outside the gate:
 
@@ -1259,7 +1259,7 @@ Commands, run from the repository root:
 | numeric check | `uv run python -m filings.numeric` |
 | summary | `uv run python -m filings.summary` |
 | README table | `uv run python -m filings.readme --write README.md` (`--check` in CI) |
-| website export | `uv run python -m filings.export_site --out site-export` |
+| website export | `uv run python -m export.website --out site-export` |
 | blind labels | `uv run python -m filings.blind packet`, later `score` |
 | EDGAR demo | `uv run --env-file .env python -m filings.edgar fetch` |
 
@@ -1378,11 +1378,17 @@ A repeat of a failed run (section 13) is named `<run>-repeat`, for example `--ru
 
 ## 18. Website export
 
-`python -m filings.export_site --out site-export` writes three kinds of JSON file for the owner's website to render later. Each has `"schema": "filings-rag-mcp/site-export/1"`. Every figure not measured is `null`. Nothing in them names a person.
+`python -m export.website --out site-export` writes three kinds of JSON file for the owner's website to render later. Each has `"schema": "filings-rag-mcp/site-export/1"`. Every figure not measured is `null`. Nothing in them names a person.
 
 Every figure comes from `results/summary.json` (section 17). In `comparison.json`, `engines` holds the entries of `runs` whose setting is `single`, with the keys shown below; `main_comparison`, `grader_checks` and `prices` are copied unchanged; `retrieval` is `recall_at_10` and `mrr_at_10` of `retrieval.single`. Without `results/summary.json`, `engines` is empty and every other figure is `null`.
 
-**Written at M12** (PLAN). The format of the traces, and where their passage texts come from, are settled then by an amendment to this section, once the website page is designed from real results: no committed file holds the passage texts (section 16), and a trace for a question with no results is not defined yet. The trace below is a draft. The tests (TESTING 18) are written at M12 before the export code. Since `filings/` is frozen, that amendment also lists `filings/export_site.py` (section 14); it changes no run, so the primary results stay those of F.
+**Outside the freeze.** The export is the package `export/`, with its tests in `tests/export/`; both are outside the frozen paths (section 14). Its rules:
+
+- it only reads `results/` (and HEAD from git, for `commit` in `project.json`), and writes the site data, under `--out`;
+- nothing in the frozen paths imports it;
+- adding or changing it, or this section, needs no amendment: it changes no result. Every number in `project.json` and `comparison.json` equals the matching value of `results/summary.json`, and every number in a trace that of its `results/` row (T18.5). LOG records each change, with its date and reason.
+
+**Written at M12** (PLAN). The format of the traces is settled then, in this section, once the website page is designed from real results; the tests (TESTING 18) are written next, before the export code. The trace below is a draft. It holds texts that no file in `results/` holds: the question, the reference answer, the passage texts, and the document's company, form and link (section 16). M12 settles where they come from, within the rules above, or leaves them out. A trace for a question with no results is not defined yet.
 
 **`site-export/project.json`:**
 
@@ -1831,7 +1837,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.readme`:** `BEGIN = "<!-- results:begin -->"` and `END = "<!-- results:end -->"`; `render_results(summary: dict | None) -> str`, the block of section 17 without a final newline (`None`: no summary); `replace_block(text: str, block: str) -> str`, which raises `ValueError` unless the markers are as section 17 requires; `main(argv: list[str] | None = None) -> int`, with `--write <path>` or `--check <path>`, and `--summary <path>`, which returns 0, 1 or 2 (section 17). It does not call the gate: it reads only README and `results/summary.json`.
 
-**`filings.export_site`:** `main(argv: list[str] | None = None) -> int`, with `--out <dir>`, calls the gate, then writes the files of section 18. It is written at M12, after its tests (section 18, PLAN).
+**`export.website`** (outside the frozen paths, section 18): `main(argv: list[str] | None = None) -> int`, with `--out <dir>`, reads only `results/` and writes the files of section 18. `export/__init__.py` makes `export` a package at the repository root, next to `filings/`; `tests/export/` has no `__init__.py`, so that `import export` finds the package and not the tests' folder. It is written at M12, after its tests (section 18, PLAN).
 
 **`filings.blind`:** `draw_sample(grades: dict[str, dict[str, tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str, str]]`, where `grades[run][id]` is (question type, label) and each item is (part, run, id), as section 11.3; `write_packet(sample: list[tuple[str, str, str]], answers: dict[tuple[str, str], dict], out_dir: Path, seed: int = 20261217) -> None` writes `out_dir/packet.csv` and `out_dir/key.json` in the formats of section 11.3, where `answers[(run, id)]` has the four keys given there.
 
