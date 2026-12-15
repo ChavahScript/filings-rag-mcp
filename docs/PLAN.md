@@ -46,7 +46,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 ## M5. Development runs (SPEC 15, step 3)
 
 - **Needs:** the owner's to-do 1 (Claude sign-in and budget).
-- **Claude:** Haiku and Sonnet live, and the grader through the Batch API, on the development set; two passes within `--budget-usd 15` (SPEC 15).
+- **Claude:** Haiku and Sonnet live, and the grader through the Batch API (`filings.grade --setting dev`, SPEC 11.1), on the development set; two passes within $15 in all (SPEC 15).
 - **Measured, then fixed by amendment before the freeze:** the prompt tokens, the engines' output tokens, and the grader's output tokens, which set its `max_tokens` and the grading budget (SPEC 11.1, 15). The plan's worst case, with the reserve for repeating both main runs, must then be at most $100; if it is not, runs are dropped in the order of SPEC 15, and if it still is not, nothing more is spent.
 - **First GPU session** (at most 45 minutes):
   0. Before anything of this repository runs on the host, whoever starts the host (outside this repository) resets the GPU clocks. This is done every time, whether a lock shows or not, because the clock fields cannot show a locked range (SPEC 10.1). On the host, under the GPU timing lock, they run these three commands in this order, and record in LOG the clock line before and after each:
