@@ -1294,13 +1294,34 @@ The passage texts in these three files are short quotations from public filings,
 - The value is never printed, logged or written to a file.
 - Headers: `User-Agent` and `Accept-Encoding: gzip, deflate`.
 
-**Rate.** At most 2 requests per second: at least 0.5 s between the starts of two requests (monotonic clock), across the process.
+**Rate.** At most 2 requests per second: at least 0.5 s between the starts of two requests (monotonic clock), across the process. Before each attempt, retries included, the client sleeps until 0.5 s of `clock()` have passed since the previous start; one client serves the whole process.
 
 **On a 403:**
 
 - The request is not retried. The client writes `data/edgar/STOP-403` with the UTC time and the URL, and stops.
 - While the marker is less than 10 minutes old, every request raises without touching the network.
 - Nothing routes around a 403: no other user agent, host or proxy, and no change of request pattern.
+
+**The opener.** `EdgarClient` sends every request through an injected `opener`, `urllib.request.urlopen` by default, so that the tests never touch the network:
+
+- It is called as `opener(request, timeout=30.0)`, where `request` is a `urllib.request.Request` for the URL with the two headers above. (`Request` stores header names capitalised: `request.get_header("User-agent")`.)
+- It returns a response with `.status` (an int from 200 to 299), `.headers.get(name)` and `.read() -> bytes`. The client calls `.close()` once it has read the body.
+- Any other status raises `urllib.error.HTTPError`, with `.code` and `.headers`, as `urlopen` does; a network failure raises `urllib.error.URLError`, `ConnectionError` or `TimeoutError`.
+
+`EdgarClient.get(url)` does, in this order:
+
+1. `check_window(now())`: inside the window of this section it raises `ValueError`, and nothing is sent.
+2. If `stop_file` exists and the UTC time on its first line is less than 10 minutes before `now()`, it raises `EdgarStopped` (a `RuntimeError`), and nothing is sent. Every client reads the marker, in this process or a later one.
+3. `call_with_backoff(attempt, max_attempts=5, classify=http_failure, sleep=sleep, rand=rand, now=now)` (section 20). Each attempt waits for the rate, then calls the opener. On an `HTTPError` with code 403, the attempt writes `stop_file` (the UTC time on the first line, the URL on the second) and raises `EdgarStopped`, which `http_failure` classifies as `status=None`: it is never retried. 429, 5xx and network errors are retried; 400, 401 and 404 re-raise their `HTTPError` at once.
+4. It decodes the body (Storage, below), and returns `Fetched`.
+
+**The command.** `python -m filings.edgar fetch` runs `main(argv: list[str] | None = None, *, environ=None, opener=None, clock=None, sleep=None, now=None, rand=None) -> int`. The keyword arguments default to `os.environ`, `urllib.request.urlopen`, `time.monotonic`, `time.sleep`, the current UTC time and `random.random`; the tests pass fakes (T19.2).
+
+- It reads the user agent with `user_agent_from_env(environ)`. If that raises, `main` returns 2 with a message naming `SEC_USER_AGENT`, before any request.
+- It makes one `EdgarClient` with `stop_file=Path("data/edgar/STOP-403")` and calls `fetch_demo(client, Path("data/edgar"), Path("results/edgar-demo.json"))`.
+- It returns 0 when the 6 documents are stored, and 1 after `EdgarStopped` or any other error, which it reports on stderr without the user agent.
+
+`fetch_demo(client, out_dir, results)` takes the three companies below in order. For each, it gets the submissions JSON and stores it as `out_dir/CIK{cik:010d}.json`. In it, `filings.recent` holds the parallel lists `form`, `accessionNumber` and `primaryDocument`, newest first; the latest 10-K is the first index whose `form` is `10-K`. It gets that primary document and stores it as `out_dir/{cik}/{accession without dashes}/{primaryDocument}`. Last, it writes `results` (Storage, below).
 
 **Other statuses:**
 
@@ -1316,7 +1337,7 @@ The passage texts in these three files are short quotations from public filings,
 
 The demo covers three companies with older filings in FinanceBench, so a newer filing sits next to the evaluated ones: 3M (CIK 66740), PepsiCo (CIK 77476) and Verizon (CIK 732712). That is 2 requests each, 6 in all. CHECK: the names and CIKs against the submissions JSON when it is fetched.
 
-**Storage.** A response with `Content-Encoding: gzip` or `deflate` is decompressed as soon as it is read (with `gzip.decompress` or `zlib.decompress`), because `urllib` does not do it; any other encoding is an error. The decompressed body is what is stored in `data/edgar/` (git-ignored), measured and hashed. `results/edgar-demo.json` records each URL, the fetch time, the `Content-Encoding` received, and the size and SHA-256 of the decompressed body, but never the user agent.
+**Storage.** A response with `Content-Encoding: gzip` or `deflate` is decompressed as soon as it is read (with `gzip.decompress` or `zlib.decompress`), because `urllib` does not do it; any other encoding is an error. The decompressed body is what is stored in `data/edgar/` (git-ignored), measured and hashed. `results/edgar-demo.json` records each URL, the fetch time, the `Content-Encoding` received, and the size and SHA-256 of the decompressed body, but never the user agent: `{"meta": <section 16>, "fetches": [{"url": str, "fetched_utc": str, "content_encoding": str or null, "size": int, "sha256": str}, …]}`, in request order.
 
 **Pages.** The primary document (HTML or inline XBRL) is split at CSS page breaks:
 
@@ -1597,7 +1618,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.backoff`** (standard library only): `Failure`; `RetryAfterError`; `retry_delay(attempt: int, u: float, base: float = 1.0, cap: float = 60.0) -> float`; `parse_retry_after(value: str, now: datetime) -> float | None`; `is_retryable_status(status: int) -> bool`; `http_failure(exc: BaseException) -> Failure`; `call_with_backoff(fn, *, max_attempts: int, classify, sleep, rand, now)`; `acall_with_backoff(fn, *, max_attempts: int, classify, sleep, rand, now)`. All as 23.4.
 
-**`filings.edgar`:** `user_agent_from_env(environ: Mapping[str, str] | None = None) -> str`, which raises if the variable is missing or empty; `check_window(now: datetime) -> None`, which raises `ValueError` inside the window of section 19; `decode_body(body: bytes, content_encoding: str | None) -> bytes`; `Fetched` (`url`, `body`, `size`, `sha256`, `content_encoding`, `fetched_utc`); `EdgarClient(user_agent: str, *, stop_file: Path, opener, clock, sleep, now, rand)`, with `.get(url: str) -> Fetched`; `split_html_pages(html: str) -> list[str]`.
+**`filings.edgar`:** `user_agent_from_env(environ: Mapping[str, str] | None = None) -> str`, which raises if the variable is missing or empty; `check_window(now: datetime) -> None`, which raises `ValueError` inside the window of section 19; `decode_body(body: bytes, content_encoding: str | None) -> bytes`; `Fetched` (`url`, `body`, `size`, `sha256`, `content_encoding`, `fetched_utc`); `EdgarStopped`; `EdgarClient(user_agent: str, *, stop_file: Path, opener=urllib.request.urlopen, clock=time.monotonic, sleep=time.sleep, now=<the current UTC time>, rand=random.random)`, with `.get(url: str) -> Fetched` (section 19); `fetch_demo(client: EdgarClient, out_dir: Path, results: Path) -> list[Fetched]`; `main(argv: list[str] | None = None, *, environ=None, opener=None, clock=None, sleep=None, now=None, rand=None) -> int`; `split_html_pages(html: str) -> list[str]`.
 
 **`filings.mcp_server`:** the `MCPServer` instance `mcp`; the tools `search_filings`, `get_page` and `list_documents` of section 8, as module-level functions that the tests also call directly, and that raise `ToolError` for the errors of section 8; `Deps`, `configure(deps: Deps) -> None` and `default_deps(model_dir: Path = Path("models/bge-base-en-v1.5")) -> Deps` (section 8); `main(argv: list[str] | None = None) -> int`; `citation_url(corpus: str, doc_id: str, page: int, source_url: str) -> str`.
 
