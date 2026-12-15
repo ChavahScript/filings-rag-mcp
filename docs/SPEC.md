@@ -414,6 +414,7 @@ With reasoning on, the system message is `/think`, with `"temperature": 0.6, "to
   - Nothing runs unless every answer has status 200, `max_model_len` is 32,768, and `count` + the run's `max_tokens` ≤ 32,768 for every prompt. The error names the first prompt that fails. T10.13 confirms the format on the host.
 - **During the run**, `nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,power.draw,clocks.sm --format=csv -lms 1000` writes to a file. It starts before the first request and stops after the last.
 - **Retries:** section 20, at most 3 attempts.
+- **Stop line:** `--stop-at <UTC time>` (section 15). From that time no request is sent and the requests in flight are cancelled; their rows and the rows never sent are `not_run`, and the run is kept.
 - **Recorded per request:** the send time; the first token (the first streamed chunk with non-empty content); the first answer token (section 12.4); the end (monotonic seconds); the completion; `finish_reason`; `prompt_tokens` and `completion_tokens` from the final usage chunk; and the attempts.
 - The server start-up lines that give the KV-cache size and the maximum concurrency, and `uv pip freeze` of the vLLM environment, go into the run's meta file.
 - The server is stopped when the session's runs end.
@@ -451,7 +452,7 @@ Left out:
 
 **Outcomes:**
 
-- `stop_reason == "refusal"`: the row is `declined` by the engine, with the category from `stop_details`, and is not sent to the grader.
+- `stop_reason == "refusal"`: the row is `refused`, with the category from `stop_details`, and is not sent to the grader.
 - `stop_reason == "max_tokens"`: the row is flagged `truncated` and graded as it is.
 - An error after the last attempt: the row is `error` and counts as not correct.
 - Nonzero cache tokens: the row is flagged and priced as in section 1.
@@ -467,6 +468,16 @@ Left out:
 - The result is the sorted set, with the bad count.
 
 **Declined.** `final_answer` is declined when its `norm_text` contains `cannot be determined`.
+
+**Row status.** Every row of a run (one question) has one status:
+
+- `answered`: a visible answer came back; it is graded;
+- `refused`: the engine refused (Claude's `stop_reason` `refusal`, section 10.2);
+- `no_answer`: the response held no visible answer (section 10.1);
+- `error`: the request failed after its last attempt (section 20);
+- `not_run`: the request was never sent, or was cancelled before it ended, because a budget or the GPU stop line stopped the run (section 15).
+
+A graded row then has a label: `correct`, `incorrect` or `declined`, or `ungraded` when grading failed (section 11.1). The flags `truncated` and `cache` come on top of the status.
 
 ## 11. Grading
 
@@ -532,9 +543,10 @@ Give the label "correct", "incorrect" or "declined", and a reason of one or two 
 
 **Procedure.**
 
-1. Every answer of every run needs a grade, except rows that are `declined` by the engine, `error` or `no_answer`.
-2. These answers are sorted by (setting, run, `financebench_id`), shuffled with `random.Random(20261215).shuffle`, and graded 8 at a time.
-3. A refusal, or an output that fails the schema, is retried once with the same request. If it fails again, the row is `ungraded`.
+1. Every `answered` row of every run needs a grade. Rows that are `refused`, `no_answer`, `error` or `not_run` are not graded.
+2. **Order.** Group 1 holds the rows of the two runs of the main comparison, `single/nemotron-off` and `single/haiku-1`; group 2 holds every other row. The keys of each group, (setting, run, `financebench_id`), are sorted and then shuffled with a new `random.Random(20261215)`. Group 1 is graded first, with its two runs mixed together; group 2 starts after group 1 has ended.
+3. Within a group the answers are graded 8 at a time.
+4. A refusal, or an output that fails the schema, is retried once with the same request. If it fails again, the row is `ungraded`.
 
 The grader's tokens and cost are recorded and reported apart from the engines'.
 
@@ -596,9 +608,9 @@ The 60 answers of 11.3 are graded a second time after the first pass, with the s
 
 ### 12.1 Accuracy
 
-Per run, accuracy is correct / 150. Everything else counts as not correct: incorrect, declined (by the answer or by an engine refusal), `no_answer`, `error` and `ungraded`.
+Per run, accuracy is correct / 150. Everything else counts as not correct: the labels incorrect, declined and `ungraded`, and the rows that are `refused`, `no_answer`, `error` or `not_run`. Section 13 sets other rules for the main comparison's verdict only.
 
-It is reported overall; per document type (`10k` 112, `10q` 15, `8k` 9, `Earnings` 14); per question type (50 each); and for the 10-K subset on its own. The declined rate is reported separately.
+It is reported overall; per document type (`10k` 112, `10q` 15, `8k` 9, `Earnings` 14); per question type (50 each); and for the 10-K subset on its own. The declined and refused rates are reported separately, and so are the numbers of `no_answer`, `error`, `not_run` and `ungraded` rows.
 
 ### 12.2 Retrieval
 
@@ -613,7 +625,7 @@ Retrieval is reported per setting; the engines do not change it.
 
 An answer's citation is correct if at least one cited passage lies on a gold page (same document and page).
 
-The rate is reported per run over the answers that are not declined, `error` or `no_answer`, with that denominator stated. Also reported: the share of those answers with no valid citation, and the rate among correct answers.
+The rate is reported per run over the `answered` rows whose final answer is not declined, with that denominator stated. Also reported: the share of those answers with no valid citation, and the rate among correct answers.
 
 ### 12.4 Latency
 
@@ -671,11 +683,19 @@ L, U = numpy.quantile(d_j, [0.025, 0.975], method="linear")
 
 **Imputation for the verdict.** In the main comparison only:
 
-- a `haiku-1` row that is `error` or `ungraded` counts as correct;
-- a `nemotron-off` row that is `error`, `no_answer` or `ungraded` counts as incorrect;
+- a `haiku-1` row that is `error`, `not_run` or `ungraded` counts as correct;
+- a `nemotron-off` row that is `error`, `no_answer`, `not_run` or `ungraded` counts as incorrect;
 - their numbers are reported next to the verdict.
 
 An engine refusal is a real outcome and counts as not correct.
+
+**Failed main run.** A run of the main comparison fails if more than 5 of its 150 rows are `error`, `not_run` or `ungraded` once its grading, with the grading retry, has ended.
+
+- No verdict is reported from a failed run.
+- The failed run is repeated once, in full, as `nemotron-off-repeat` or `haiku-1-repeat`: the same packet (section 14), settings and grading. The main comparison then uses the repeat in place of the failed run, and the verdict says that it comes from a repeat. The failed run is kept and reported next to it.
+- If the repeat fails too, no verdict is reported.
+- **`haiku-1`** is repeated on the Mac at once, within the budget (section 15).
+- **`nemotron-off`**: a failure that is known when the run is collected (more than 5 rows `error` or `not_run`) is repeated in the same GPU session if the stop line leaves time, before any run not yet started, and `nemotron-off-2` is then dropped. Otherwise, and for a failure found only at grading, the repeat needs a third GPU session of at most 1 hour (PLAN): `hostrun --verify-model`, the same server command and the same packet.
 
 **Verdict**, with a margin of 10 points and L and U given to one decimal:
 
@@ -796,7 +816,14 @@ The development runs (section 21) are the only runs before the freeze.
 8. **Grading** (11.1, 11.2, 11.4), then results, the README table, the website export and the blind packet.
 9. **Review.**
 
-**API budget.** API spend is counted from usage at list price. Every command that calls the API takes `--budget-usd` and starts no new request once the spend reaches it.
+**API budget.** Spend is counted from each response's usage at list price, or at the batch price for a batch request (section 1).
+
+- **Ledger.** `results/spend.jsonl` (committed) records every API request of the project, from the first development run on. It has one line when a request is reserved and one when it is settled: `{"time": "<UTC>", "command": "<module>", "key": "<run and id, or batch id and custom id>", "kind": "reserve" or "settle", "usd": <amount>}`. The ledger total is the sum of the settled amounts, plus the reserved amounts not yet settled. A reservation left unsettled, for example after a crash, stays counted.
+- **Cap.** The whole project may spend at most $100, unless the owner approves more. Every command that calls the API takes `--budget-usd L`. It reads the ledger total T0 at its start, and its limit is min(T0 + L, 100).
+- **Bound of a request**, reserved before it is sent: (request bytes + 100) × the input price + `max_tokens` × the output price. A token is at least one byte, so the bytes bound the input tokens. Haiku's higher rate card is used when the bytes + 100 exceed 100,000; a batch request uses the batch price.
+- **Budget stop.** If a reservation would take the total over the limit, that request is not sent and nor is any later one. Every row not sent is `not_run`, and the run's meta says that the budget stopped it. A batch reserves the sum of its requests' bounds before it is created.
+- **Settling.** When a response ends, its cost from usage replaces the reservation. A request that fails settles at the usage it reported before failing (the last `message_start` and `message_delta` usage of a stream), or at 0 if it reported none.
+- **One at a time.** Each command that calls the API holds an exclusive lock on `data/api.lock` (`fcntl.flock`) for its whole run. A second such command exits with an error before any request.
 
 The planning estimate below is not a result. It assumes about 5,000 input and 1,500 to 2,500 output tokens per answer, and about 1,500 input and 1,000 output tokens per grade:
 
@@ -809,9 +836,9 @@ The planning estimate below is not a result. It assumes about 5,000 input and 1,
 
 If money runs short, the `shared` runs are dropped first.
 
-**GPU.** The planning estimate for step 7 is 1 to 1.5 hours. The stop line is 2 hours after the server starts. At the line, the run in progress is stopped and kept as failed. Runs not yet started are dropped in this order: `nemotron-off-2`, `shared/nemotron-off`, `nemotron-on`.
+**GPU.** The planning estimate for step 7 is 1 to 1.5 hours. The stop line is 2 hours after the server starts; every `hostrun` of the session gets it as `--stop-at`. At the line, the run in progress stops, and its unfinished rows are `not_run`. Runs not yet started are dropped in this order: `nemotron-off-2`, `shared/nemotron-off`, `nemotron-on`. A repeat of a failed `nemotron-off` (section 13) runs before all of them.
 
-Failed runs are kept and reported.
+Failed and stopped runs are kept and reported.
 
 ## 16. Results files and commands
 
@@ -852,10 +879,16 @@ Files:
 | `results/answers/<setting>/<run>-meta.json` | settings; for Nemotron also the server command, start-up lines, package freeze and GPU samples summary | yes |
 | `results/grades/grader.jsonl`, `grader-repeat.jsonl`, `numeric.jsonl` | labels and reasons | yes |
 | `results/summary.json` | every reported figure, with its definition and n | yes |
+| `results/spend.jsonl` | the API spend ledger of section 15 | yes |
 | `results/planted.txt` | the planted-bug check (TESTING 23) | yes |
 | `data/runs/<setting>/prompts.jsonl` and `packet.json`, raw completions with reasoning, GPU samples, server logs | inputs and raw outputs | no (git-ignored) |
 
-The passage texts are not committed, because the PDFs' repository states no license. The prompt SHA-256 lets anyone with the pinned files rebuild the prompts and compare. `filings.collect` checks that all runs of a setting have the same prompt SHA-256 for each question.
+The passage texts are not committed, because the PDFs' repository states no license. The prompt SHA-256 lets anyone with the pinned files rebuild the prompts and compare. `filings.collect` raises, naming the question or the run, unless:
+
+- every run of a setting has a row for each question of its packet, with the same prompt SHA-256 for each question;
+- a GPU run's meta holds the SHA-256 of the setting's packet in `results/packets/`.
+
+A repeat of a failed run (section 13) is named `<run>-repeat`, for example `--run haiku-1-repeat`.
 
 ## 17. README numbers
 

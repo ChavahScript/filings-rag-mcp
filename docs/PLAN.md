@@ -75,8 +75,9 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 ## M9. Grading (SPEC 11)
 
-1. The grader on every answer, then the numeric checker, then the grader repeat on the 60.
-2. The blind packet goes to `private/`, for the owner's to-do 4.
+1. The grader on every answer: first the two runs of the main comparison, then the rest (SPEC 11.1). Then the numeric checker, and the grader repeat on the 60.
+2. If a run of the main comparison failed (more than 5 rows `error`, `not_run` or `ungraded`), it is repeated once as `<run>-repeat` and graded (SPEC 13).
+3. The blind packet goes to `private/`, for the owner's to-do 4.
 
 ## M10. Results (SPEC 12, 13, 16, 17)
 
@@ -127,7 +128,7 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 
    FinanceBench is CC BY-NC 4.0, and the PDFs state no license (DATA).
 
-Outside this repository, the GPU host is started for M5 (at most 45 minutes) and for M8 (at most 2 hours), and stopped after each.
+Outside this repository, the GPU host is started for M5 (at most 45 minutes) and for M8 (at most 2 hours), and stopped after each. A third session of at most 1 hour is needed only if `nemotron-off` fails in a way the M8 session cannot repeat (SPEC 13).
 
 ## Not done
 

@@ -202,7 +202,7 @@ Question: What was revenue? {passages}
 |---|---|---|
 | T10.1 | `answer_request("claude-haiku-5-5", "medium", "P")` | exactly `{"model": "claude-haiku-5-5", "max_tokens": 16384, "thinking": {"type": "adaptive"}, "output_config": {"effort": "medium"}, "messages": [{"role": "user", "content": "P"}]}`, so no `system`, `temperature`, `top_p`, `top_k`, `fallbacks`, `betas`, `cache_control` or `tools` |
 | T10.2 | `consume_stream` on fake events: message start (input 100) at 0.4 s; a thinking block with empty text; a text block whose deltas are `"  "` at 2.0 s and `"Answer"` at 2.5 s; message delta (`end_turn`, output 50); stop at 3.0 s; sent at 0.0 s | TTFA 2.5, total 3.0, visible answer `"Answer"`, usage 100 and 50 |
-| T10.3 | stop reason `refusal` with a `stop_details` category | outcome `declined` with the category; not queued for grading |
+| T10.3 | stop reason `refusal` with a `stop_details` category | status `refused` with the category; not queued for grading |
 | T10.4 | stop reason `max_tokens` | flag `truncated`; queued for grading |
 | T10.5 | a fake stream that raises a 529 `APIStatusError` after one text delta, then succeeds; and one that returns 400 | attempts 2, and the partial text is not in the answer; the 400: attempts 1, outcome `error` |
 | T10.6 | `request_body` for `nemotron-off` and `nemotron-on` | exactly the two bodies of SPEC 10.1 |
@@ -261,6 +261,7 @@ Every recorded `/tokenize` body is exactly `{"model": "nemotron-fp8", "messages"
 | T11.6 | `cohen_kappa` on the table below | p_o = 17/20 = 0.85, p_e = 44/75, kappa = 79/124 = 0.6370967741935484 (tolerance 1e-15) |
 | T11.7 | `draw_sample` with 4 runs, each with 3 question types of 50 ids (the first type's ids are `q00` … `q49`) | 60 items, 15 per run, 5 per type per run; the first draw (first run, first type) is `q04`, `q28`, `q13`, `q48`, `q35`; the packet has no run name and no grader label; the key covers all 60 |
 | T11.8 (data) | the trace selection of SPEC 18 | `financebench_id_01028`, `financebench_id_10130`, `financebench_id_00299` |
+| T11.9 | `grading_groups` on the keys `("single", "nemotron-off", "q1")`, `("single", "haiku-1", "q1")`, `("single", "nemotron-off", "q2")`, `("single", "haiku-1", "q2")`, `("single", "sonnet", "q1")`, `("shared", "haiku", "q1")` | group 1: `("single", "nemotron-off", "q2")`, `("single", "haiku-1", "q2")`, `("single", "haiku-1", "q1")`, `("single", "nemotron-off", "q1")`; group 2: `("shared", "haiku", "q1")`, `("single", "sonnet", "q1")`. Each group is its sorted keys shuffled by a new `random.Random(20261215)` |
 
 T11.6 table (rows: grader; columns: the other labels; order: correct, incorrect, declined): `[[40, 4, 1], [3, 9, 0], [0, 1, 2]]`.
 
@@ -399,8 +400,9 @@ T13.4, `verdict`:
 | # | Check | Pass |
 |---|---|---|
 | T13.3 | `paired_bootstrap(a, b, B=20000, seed=20261215)` with a = 115 ones then 35 zeros as `[1]*100 + [1]*15 + [0]*10 + [0]*25`, and b = `[1]*100 + [0]*15 + [1]*10 + [0]*25` (d = 3.33 points) | (−3.3333333333333335, 10.0) points, tolerance 1e-12; the first row of `rng.integers(0, 150, size=(20000, 150))` begins `52, 51, 77, 15, 128`; with `b = a` the result is (0.0, 0.0) |
-| T13.5 | imputation in the main comparison | `nemotron-off` rows `error`, `no_answer`, `ungraded` → 0; `haiku-1` rows `error`, `ungraded` → 1; a `haiku-1` engine refusal → 0; the imputed counts are returned |
+| T13.5 | imputation in the main comparison | `nemotron-off` rows `error`, `no_answer`, `not_run`, `ungraded` → 0; `haiku-1` rows `error`, `not_run`, `ungraded` → 1; a `haiku-1` `refused` row → 0; the imputed counts are returned |
 | T13.6 | `flips([True, True, False, False], [True, False, True, False])` | 2 |
+| T13.7 | `failed_run` on 150 rows (SPEC 13) | 5 rows that are `error`, `not_run` or `ungraded` → false; 6 → true; 5 of them plus one `refused` and one `no_answer` → false |
 
 ## 14. Freeze (SPEC 14)
 
@@ -418,6 +420,28 @@ T13.4, `verdict`:
 | T14.10 | `hostrun` with a packet whose `prompts_sha256` or one of whose file hashes differs from the files | stops before any request: the fake `get_json`, `post_json` and `open_stream` record no call; with matching hashes the run's meta holds the packet's SHA-256 and `commit` |
 | T14.11 | `hostrun --verify-model` on a temporary folder of fake model files and a `freeze.json` listing their hashes | passes; after one byte of one file changes, raises naming that file |
 | T14.12 | `load_documents` on a handmade question file | returns only `doc_name`, `company`, `doc_type` and `doc_link` for each document, once per document |
+
+## 15. Order of runs and budget (SPEC 15)
+
+The ledger, budget and lock are tested on temporary files; the Claude client is a fake that records its calls and returns usage.
+
+| # | Check | Pass |
+|---|---|---|
+| T15.1 | `request_bound_usd` (tolerance 1e-12) | `("claude-sonnet-5-5", 20000, 16384)` → 0.20404; `("claude-opus-5-5", 6000, 8192, batch=True)` → 0.09412; `("claude-haiku-5-5", 99900, 1000)` → 0.0105 (lower rate card); `("claude-haiku-5-5", 99901, 1000)` → 0.0525005 (higher rate card) |
+| T15.2 | `ledger_total` of a ledger with settled lines 1.00 and 2.50, a reservation of 0.30 settled at 0.20, and a reservation of 0.40 never settled | 4.10 (tolerance 1e-12) |
+| T15.3 | `Budget(limit_usd=10)` on a ledger whose total is 99.80, reserving 0.20404 | refused (the cap: 100.00404 > 100); with a total of 99.79, allowed (99.99404). With a total of 0 and `limit_usd=0.5`: two reservations of 0.20404 allowed, a third refused (0.61212 > 0.5) |
+| T15.4 | `run_claude` on 5 development prompts with a budget that admits 3 bounds | 3 requests sent; rows 4 and 5 `not_run`; the meta says the budget stopped the run; the ledger has 3 reservations and 3 settlements, and no reservation for rows 4 and 5 |
+| T15.5 | a fake stream that fails after a `message_start` with input 100 and a `message_delta` with output 20 (Sonnet) | the request settles at 100 × $2 + 20 × $10 per million = 0.0004 |
+| T15.6 | a second API command while the first holds `data/api.lock` | exits with an error before any request |
+| T15.7 | `run_requests` with `stop_at` 10 s after the start and a fake clock: 4 prompts, the third still in flight at 10 s | the first two rows are `answered`; the third (cancelled) and the fourth (never sent) are `not_run`; nothing is sent after 10 s |
+
+## 16. Results files and commands (SPEC 16)
+
+| # | Check | Pass |
+|---|---|---|
+| T16.1 | `check_prompt_hashes` on three runs of a setting | equal hashes for every id: passes; one run with another hash for one id: raises, naming the id and the runs; one run missing an id: raises, naming it |
+| T16.2 | `collect` of a GPU run whose meta has a packet SHA-256 other than `results/packets/<setting>.json` | raises before writing anything |
+| T16.3 | the meta of a toy run | has the command, the gate's values (T14.5), the UTC start and end, the Python and package versions, and the machine |
 
 ## 17. README numbers (SPEC 17)
 
