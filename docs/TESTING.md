@@ -1,0 +1,497 @@
+# Tests
+
+Every test has a number and cites the [SPEC](SPEC.md) section it checks. Its expected values come from SPEC and this file, never from a run of the code.
+
+- Changing an expected value or a tolerance needs a derivation from SPEC, in its own commit, with the reason.
+- Seeds are fixed below and are never drawn again after a failure.
+- The tests are written separately, before the code is seen, and committed first, failing against stubs ([AGENT-WORKFLOW](AGENT-WORKFLOW.md)).
+
+**How the expected values were made.** Every expected value in this file was computed twice on 2026-12-15 by two separate methods, and the two agreed in every case. The methods:
+
+- exact fractions and floating point (RRF, Wilson, McNemar, costs, tolerances, kappa);
+- two implementations of the same rule written apart from each other (text cleaning, normalisation, the numeric checker's word rule, prompt rendering, the bootstrap);
+- a regular expression and a hand parser (the 52 single-number answers);
+- a library call and a reimplementation of its algorithm (`random.shuffle`, `random.sample`, `random.random`).
+
+Those scripts are not part of the repository, so no reference implementation sits next to the code. The data facts come from `docs/checks/evidence_pages.json` and DATA.md.
+
+**Harness.** pytest, in `tests/`, with these markers:
+
+| Marker | What the test needs |
+|---|---|
+| `db` | PostgreSQL at 127.0.0.1:5435 |
+| `model` | the embedding model in `models/` |
+| `data` | the FinanceBench file and PDFs in `data/` |
+| `gpu` | the GPU host |
+| `api` | the Anthropic API |
+
+A test whose needs are missing is **skipped**, with the reason, and never passed. `api` tests run only with `-m api`, never by default or in CI.
+
+**No network.** A guard in `tests/conftest.py` makes every socket connection to an address other than 127.0.0.1 fail, in every test (T19.8). The vLLM client and the EDGAR client are tested with injected openers and handmade fixtures; the Claude client is tested with fake clients that record their arguments.
+
+**No test question before the freeze.** Tests that retrieve or answer use the development documents or toy data, never the 150 FinanceBench questions (SPEC 14). The `data` tests below read the questions only to check the data itself.
+
+Run: `uv run pytest -q`.
+
+## 1. Pins and data (SPEC 1, 3.1)
+
+| # | Check | Pass |
+|---|---|---|
+| T1.1 (data) | the FinanceBench file | SHA-256 `7a1c81789e0fd2f1c37057a7ec0097756d726b05e7228e68e57db8e18c54fd0b`; 150 rows; `doc_type` counts `10k` 112, `10q` 15, `8k` 9, `Earnings` 14; `question_type` counts 50, 50, 50; 84 documents; 32 companies; 189 evidence items; questions with 1, 2 and 3 evidence items: 115, 31, 4; every evidence item's `doc_name` equals its question's |
+| T1.2 (data) | `shasum -a 256 -c pins/financebench.sha256` | 85 files OK |
+| T1.3 | `gold_pages` of a handmade question on document `D` with `evidence_page_num` values 0, 41, 41 | `[("D", 1), ("D", 42), ("D", 42)]` |
+| T1.4 (model) | the model files | `onnx/model.onnx` SHA-256 `9bc579acdba21c253c62a9bf866891355a63ffa3442b52c8a37d75b2ccb91848`; every file equals `pins/bge-base-en-v1.5.sha256` |
+| T1.5 | `question_list_sha256` | `["a", "b"]` gives `911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2`; (data) the 150 ids give `9c71ec1c9d45ac47ad626fc65c01cfe69ef995d44de380b252be72c389c17693` |
+
+## 3. Parsing and text (SPEC 3)
+
+T3.1, `clean_page_text` (inputs as Python literals):
+
+| Input | Output |
+|---|---|
+| `"a\r\nb\rc\n"` | `"a\nb\nc"` |
+| `"forward\x02looking"` | `"forward-looking"` |
+| `"1 000\tx y"` | `"1 000 x y"` |
+| `"x\n item"` | `"x\n  item"` |
+| `"a­b​c﻿d"` | `"abcd"` |
+| `"end   \nnext  \n\n"` | `"end\nnext"` |
+| `"\x00a\x07b\x1bc"` | `"abc"` |
+| `"  \n  lead"` | `"lead"` |
+| `""` | `""` |
+| `"\x9f"` | `""` |
+| `"Total revenue"` | `"Total revenue"` |
+| `"a \r\nb"` | `"a\nb"` |
+| `"p1 p2"` | `"p1\np2"` |
+
+T3.2, `norm_text`:
+
+| Input | Output |
+|---|---|
+| `"  The ‘Company’—“Net” Sales  2022  "` | `"the 'company'-\"net\" sales 2022"` |
+| `"Straße"` | `"strasse"` |
+| `"ﬁnance"` | `"finance"` |
+| `"１２３"` | `"123"` |
+| `"−5–6"` | `"-5-6"` |
+| `"co­operate"` | `"cooperate"` |
+| `"Line1\r\n\tLine2"` | `"line1 line2"` |
+| `""` | `""` |
+
+T3.3, `alnum_stream`:
+
+| Input | Output |
+|---|---|
+| `"Net sales: $1,234.5 (2022)"` | `"netsales123452022"` |
+| `"‘Q4’ – 10-K"` | `"q410k"` |
+| `"  "` | `""` |
+
+| # | Check | Pass |
+|---|---|---|
+| T3.4 | `shingles` and `containment` | `shingles("A b, c d") == {("a", "b", "c"), ("b", "c", "d")}`; `containment({x}, {x, y}) == 1.0`; `containment({x, y}, {x}) == 0.5`; `containment(set(), {x}) == 0.0` |
+| T3.5 (data) | `parse_pdf` page counts | `FOOTLOCKER_2022_8K_dated-2022-05-20` 4, `PEPSICO_2021_10K` 549, `3M_2018_10K` 160, `Pfizer_2023Q2_10Q` 72 (encrypted), all 84 together 12,013 |
+| T3.6 (data) | the evidence check on the clean text: `alnum_stream(evidence_text)` within `alnum_stream` of the gold page | 188 of 189 found; the one not found is `financebench_id_01198` (`AMD_2022_10K`, gold page 43) |
+| T3.7 | a fake page whose text call raises | `parse_pdf` raises; no page is skipped |
+
+## 4. Chunks (SPEC 4)
+
+T4.1, `window_bounds(n)` with size 384 and stride 320:
+
+| n | Windows |
+|---|---|
+| 0 | `[]` |
+| 1 | `[(0, 1)]` |
+| 383 | `[(0, 383)]` |
+| 384 | `[(0, 384)]` |
+| 385 | `[(0, 384), (320, 385)]` |
+| 704 | `[(0, 384), (320, 704)]` |
+| 705 | `[(0, 384), (320, 704), (640, 705)]` |
+| 1000 | `[(0, 384), (320, 704), (640, 1000)]` |
+| 1024 | `[(0, 384), (320, 704), (640, 1024)]` |
+| 1025 | `[(0, 384), (320, 704), (640, 1024), (960, 1025)]` |
+
+| # | Check | Pass |
+|---|---|---|
+| T4.2 | `chunk_page("D", 1, "w0 w1 w2 w3 w4", tok, size=3, stride=2)` with a whitespace tokenizer whose offsets are the `\S+` runs | texts `["w0 w1 w2", "w2 w3 w4"]`, starts `[0, 6]`, ends `[8, 14]`, keys `D:p1:c0`, `D:p1:c1`; `chunk_page` on `""` gives `[]` |
+| T4.3 | keys and chunk order | `chunk_key("3M_2018_10K", 59, 0) == "3M_2018_10K:p59:c0"`; `parse_chunk_key("EDGAR_66740_0000066740-25-000010:p3:c1") == ("EDGAR_66740_0000066740-25-000010", 3, 1)`; `sorted(["A:p10:c0", "A:p9:c1", "Pfizer_x:p1:c0", "PFIZER_x:p1:c0", "A:p9:c0"], key=chunk_order) == ["A:p9:c0", "A:p9:c1", "A:p10:c0", "PFIZER_x:p1:c0", "Pfizer_x:p1:c0"]` |
+| T4.4 | form labels and header | `10k` → `Form 10-K`, `10q` → `Form 10-Q`, `8k` → `Form 8-K`, `Earnings` → `Earnings release`, anything else raises; `header("3M", "Form 10-K", "3M_2018_10K", 59) == "3M, Form 10-K, 3M_2018_10K, page 59"` |
+| T4.5 (model, data) | every chunk of the 6 development documents | `n_tokens ≤ 384`; two consecutive windows of a page share exactly 64 tokens; the windows of a page cover all its tokens; chunk text equals `page_text[start:end]`; `embed_text` has at most 510 tokens |
+| T4.6 | an `embed_text` over 510 tokens (fake tokenizer) | raises; nothing is truncated |
+
+## 5. Embeddings (SPEC 5)
+
+| # | Check | Pass |
+|---|---|---|
+| T5.1 (model) | `embed_passages` on 3 texts | shape `(3, 768)`, float32, every row's L2 norm within 1e-5 of 1 |
+| T5.2 (model) | the same text embedded twice, and once alone and once in a batch of 32 longer texts | identical bits the first way; cosine ≥ 0.99999 the second |
+| T5.3 (model) | `embed_query("x")` | equals `embed_passages(["Represent this sentence for searching relevant passages: x"])[0]` exactly |
+| T5.4 (model) | the ONNX Runtime session | providers exactly `["CPUExecutionProvider"]`; intra-op threads 4, inter-op 1 |
+| T5.5 (model) | a sanity check of meaning | cos(q("total revenue"), p("Net sales increased in the year")) > cos(q("total revenue"), p("The weather was mild in the spring")) |
+| T5.6 (model) | a query of more than 510 tokens with its instruction | raises |
+
+## 6. Full-text search (SPEC 6)
+
+| # | Check | Pass |
+|---|---|---|
+| T6.1 (db) | the query of `"What was the revenue growth in 2022?"` as text | `'revenu' \| 'growth' \| '2022'`. "what", "was", "the" and "in" are English stop words, and Snowball stems "revenue" to "revenu". CHECK on PostgreSQL 17; if it differs, find out which side is wrong before changing anything |
+| T6.2 (db) | `"what is the"` | an empty list, no error |
+| T6.3 (db) | toy chunks A `"Revenue was flat."`, B `"Revenue growth was strong."`, C `"The weather was mild."`, query `"revenue growth"` | order `[B, A]`; C absent |
+| T6.4 (db) | two chunks with the same text in `PFIZER_x` and `Pfizer_x` | `PFIZER_x` first (`COLLATE "C"`) |
+
+## 7. Hybrid search (SPEC 7)
+
+Keys in T7.1 to T7.3: A = `d:p1:c0`, B = `d:p2:c0`, C = `d:p3:c0`, D = `d:p4:c0`.
+
+| # | Check | Pass (tolerance 1e-15) |
+|---|---|---|
+| T7.1 | `rrf_fuse([[A, B, C], [C, A, D]])` | `[(A, 123/3782 = 0.03252247488101534), (C, 124/3843 = 0.032266458495966696), (B, 1/62 = 0.016129032258064516), (D, 1/63 = 0.015873015873015872)]` |
+| T7.2 | `rrf_fuse([[B], [A]])` | both 1/61; order `[A, B]` |
+| T7.3 | a key at rank 50 of one list only | score 1/110 = 0.00909090909090909 |
+| T7.4 | `top=10` with 15 distinct keys; with 3 keys | 10; 3 |
+| T7.5 (db) | the scopes, with a development chunk and an EDGAR chunk whose text equals a FinanceBench chunk | `single` returns only its document; `shared` returns only corpus `financebench` |
+| T7.6 (db, model) | the vector list against a numpy brute-force cosine search over the same scope, for 5 queries on the development documents | the same keys in the same order |
+| T7.7 (db) | two equal vectors in `PFIZER_x` and `Pfizer_x` | `PFIZER_x` first |
+| T7.8 (db, model, data) | `hybrid_search` on each development document | at most 10 passages, all from that document, labelled P1 … Pn |
+
+## 8. MCP server (SPEC 8)
+
+| # | Check | Pass |
+|---|---|---|
+| T8.1 | the tool list | exactly `search_filings`, `get_page` and `list_documents`; parameters and defaults as SPEC 8; read-only and not open-world |
+| T8.2 (db, model) | a `search_filings` result | the fields of SPEC 8; the citation label is the header; the URL is the source URL + `#page=<page>` |
+| T8.3 | bad calls: empty query, k = 0, k = 21, an unknown `doc_id`, an unknown company, page 0, page = page count + 1 | each a tool error whose message names the problem |
+| T8.4 (db, model, data) | `search_filings(q, doc_id=D, corpus="dev")` against `hybrid_search(conn, emb, q, Scope("dev", doc_id=D))` | the same chunk keys in the same order |
+| T8.5 | the server started as a stdio subprocess by the SDK's `Client` | `list_tools` works; stdout carries only protocol; a log line goes to stderr |
+| T8.6 (db) | a write through the server's connection | rejected as read-only |
+| T8.7 | the database down | a tool error that says `scripts/db.sh start` |
+
+## 9. Prompts (SPEC 9, 11.1)
+
+| # | Check | Pass |
+|---|---|---|
+| T9.1 | `prompts/answer.txt` | equals, byte for byte, the `text` block of SPEC 9 (the test reads it from `docs/SPEC.md`), ending with one `"\n"` |
+| T9.2 | `render_answer_prompt("What was revenue? {passages}", [P1, P2])` with P1 = (Acme, Form 10-K, `ACME_2022_10K`, page 3, `"Revenue was $5 million."`) and P2 = (the same document, page 7, `"Costs {question} rose."`) | the template up to `{passages}`, then the block below, then `"\n"` |
+| T9.3 | `nemotron_messages(p, False)` and `nemotron_messages(p, True)` | `[{"role": "system", "content": "/no_think"}, {"role": "user", "content": p}]`; the same with `"/think"` |
+| T9.4 | `prompts/grader.txt` | equals the `text` block of SPEC 11.1 |
+| T9.5 | `render_grader_prompt("Q", "A", "", "C")` | contains `"Analyst's note:\n\n\nCandidate answer:\nC\n"` |
+
+T9.2, the rendered text from `Passages:` to the end (the placeholders inside the passage and the question stay as they are):
+
+```text
+Passages:
+
+[P1] Acme, Form 10-K, ACME_2022_10K, page 3
+Revenue was $5 million.
+
+[P2] Acme, Form 10-K, ACME_2022_10K, page 7
+Costs {question} rose.
+
+Question: What was revenue? {passages}
+```
+
+## 10. Answer engines (SPEC 10)
+
+| # | Check | Pass |
+|---|---|---|
+| T10.1 | `answer_request("claude-haiku-5-5", "medium", "P")` | exactly `{"model": "claude-haiku-5-5", "max_tokens": 16384, "thinking": {"type": "adaptive"}, "output_config": {"effort": "medium"}, "messages": [{"role": "user", "content": "P"}]}`, so no `system`, `temperature`, `top_p`, `top_k`, `fallbacks`, `betas`, `cache_control` or `tools` |
+| T10.2 | `consume_stream` on fake events: message start (input 100) at 0.4 s; a thinking block with empty text; a text block whose deltas are `"  "` at 2.0 s and `"Answer"` at 2.5 s; message delta (`end_turn`, output 50); stop at 3.0 s; sent at 0.0 s | TTFA 2.5, total 3.0, visible answer `"Answer"`, usage 100 and 50 |
+| T10.3 | stop reason `refusal` with a `stop_details` category | outcome `declined` with the category; not queued for grading |
+| T10.4 | stop reason `max_tokens` | flag `truncated`; queued for grading |
+| T10.5 | a fake stream that raises a 529 `APIStatusError` after one text delta, then succeeds; and one that returns 400 | attempts 2, and the partial text is not in the answer; the 400: attempts 1, outcome `error` |
+| T10.6 | `request_body` for `nemotron-off` and `nemotron-on` | exactly the two bodies of SPEC 10.1 |
+| T10.7 | `read_stream` on handmade SSE lines | see below |
+| T10.8 | `visible_answer` | `("abc</think>\n\nAnswer", True)` → `"Answer"`; `("x</think>y</think> z", True)` → `"z"`; `("no tag", True)` → `None`; `("plain answer ", False)` → `"plain answer"`; `("a</think>b", False)` → `"b"` |
+| T10.9 | `final_answer` and `is_declined` | see below |
+| T10.10 | `citations` | `("See [P1] and [P3][P12].", 10)` → `([1, 3], 1)`; `("[P2, P5] and [P5]", 10)` → `([2, 5], 0)`; `("[P1;P3]", 3)` → `([1, 3], 0)`; `("[p1] [P 1] [1]", 5)` → `([], 0)` |
+| T10.11 | imports of `filings/__init__.py`, `filings/hostrun.py` and `filings/backoff.py` (AST) | only modules in `sys.stdlib_module_names`, apart from each other |
+| T10.12 | a preflight where one prompt's tokens + `max_tokens` exceed 32,768 (fake server) | the run stops; no completion request is sent |
+| T10.13 (gpu) | on the host with the server up: 2 development prompts per mode | both parse; reasoning on contains `</think>`; the start-up log reports a maximum concurrency of at least 8 at 32,768 tokens |
+
+T10.7, `read_stream` (times are the arrival times of the lines):
+
+- **Reasoning off.** Content deltas `""` at 1.0, `" "` at 1.1, `"Fi"` at 1.2, `"nal"` at 1.3; finish reason `stop`; a usage chunk with empty choices (`prompt_tokens` 900, `completion_tokens` 4); `data: [DONE]` at 1.4. Expected: text `" Final"`, first token 1.1 (the first non-empty content), first answer token 1.2, end 1.4, usage 900 and 4.
+- **Reasoning on.** Deltas `"reason"` at 1.0, `"ing</th"` at 1.1, `"ink>"` at 1.2, `"\n"` at 1.3, `"Ans"` at 1.4; finish reason `stop`; `[DONE]` at 1.5. Expected: first answer token 1.4, because the closing tag is found across two deltas and only the `"Ans"` delta adds non-whitespace after it.
+
+T10.9, `final_answer` (and `is_declined` on its result):
+
+| Text | `final_answer` | Declined |
+|---|---|---|
+| `"Some text\nFinal answer: $1,577 million"` | `"$1,577 million"` | no |
+| `"**Final answer:** 24.26"` | `"24.26"` | no |
+| `"final answer: Yes."` | `"Yes."` | no |
+| `"Final answer: 1\nmore\nFinal answer: 2"` | `"2"` | no |
+| `"No final line"` | `None` | no |
+| `"> Final Answer: cannot be determined from the passages"` | `"cannot be determined from the passages"` | yes |
+| ``"`Final answer:` `5.4%`"`` | `"5.4%"` | no |
+
+## 11. Grading (SPEC 11)
+
+| # | Check | Pass |
+|---|---|---|
+| T11.1 | `grader_request("G")` | exactly `{"model": "claude-opus-5-5", "max_tokens": 8192, "thinking": {"type": "adaptive"}, "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": GRADE_SCHEMA}}, "messages": [{"role": "user", "content": "G"}]}`, with `GRADE_SCHEMA` as SPEC 11.1 |
+| T11.2 | `parse_grade` | `{"label": "correct", "reason": "ok"}` parses; `{"label": "maybe", "reason": ""}`, `{"label": "correct"}` and an extra key raise |
+| T11.3 | a fake grader that refuses, then answers; and one that fails the schema twice | the first: graded, attempts 2; the second: `ungraded` |
+| T11.4 | `grading_order` on 10 keys `("s", "r", "q0")` … `("s", "r", "q9")` | `random.Random(20261215).shuffle` of the sorted list gives the items at positions `[8, 0, 3, 6, 9, 4, 2, 7, 1, 5]`: q8, q0, q3, q6, q9, q4, q2, q7, q1, q5 |
+| T11.5 | the numeric checker | parts (a) to (e) below |
+| T11.6 | `cohen_kappa` on the table below | p_o = 17/20 = 0.85, p_e = 44/75, kappa = 79/124 = 0.6370967741935484 (tolerance 1e-15) |
+| T11.7 | `draw_sample` with 4 runs, each with 3 question types of 50 ids (the first type's ids are `q00` … `q49`) | 60 items, 15 per run, 5 per type per run; the first draw (first run, first type) is `q04`, `q28`, `q13`, `q48`, `q35`; the packet has no run name and no grader label; the key covers all 60 |
+| T11.8 (data) | the trace selection of SPEC 18 | `financebench_id_01028`, `financebench_id_10130`, `financebench_id_00299` |
+
+T11.6 table (rows: grader; columns: the other labels; order: correct, incorrect, declined): `[[40, 4, 1], [3, 9, 0], [0, 1, 2]]`.
+
+**T11.5 (a) (data).** The selection pattern of SPEC 11.2 picks exactly these 52 ids, in file order (`financebench_id_` + the number):
+
+03029, 04672, 02987, 07966, 04735, 07507, 03856, 01319, 10420, 06655, 08135, 08286, 03882, 03069, 05718, 04254, 02608, 04417, 04660, 03838, 07661, 10285, 03473, 09724, 06272, 10130, 02981, 04209, 05915, 04103, 03471, 04854, 10136, 10499, 04412, 03031, 03718, 04171, 03849, 04700, 04458, 03282, 04302, 03531, 04080, 04980, 03620, 04481, 00283, 06247, 04784, 06741.
+
+By question type that is 50 metrics-generated, 1 domain-relevant (`01319`) and 1 novel-generated (`00283`). By form it is 51 from 10-Ks and 1 from a 10-Q.
+
+**T11.5 (b).** `parse_gold`:
+
+| Answer | Value | d | Percent | Negative |
+|---|---|---|---|---|
+| `"$1577.00"` | 1577.00 | 2 | no | no |
+| `"-0.02"` | −0.02 | 2 | no | yes |
+| `"65.4%"` | 65.4 | 1 | yes | no |
+| `"0"` | 0 | 0 | no | no |
+| `"1,234"` | 1234 | 0 | no | no |
+| `"(3.7)"` | −3.7 | 1 | no | yes |
+| `"Yes"` | `None` | | | |
+
+**T11.5 (c).** `question_scale`:
+
+| Question contains | Scale |
+|---|---|
+| "(in USD millions)" | 10^6 |
+| "in USD billions" | 10^9 |
+| "in USD million" | 10^6 |
+| "in usd thousands" | 10^3 |
+| no such phrase | 1 |
+
+**T11.5 (d).** The candidate number read from F (value, percent, scale word):
+
+| F | Candidate |
+|---|---|
+| `"$1,577 million"` | 1577 × 10^6, scale word |
+| `"In FY2022, the ratio was 24.26."` | 24.26 |
+| `"Q4 2022: 5.4%"` | 5.4, percent |
+| `"3M's capex was $1,577M"` | none (`unparsed`) |
+| `"(3.7)"` | −3.7 |
+| `"-$473 million"` | −473 × 10^6, scale word |
+| `"$8.7bn"` | 8.7 × 10^9, scale word |
+| `"5.4 %"` | 5.4, percent |
+| `"2022"` | none (`unparsed`) |
+| `"$2022"` | 2022 |
+| `"1,900"` | 1900 |
+| `"**$1,616 million**"` | 1616 × 10^6, scale word |
+| `"a decrease of 0.02"` | 0.02 |
+| `"$-473"` | −473 |
+| `"12,645"` | 12645 |
+| `"1,57"` | none (`unparsed`) |
+
+**T11.5 (e).** `check` labels. G and the tolerance are shown for reference.
+
+| Gold | Question scale | F | G | Tolerance | Label |
+|---|---|---|---|---|---|
+| `$1577.00` | 10^6 | `$1,577 million` | 1.577e9 | 1.577e7 | correct |
+| `$1577.00` | 10^6 | `1577` | 1.577e9 | 1.577e7 | correct |
+| `$1577.00` | 10^6 | `$1.58 billion` | 1.577e9 | 1.577e7 | correct |
+| `$1577.00` | 10^6 | `$1,600 million` | 1.577e9 | 1.577e7 | incorrect |
+| `65.4%` | 1 | `65.4%` | 65.4 | 0.654 | correct |
+| `65.4%` | 1 | `0.654` | 65.4 | 0.654 | correct |
+| `65.4%` | 1 | `64%` | 65.4 | 0.654 | incorrect |
+| `65.4%` | 1 | `65%` | 65.4 | 0.654 | correct |
+| `-0.02` | 1 | `-0.02` | −0.02 | 0.005 | correct |
+| `-0.02` | 1 | `0.02` | −0.02 | 0.005 | incorrect |
+| `0` | 1 | `0.4` | 0 | 0.5 | correct |
+| `0` | 1 | `0.6` | 0 | 0.5 | incorrect |
+| `$8.70` | 10^9 | `$8,700 million` | 8.7e9 | 8.7e7 | correct |
+| `77.78` | 10^6 | `$77.8 million` | 7.778e7 | 7.778e5 | correct |
+| `$12645.00` | 10^6 | `12,645` | 1.2645e10 | 1.2645e8 | correct |
+| `24.26` | 1 | `24.2` | 24.26 | 0.2426 | correct |
+| `24.26` | 1 | `23.9` | 24.26 | 0.2426 | incorrect |
+| `24.26` | 1 | `cannot be determined from the passages` | | | declined |
+| `24.26` | 1 | `None` (no final line) | | | unparsed |
+| `24.26` | 1 | `N/A` | | | unparsed |
+
+## 12. Metrics (SPEC 12)
+
+| # | Check | Pass |
+|---|---|---|
+| T12.1 | `page_recall`. Gold `[("D", 5), ("D", 9)]`, retrieved `[("D", 3), ("D", 5), ("D", 5), ("D", 7), ("D", 9)]`. Also gold `[("D", 5), ("D", 5)]` with retrieved `[("D", 5)]`, and gold `[("D", 5)]` with retrieved `[("E", 5)]` | first case: k = 1 → 0.0, k = 3 → 0.5, k = 5 → 1.0; second, k = 1 → 1.0; third, k = 1 → 0.0 |
+| T12.2 | `reciprocal_rank` | first gold page at rank 2 → 0.5; first at rank 11 → 0.0; the mean of 1, 0.5 and 0 is 0.5 |
+| T12.3 | `citation_correct` with passages `[("D", 3), ("D", 5)]` | gold `[("D", 5)]`: cited `[2]` → true, `[1]` → false, `[]` → false; gold `[("E", 5)]`, cited `[2]` → false |
+| T12.4 | `nearest_rank` | `[5, 1, 4, 2, 3, 10, 9, 8, 7, 6]`: p50 = 5, p90 = 9; the numbers 1 … 150: p50 = 75, p90 = 135 |
+| T12.5 | costs (tolerance 1e-12) | see below |
+| T12.6 | `accuracy(["correct", "incorrect", "declined", "error", "ungraded", "correct"])` | 2/6 = 0.3333333333333333 |
+
+T12.5, costs:
+
+| Call | Result |
+|---|---|
+| `claude_request_usd("claude-haiku-5-5", 5000, 1200)` | 0.0011 |
+| `claude_request_usd("claude-haiku-5-5", 100000, 1000)` | 0.0105 (lower rate card) |
+| `claude_request_usd("claude-haiku-5-5", 100001, 1000)` | 0.0525005 (higher rate card) |
+| `claude_request_usd("claude-haiku-5-5", 150000, 1000)` | 0.0775 |
+| `claude_request_usd("claude-sonnet-5-5", 5000, 2000)` | 0.03 |
+| `claude_request_usd("claude-opus-5-5", 1500, 1000)` | 0.026 |
+| `per_1000` of the Haiku requests (5000, 1200), (6000, 800), (4000, 2000) | 7/6 = 1.1666666666666667; the batch line is half, 0.5833333333333334 |
+| `gpu_per_1000(1800, 150)` | 2.6826666666666665 |
+| `gpu_per_1000(2700, 150)` | 4.024 |
+
+## 13. Statistics (SPEC 13)
+
+T13.1, `wilson` (tolerance 1e-12):
+
+| k / n | Interval |
+|---|---|
+| 120 / 150 | [0.7288586692020037, 0.8561591841771504] |
+| 0 / 150 | [0.0, 0.0249702443680766] |
+| 150 / 150 | [0.9750297556319235, 1.0] |
+| 75 / 150 | [0.42099012028854144, 0.5790098797114586] |
+| 9 / 14 | [0.38764423103907397, 0.8365526824644587] |
+
+T13.2, `mcnemar_exact` (exact):
+
+| b, c | p |
+|---|---|
+| 10, 3 | 189/2048 = 0.09228515625 |
+| 0, 0 | 1.0 |
+| 5, 5 | 1.0 |
+| 0, 6 | 1/32 = 0.03125 |
+| 1, 9 | 11/512 = 0.021484375 |
+| 15, 10 | 1779879/4194304 = 0.42435622215270996 |
+
+T13.4, `verdict`:
+
+| L, U | Verdict |
+|---|---|
+| −3.3, 10.0 | passes |
+| −12.0, −10.5 | fails |
+| −10.0, 5.0 | inconclusive (L is not above −10) |
+| −15.0, −10.0 | inconclusive (U is not below −10) |
+| −9.99, 0.0 | passes |
+
+| # | Check | Pass |
+|---|---|---|
+| T13.3 | `paired_bootstrap(a, b, B=20000, seed=20261215)` with a = 115 ones then 35 zeros as `[1]*100 + [1]*15 + [0]*10 + [0]*25`, and b = `[1]*100 + [0]*15 + [1]*10 + [0]*25` (d = 3.33 points) | (−3.3333333333333335, 10.0) points, tolerance 1e-12; the first row of `rng.integers(0, 150, size=(20000, 150))` begins `52, 51, 77, 15, 128`; with `b = a` the result is (0.0, 0.0) |
+| T13.5 | imputation in the main comparison | `nemotron-off` rows `error`, `no_answer`, `ungraded` → 0; `haiku-1` rows `error`, `ungraded` → 1; a `haiku-1` engine refusal → 0; the imputed counts are returned |
+| T13.6 | `flips([True, True, False, False], [True, False, True, False])` | 2 |
+
+## 14. Freeze (SPEC 14)
+
+| # | Check | Pass |
+|---|---|---|
+| T14.1 | `load_test_questions` with no `config/freeze.json` (in a temporary copy) | raises |
+| T14.2 | a hashed file changed by one byte | raises, naming the file |
+| T14.3 | an uncommitted change under `filings/`, `config/` or `prompts/` (temporary git repository) | raises |
+| T14.4 | `config/eval.toml` | every value equals SPEC: 384, 320, 510, the header format, the query instruction, 4 threads, batch 32, depth 50, RRF 60, 10 passages, `english`, normalisation 1, every model id and request setting of SPEC 10 and 11.1, the vLLM command, concurrency 8, the prices and dates of SPEC 1, $0.8048 and 2026-12-01, margin 10, z, B = 100,000, seeds 20261215, 20261216 and 20261217 |
+| T14.5 | the meta of a results file written by a toy run | has the commit and the SHA-256 of `freeze.json` |
+
+## 17. README numbers (SPEC 17)
+
+| # | Check | Pass |
+|---|---|---|
+| T17.1 | `python -m filings.readme --check README.md` | passes on the committed README; fails after one number in the table is changed |
+| T17.2 | a figure missing from `results/summary.json` | shows as `[X]` |
+
+## 18. Website export (SPEC 18)
+
+| # | Check | Pass |
+|---|---|---|
+| T18.1 | the three kinds of file | validate against pydantic models of SPEC 18; `schema` is `filings-rag-mcp/site-export/1`; every unmeasured figure is `null` |
+| T18.2 | the traces | exactly the three ids of T11.8; every passage has `citation_url` ending in `#page=<page>` and the right `on_gold_page` |
+| T18.3 | no personal data | `title` is `null` until set; no e-mail address or home path in `site-export/` |
+| T18.4 | `comparison.json` | has no passage text |
+
+## 19. EDGAR client (SPEC 19)
+
+| # | Check | Pass |
+|---|---|---|
+| T19.1 | `SEC_USER_AGENT` missing or empty | an error before any request; the fake opener records no call |
+| T19.2 | a run with the user agent `Test Agent test@example.com` and a fake opener | the value appears only in the request header, never in stdout, stderr, logs or written files |
+| T19.3 | 5 requests with a fake clock | the starts are at least 0.5 s apart |
+| T19.4 | a 403 | no retry; `STOP-403` written; a request 9 min 59 s later raises without calling the opener; one 10 min later is sent |
+| T19.5 | 429 with `Retry-After: 3`, then 200; 500 then 200; 404 | sleeps 3 and retries; retries with the jittered delay; 404 is not retried |
+| T19.6 | `check_window` (instants in UTC) | 2027-01-10T04:59:59Z allowed (9 January in New York); 2027-01-10T05:00:00Z refused; 2027-01-19T04:59:59Z refused; 2027-01-19T05:00:00Z allowed |
+| T19.7 | `split_html_pages` on the fixture below | `["Page one text.", "Page two text.\na b", "Page three."]`; a document with no page break raises |
+| T19.8 | the network guard | `socket.create_connection(("example.com", 80))` inside a test fails with the guard's error |
+
+T19.7 fixture:
+
+```html
+<html><head><title>T</title><style>p{}</style></head><body>
+<div style="display:none"><ix:header>hidden</ix:header></div>
+<p>Page one text.</p>
+<hr style="page-break-after: always"/>
+<p>Page <b>two</b>   text.</p><table><tr><td>a</td><td>b</td></tr></table>
+<div style="page-break-before:always"><p>Page three.</p></div>
+<script>var x = 1;</script>
+</body></html>
+```
+
+## 20. Backoff helper (SPEC 20)
+
+T20.1, `retry_delay` (tolerance 1e-12):
+
+| attempt, u | Delay |
+|---|---|
+| 0, 0.5 | 0.5 |
+| 1, 0.5 | 1.0 |
+| 3, 0.25 | 2.0 |
+| 6, 0.5 | 30.0 |
+| 9, 0.999 | 59.94 |
+
+T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
+
+| Value | Result |
+|---|---|
+| `"120"` | 120.0 |
+| `"1.5"` | 1.5 |
+| `"Wed, 21 Oct 2026 07:28:00 GMT"` | 30.0 |
+| `"Wed, 21 Oct 2026 07:27:00 GMT"` | 0.0 |
+| `"soon"` | `None` (the computed delay is used) |
+
+| # | Check | Pass |
+|---|---|---|
+| T20.3 | `is_retryable_status` | true for 408, 429, 500, 502, 503, 504, 529; false for 400, 401, 403, 404, 413, 422 |
+| T20.4 | a function that always gets 503, with `max_attempts=6` and u fixed at 0.5 | called 6 times; sleeps 0.5, 1.0, 2.0, 4.0, 8.0; then raises the last error |
+| T20.5 | `Retry-After: 301` | gives up at once with an error saying why; no sleep |
+| T20.6 | `acall_with_backoff` | T20.4 and T20.5 hold for it too |
+| T20.7 | the retry log line | holds the status and the delay, and no header |
+
+## 21. Development set (SPEC 21)
+
+| # | Check | Pass |
+|---|---|---|
+| T21.1 | `dev/questions.jsonl` | every item has the fields of SPEC 21; the `doc_id` values are the 6 documents; at most 5 per document; the number dropped is recorded |
+| T21.2 (data) | the quotes | each found on its page (`alnum_stream` within `alnum_stream` of the page) |
+| T21.3 (data) | overlap with the test set | for every development question and every FinanceBench question, the 3-word shingle containment of either in the other is below 0.5 |
+
+## 22. Repository hygiene
+
+| # | Check | Pass |
+|---|---|---|
+| T22.1 | wording in tracked files (except `docs/AGENT-WORKFLOW.md` and the test's own pattern file) | none of the patterns in `tests/test_hygiene.py` match. They cover claims about how the code was produced, and are written with character classes, so the file does not contain the phrases. `git log` has no `Co-Authored-By` line |
+| T22.2 | personal data and secrets | no `/Users/` or other home path, no e-mail address except `test@example.com` in fixtures, no API-key pattern; `git ls-files` lists nothing under `data/`, `models/` or `private/`, and no `.env` |
+| T22.3 | lint | `ruff check` and `ruff format --check` are clean |
+
+## 23. Planted bugs (mutation check)
+
+`scripts/planted.sh` applies each patch in `tests/planted/`, runs the tests named for it, expects at least one of them to fail, and restores the tree. It writes `results/planted.txt`. Every planted bug must be caught. A bug that is not caught means a test is too weak: the test is fixed, not the patch.
+
+| # | Planted bug | Must fail |
+|---|---|---|
+| P1 | RRF ranks counted from 0 | T7.1 |
+| P2 | gold page = `evidence_page_num`, without + 1 | T1.3 |
+| P3 | stride 384 (no overlap) | T4.1 |
+| P4 | full-text query joined with AND | T6.1 |
+| P5 | the numeric checker without the bare-year rule | T11.5 (d) |
+| P6 | Wilson with z = 1.96 | T13.1 |
+| P7 | bootstrap that draws a and b independently | T13.3 |
+| P8 | verdict with L ≥ −10 for passes | T13.4 |
+| P9 | `temperature=0` added to the Claude request | T10.1 |
+| P10 | 403 retried | T20.3, T19.4 |
+| P11 | the EDGAR client logs its user agent | T19.2 |
+| P12 | `visible_answer` takes the text after the first `</think>` | T10.8 |
+| P13 | `nemotron-on` sent with temperature 0 | T10.6 |
+| P14 | `citation_correct` ignores the page | T12.3 |
+| P15 | chunk order without code-point collation in SQL | T6.4, T7.7 |
+| P16 | `clean_page_text` maps U+0002 to nothing | T3.1 |
