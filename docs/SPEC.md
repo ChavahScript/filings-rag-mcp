@@ -83,6 +83,50 @@ Out of scope: fine-tuning, rerankers, query rewriting, more than one search per 
 
 The **question list** is the 150 `financebench_id` values in file order, joined with `"\n"`, plus a final `"\n"`. Its SHA-256 is `9c71ec1c9d45ac47ad626fc65c01cfe69ef995d44de380b252be72c389c17693`.
 
+**Row format.** Each line of the question file is one JSON object with the 15 fields below; the names and types are those of the pinned file, read on 2026-12-15 (LOG). The loaders (section 23.1) read only the fields marked, and ignore the others. A row that lacks a field they read, gives it another type, or has a `question_type` or `doc_type` outside the values listed makes them raise `ValueError`, naming the row's `financebench_id` and the field.
+
+| Field | Type | Read by |
+|---|---|---|
+| `financebench_id` | string | `load_questions` (`Question.id`) |
+| `company` | string | `load_questions`, `load_documents` |
+| `doc_name` | string | `load_questions` (`Question.doc_id`), `load_documents` |
+| `question_type` | string: `metrics-generated`, `domain-relevant` or `novel-generated` | `load_questions` |
+| `question_reasoning` | string or null | not read |
+| `domain_question_num` | string or null | not read |
+| `question` | string | `load_questions` |
+| `answer` | string | `load_questions` |
+| `justification` | string or null | `load_questions`, which turns null into `""` |
+| `dataset_subset_label` | string | not read |
+| `evidence` | list of 1 to 3 objects (below) | `load_questions` |
+| `gics_sector` | string | not read |
+| `doc_type` | string: `10k`, `10q`, `8k` or `Earnings` | `load_questions`, `load_documents` |
+| `doc_period` | integer | not read |
+| `doc_link` | string (a URL) | `load_documents` |
+
+Each item of `evidence`:
+
+| Field | Type | Read by |
+|---|---|---|
+| `evidence_text` | string | the `data` test T3.6 only |
+| `doc_name` | string | `load_questions` (`gold_pages`) |
+| `evidence_page_num` | integer, counted from 0 | `load_questions` (`gold_pages`, after adding 1) |
+| `evidence_text_full_page` | string | not read |
+
+A synthetic row, made up for this document (the file holds it on one line):
+
+```json
+{"financebench_id": "financebench_id_99901", "company": "Acme", "doc_name": "ACME_2022_10K",
+ "question_type": "metrics-generated", "question_reasoning": null, "domain_question_num": null,
+ "question": "How many widgets did Acme ship in FY2022?", "answer": "1,200", "justification": null,
+ "dataset_subset_label": "sample",
+ "evidence": [{"evidence_text": "Acme shipped 1,200 widgets.", "doc_name": "ACME_2022_10K",
+               "evidence_page_num": 4, "evidence_text_full_page": "Acme shipped 1,200 widgets. Prices rose."}],
+ "gics_sector": "Industrials", "doc_type": "10k", "doc_period": 2022,
+ "doc_link": "https://example.com/acme-2022-10k.pdf"}
+```
+
+`load_questions` makes it `Question(id="financebench_id_99901", question="How many widgets did Acme ship in FY2022?", answer="1,200", justification="", doc_id="ACME_2022_10K", doc_type="10k", question_type="metrics-generated", company="Acme", gold_pages=(("ACME_2022_10K", 5),), answer_kind=None)`.
+
 Prices:
 
 | Item | Price | Date and source |
@@ -1201,6 +1245,13 @@ A document with no page break is an error, because its page numbers would mean n
 
 The source URL of each is its PDF's GitHub URL at the pinned commit (section 8).
 
+**`dev/documents.json`** is a JSON array with one object per document, in the order of the table, each with exactly the keys `doc_id`, `company`, `doc_type` and `source_url`, all strings. Its first entry:
+
+```json
+{"doc_id": "APPLE_2022_10K", "company": "Apple", "doc_type": "10k",
+ "source_url": "https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf89035950c2eb/pdfs/APPLE_2022_10K.pdf"}
+```
+
 **Questions.** 30, 5 per document:
 
 - 10 in the spirit of each FinanceBench question type:
@@ -1214,6 +1265,15 @@ The source URL of each is its PDF's GitHub URL at the pinned commit (section 8).
 - `dev_id` (`dev-01` … `dev-30`), `doc_id`, `question`, `answer`;
 - `evidence`, a list of {`page` (counted from 1, as the parser counts them; never shifted), `quote` (verbatim from the page)};
 - `question_type`, and `answer_kind` (`number` or `words`).
+
+**`dev/questions.jsonl`** holds one JSON object per line, in `dev_id` order, each with exactly these keys: `dev_id` (string), `doc_id` (string, one of the 6), `question` and `answer` (strings), `evidence` (a list of at least one object with exactly `page`, an integer of at least 1, and `quote`, a string), `question_type` (one of the three types of section 1) and `answer_kind` (`number` or `words`). A synthetic line:
+
+```json
+{"dev_id": "dev-01", "doc_id": "APPLE_2022_10K", "question": "What total does the example table give for 2022, in USD millions?",
+ "answer": "$1,234", "evidence": [{"page": 3, "quote": "Total 1,234"}], "question_type": "metrics-generated", "answer_kind": "number"}
+```
+
+`load_dev_questions` joins each item with its document's entry in `dev/documents.json`: `Question.company` and `doc_type` come from there, `justification` is `""`, and `gold_pages` is `(doc_id, page)` for each evidence item in list order, the pages as they are. An item that lacks a key, has another type, or names a `doc_id` missing from `dev/documents.json` makes it raise `ValueError`, naming the item's `dev_id`.
 
 **How they are checked.** An independent second pass reads the PDF pages and the items, not the first pass's notes:
 
@@ -1266,9 +1326,9 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 **`filings.questions`:**
 
 - `Question`: `id` (the `financebench_id`, or the `dev_id` of section 21), `question`, `answer`, `justification` (`""` in the development set), `doc_id`, `doc_type`, `question_type`, `company`, `gold_pages: tuple[tuple[str, int], ...]` (one per evidence item, counted from 1, duplicates kept; section 3.1) and `answer_kind` (`"number"` or `"words"` in the development set, `None` for FinanceBench).
-- `load_questions(path: Path) -> list[Question]` reads the FinanceBench file and adds 1 to each `evidence_page_num`. Only `filings.freeze.load_test_questions` and the `data` tests call it (section 14).
-- `load_dev_questions(path: Path, documents: Path) -> list[Question]` reads `dev/questions.jsonl` with `dev/documents.json`, and keeps the pages as they are.
-- `DocumentInfo`: `doc_name`, `company`, `doc_type`, `doc_link`. `load_documents(path: Path) -> list[DocumentInfo]` reads only these four fields of the FinanceBench file: one entry per document, sorted by `doc_name` in code-point order.
+- `load_questions(path: Path) -> list[Question]` reads a file in the row format of section 1, in file order, and adds 1 to each `evidence_page_num`. In the code, only `filings.freeze.load_test_questions` calls it on the FinanceBench file (section 14); the tests call it on that file (the `data` tests) and on handmade files in the same format (T1.3).
+- `load_dev_questions(path: Path, documents: Path) -> list[Question]` reads `dev/questions.jsonl` with `dev/documents.json` (section 21), and keeps the pages as they are.
+- `DocumentInfo`: `doc_name`, `company`, `doc_type`, `doc_link`. `load_documents(path: Path) -> list[DocumentInfo]` reads only these four fields of the FinanceBench file: one entry per document, sorted by `doc_name` in code-point order. Two rows of one document that differ in one of the four fields make it raise `ValueError`, naming the document.
 
 **`filings.chunk`:**
 

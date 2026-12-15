@@ -50,10 +50,10 @@ Run:
 |---|---|---|
 | T1.1 (data) | the FinanceBench file | SHA-256 `7a1c81789e0fd2f1c37057a7ec0097756d726b05e7228e68e57db8e18c54fd0b`; 150 rows; `doc_type` counts `10k` 112, `10q` 15, `8k` 9, `Earnings` 14; `question_type` counts 50, 50, 50; 84 documents; 32 companies; 189 evidence items; questions with 1, 2 and 3 evidence items: 115, 31, 4; every evidence item's `doc_name` equals its question's |
 | T1.2 (data) | `shasum -a 256 -c pins/financebench.sha256` | 85 files OK |
-| T1.3 | `load_questions` on a handmade one-row question file on document `D` with `evidence_page_num` values 0, 41, 41 | `gold_pages` is `(("D", 1), ("D", 42), ("D", 42))` |
+| T1.3 | `load_questions` on a handmade file in the row format of SPEC 1: the synthetic row of SPEC 1, with `doc_name` `D` and three evidence items on `D` whose `evidence_page_num` values are 0, 41 and 41 | `gold_pages` is `(("D", 1), ("D", 42), ("D", 42))`; `justification` is `""` (null in the row); the other fields as SPEC 1 maps the synthetic row. The same row without `evidence`, with `evidence_page_num` `"4"` (a string), or with `doc_type` `"10K"` raises `ValueError` naming `financebench_id_99901` and the field |
 | T1.4 (model) | the model files | `onnx/model.onnx` SHA-256 `9bc579acdba21c253c62a9bf866891355a63ffa3442b52c8a37d75b2ccb91848`; every file equals `pins/bge-base-en-v1.5.sha256` |
 | T1.5 | `question_list_sha256` | `["a", "b"]` gives `911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2`; (data) the 150 ids give `9c71ec1c9d45ac47ad626fc65c01cfe69ef995d44de380b252be72c389c17693` |
-| T1.6 | `load_dev_questions` on a handmade development file with one item on `APPLE_2022_10K` whose evidence is on pages 1 and 2, and `dev/documents.json` as SPEC 21 | `gold_pages` is `(("APPLE_2022_10K", 1), ("APPLE_2022_10K", 2))`, the pages unchanged; `company` is `Apple`; `page_recall([("APPLE_2022_10K", 1)], gold_pages, 1)` is 0.5 |
+| T1.6 | `load_dev_questions` on a handmade `questions.jsonl` with one item in the format of SPEC 21, on `APPLE_2022_10K`, whose evidence is on pages 1 and 2, and a handmade `documents.json` holding only the entry that SPEC 21 shows | `gold_pages` is `(("APPLE_2022_10K", 1), ("APPLE_2022_10K", 2))`, the pages unchanged; `company` is `Apple`, `doc_type` `10k` and `justification` `""`; `page_recall([("APPLE_2022_10K", 1)], gold_pages, 1)` is 0.5. An item on `ORACLE_2023_10K`, which that `documents.json` lacks, raises `ValueError` naming the item's `dev_id` |
 
 ## 2. Machines, services and ports (SPEC 2)
 
@@ -530,10 +530,10 @@ The gaps above are `agreement_gap(45, 50, 50, 51)` = |90 − 98.0392…| = 8.039
 | T14.6 | after the freeze commit F (temporary repository), a commit that changes `filings/x.py` | the gate raises, naming `filings/x.py`; it passes once `docs/amendments.json` lists the file with its new SHA-256 and the amendment id is in `docs/SPEC.md` and `LOG.md`; it raises again after a further commit changes the file; with the id missing from `LOG.md` it raises |
 | T14.7 | a second commit that changes `config/freeze.json` | raises |
 | T14.8 | commits after F that change only `docs/`, `results/` or `LOG.md` | the gate passes |
-| T14.9 | `main` of each command behind the gate (SPEC 14: `retrieve`, `packet`, `run_claude`, `collect`, `grade`, `numeric`, `blind`, `summary`, `export_site`), in a temporary repository without `config/freeze.json` and with a question file whose opening is recorded | each raises `FreezeError`; the question file is never opened |
+| T14.9 | `main` of each command behind the gate (SPEC 14: `retrieve`, `packet`, `run_claude`, `collect`, `grade`, `numeric`, `blind`, `summary`, `export_site`), with the arguments of its row in SPEC 16, run from a temporary repository (`monkeypatch.chdir`) that has no `config/freeze.json`. Its `data/financebench/financebench_merged.jsonl` is a handmade file in the row format of SPEC 1 with mode 000, so that any attempt to open it raises `PermissionError` | each raises `FreezeError` with rule 1, never `PermissionError`: the question file is not opened |
 | T14.10 | `hostrun` with a packet whose `prompts_sha256` or one of whose file hashes differs from the files | stops before any request: the fake `get_json`, `post_json` and `open_stream` record no call; with matching hashes the run's meta holds the packet's SHA-256 and `commit` |
 | T14.11 | `hostrun --verify-model` on a temporary folder of fake model files and a `freeze.json` listing their hashes | passes; after one byte of one file changes, raises naming that file |
-| T14.12 | `load_documents` on a handmade question file | returns only `doc_name`, `company`, `doc_type` and `doc_link` for each document, once per document |
+| T14.12 | `load_documents` on a handmade file of three rows in the row format of SPEC 1, on the documents `B_DOC`, `A_DOC` and `B_DOC` again; then the same file with the two `B_DOC` rows differing in `doc_link` | two `DocumentInfo`, `A_DOC` then `B_DOC`, each with exactly `doc_name`, `company`, `doc_type` and `doc_link` as the rows give them; then `ValueError` naming `B_DOC` |
 
 ## 15. Order of runs and budget (SPEC 15)
 
