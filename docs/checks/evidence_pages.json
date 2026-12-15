@@ -1,0 +1,6443 @@
+{
+ "meta": {
+  "command": "python -I docs/checks/evidence_pages.py data/financebench/financebench_merged.jsonl data/financebench/pdfs docs/checks/evidence_pages.json",
+  "date_utc": "2026-12-15T07:24:31Z",
+  "seconds": 251.5,
+  "python": "3.13.18",
+  "pypdfium2": "5.15.2",
+  "pypdf": "7.4.0",
+  "cryptography": "51.0.1",
+  "dataset_sha256": "7a1c81789e0fd2f1c37057a7ec0097756d726b05e7228e68e57db8e18c54fd0b",
+  "offsets_tried": [
+   -2,
+   -1,
+   0,
+   1,
+   2
+  ],
+  "shingle_words": 3
+ },
+ "summary": {
+  "evidence_items": 189,
+  "out_of_range_0based": 0,
+  "pdfium_best_offset": {
+   "-2": 0,
+   "-1": 0,
+   "0": 189,
+   "1": 0,
+   "2": 0
+  },
+  "pdfium_ties": 0,
+  "pypdf_best_offset": {
+   "-2": 0,
+   "-1": 0,
+   "0": 189,
+   "1": 0,
+   "2": 0
+  },
+  "pypdf_ties": 0,
+  "page_counts_agree": 84,
+  "found_exact_0based": 188,
+  "found_exact_1based": 0,
+  "found_exact_elsewhere_only": 0,
+  "found_nowhere": 1,
+  "coverage_0based_bins": {
+   "1.0": 147,
+   "[0.9, 1.0)": 28,
+   "[0.5, 0.9)": 9,
+   "[0, 0.5)": 5
+  },
+  "full_page_equal_pdfium": 184,
+  "corpus_pages_pdfium": 12013,
+  "corpus_chars_pdfium": 40456384,
+  "pages_under_20_alnum_pdfium": 79,
+  "pypdf_page_errors": 0,
+  "encrypted_docs": [
+   "ADOBE_2022_10K",
+   "AES_2022_10K",
+   "AMAZON_2017_10K",
+   "AMAZON_2019_10K",
+   "AMERICANEXPRESS_2022_10K",
+   "AMERICANWATERWORKS_2020_10K",
+   "AMERICANWATERWORKS_2021_10K",
+   "AMERICANWATERWORKS_2022_10K",
+   "BESTBUY_2017_10K",
+   "BESTBUY_2019_10K",
+   "BESTBUY_2023_10K",
+   "BESTBUY_2024Q2_10Q",
+   "BLOCK_2016_10K",
+   "BLOCK_2020_10K",
+   "BOEING_2018_10K",
+   "BOEING_2022_10K",
+   "CORNING_2020_10K",
+   "CORNING_2021_10K",
+   "CORNING_2022_10K",
+   "COSTCO_2021_10K",
+   "CVSHEALTH_2018_10K",
+   "CVSHEALTH_2022_10K",
+   "GENERALMILLS_2019_10K",
+   "GENERALMILLS_2022_10K",
+   "MGMRESORTS_2018_10K",
+   "MGMRESORTS_2020_10K",
+   "MGMRESORTS_2022_10K",
+   "MGMRESORTS_2023Q2_10Q",
+   "NETFLIX_2015_10K",
+   "NETFLIX_2017_10K",
+   "NIKE_2018_10K",
+   "NIKE_2019_10K",
+   "NIKE_2021_10K",
+   "PAYPAL_2022_10K",
+   "PFIZER_2021_10K",
+   "Pfizer_2023Q2_10Q",
+   "WALMART_2018_10K",
+   "WALMART_2019_10K",
+   "WALMART_2020_10K"
+  ]
+ },
+ "docs": {
+  "3M_2018_10K": {
+   "pages_pdfium": 160,
+   "pages_pypdf": 160,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 586547,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "3M_2022_10K": {
+   "pages_pdfium": 252,
+   "pages_pypdf": 252,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 933504,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "3M_2023Q2_10Q": {
+   "pages_pdfium": 92,
+   "pages_pypdf": 92,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 355897,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "ACTIVISIONBLIZZARD_2019_10K": {
+   "pages_pdfium": 198,
+   "pages_pypdf": 198,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 632068,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "ADOBE_2015_10K": {
+   "pages_pdfium": 116,
+   "pages_pypdf": 116,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 479227,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "ADOBE_2016_10K": {
+   "pages_pdfium": 112,
+   "pages_pypdf": 112,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 418500,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "ADOBE_2017_10K": {
+   "pages_pdfium": 107,
+   "pages_pypdf": 107,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 404813,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "ADOBE_2022_10K": {
+   "pages_pdfium": 99,
+   "pages_pypdf": 99,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 377342,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "AES_2022_10K": {
+   "pages_pdfium": 257,
+   "pages_pypdf": 257,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 910216,
+   "pages_under_20_alnum_pdfium": 2
+  },
+  "AMAZON_2017_10K": {
+   "pages_pdfium": 85,
+   "pages_pypdf": 85,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 295551,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "AMAZON_2019_10K": {
+   "pages_pdfium": 83,
+   "pages_pypdf": 83,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 281988,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "AMCOR_2020_10K": {
+   "pages_pdfium": 195,
+   "pages_pypdf": 195,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 560793,
+   "pages_under_20_alnum_pdfium": 10
+  },
+  "AMCOR_2022_8K_dated-2022-07-01": {
+   "pages_pdfium": 9,
+   "pages_pypdf": 9,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 24160,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "AMCOR_2023Q2_10Q": {
+   "pages_pdfium": 57,
+   "pages_pypdf": 57,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 124151,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "AMCOR_2023Q4_EARNINGS": {
+   "pages_pdfium": 14,
+   "pages_pypdf": 14,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 43589,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "AMCOR_2023_10K": {
+   "pages_pdfium": 156,
+   "pages_pypdf": 156,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 488931,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "AMD_2015_10K": {
+   "pages_pdfium": 215,
+   "pages_pypdf": 215,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 760614,
+   "pages_under_20_alnum_pdfium": 1
+  },
+  "AMD_2022_10K": {
+   "pages_pdfium": 121,
+   "pages_pypdf": 121,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 416318,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "AMERICANEXPRESS_2022_10K": {
+   "pages_pdfium": 260,
+   "pages_pypdf": 260,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 828531,
+   "pages_under_20_alnum_pdfium": 1
+  },
+  "AMERICANWATERWORKS_2020_10K": {
+   "pages_pdfium": 152,
+   "pages_pypdf": 152,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 618955,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "AMERICANWATERWORKS_2021_10K": {
+   "pages_pdfium": 181,
+   "pages_pypdf": 181,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 675892,
+   "pages_under_20_alnum_pdfium": 4
+  },
+  "AMERICANWATERWORKS_2022_10K": {
+   "pages_pdfium": 306,
+   "pages_pypdf": 306,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 1021683,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "BESTBUY_2017_10K": {
+   "pages_pdfium": 109,
+   "pages_pypdf": 109,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 349158,
+   "pages_under_20_alnum_pdfium": 2
+  },
+  "BESTBUY_2019_10K": {
+   "pages_pdfium": 107,
+   "pages_pypdf": 107,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 356532,
+   "pages_under_20_alnum_pdfium": 2
+  },
+  "BESTBUY_2023_10K": {
+   "pages_pdfium": 75,
+   "pages_pypdf": 75,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 294753,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "BESTBUY_2024Q2_10Q": {
+   "pages_pdfium": 30,
+   "pages_pypdf": 30,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 96188,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "BLOCK_2016_10K": {
+   "pages_pdfium": 121,
+   "pages_pypdf": 121,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 387130,
+   "pages_under_20_alnum_pdfium": 1
+  },
+  "BLOCK_2020_10K": {
+   "pages_pdfium": 158,
+   "pages_pypdf": 158,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 548940,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "BOEING_2018_10K": {
+   "pages_pdfium": 136,
+   "pages_pypdf": 136,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 376319,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "BOEING_2022_10K": {
+   "pages_pdfium": 190,
+   "pages_pypdf": 190,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 513396,
+   "pages_under_20_alnum_pdfium": 2
+  },
+  "COCACOLA_2017_10K": {
+   "pages_pdfium": 197,
+   "pages_pypdf": 197,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 742161,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "COCACOLA_2021_10K": {
+   "pages_pdfium": 183,
+   "pages_pypdf": 183,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 697187,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "COCACOLA_2022_10K": {
+   "pages_pdfium": 183,
+   "pages_pypdf": 183,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 674528,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "CORNING_2020_10K": {
+   "pages_pdfium": 138,
+   "pages_pypdf": 138,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 417691,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "CORNING_2021_10K": {
+   "pages_pdfium": 125,
+   "pages_pypdf": 125,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 410458,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "CORNING_2022_10K": {
+   "pages_pdfium": 159,
+   "pages_pypdf": 159,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 481147,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "COSTCO_2021_10K": {
+   "pages_pdfium": 76,
+   "pages_pypdf": 76,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 223797,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "CVSHEALTH_2018_10K": {
+   "pages_pdfium": 392,
+   "pages_pypdf": 392,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 1440196,
+   "pages_under_20_alnum_pdfium": 2
+  },
+  "CVSHEALTH_2022_10K": {
+   "pages_pdfium": 213,
+   "pages_pypdf": 213,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 861112,
+   "pages_under_20_alnum_pdfium": 1
+  },
+  "FOOTLOCKER_2022_8K_dated-2022-05-20": {
+   "pages_pdfium": 4,
+   "pages_pypdf": 4,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 6556,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "FOOTLOCKER_2022_8K_dated_2022-08-19": {
+   "pages_pdfium": 31,
+   "pages_pypdf": 31,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 84561,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "GENERALMILLS_2019_10K": {
+   "pages_pdfium": 140,
+   "pages_pypdf": 140,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 432340,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "GENERALMILLS_2020_10K": {
+   "pages_pdfium": 127,
+   "pages_pypdf": 127,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 437039,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "GENERALMILLS_2022_10K": {
+   "pages_pdfium": 127,
+   "pages_pypdf": 127,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 405100,
+   "pages_under_20_alnum_pdfium": 8
+  },
+  "JOHNSON_JOHNSON_2022Q4_EARNINGS": {
+   "pages_pdfium": 24,
+   "pages_pypdf": 24,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 47636,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "JOHNSON_JOHNSON_2022_10K": {
+   "pages_pdfium": 151,
+   "pages_pypdf": 151,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 522156,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "JOHNSON_JOHNSON_2023Q2_EARNINGS": {
+   "pages_pdfium": 24,
+   "pages_pypdf": 24,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 46418,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "JOHNSON_JOHNSON_2023_8K_dated-2023-08-30": {
+   "pages_pdfium": 27,
+   "pages_pypdf": 27,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 56983,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "JPMORGAN_2021Q1_10Q": {
+   "pages_pdfium": 179,
+   "pages_pypdf": 179,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 602587,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "JPMORGAN_2022Q2_10Q": {
+   "pages_pdfium": 197,
+   "pages_pypdf": 197,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 639567,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "JPMORGAN_2022_10K": {
+   "pages_pdfium": 382,
+   "pages_pypdf": 382,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 1556664,
+   "pages_under_20_alnum_pdfium": 1
+  },
+  "JPMORGAN_2023Q2_10Q": {
+   "pages_pdfium": 217,
+   "pages_pypdf": 217,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 731494,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "KRAFTHEINZ_2019_10K": {
+   "pages_pdfium": 152,
+   "pages_pypdf": 152,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 548693,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "LOCKHEEDMARTIN_2020_10K": {
+   "pages_pdfium": 132,
+   "pages_pypdf": 132,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 528008,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "LOCKHEEDMARTIN_2021_10K": {
+   "pages_pdfium": 136,
+   "pages_pypdf": 136,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 539766,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "LOCKHEEDMARTIN_2022_10K": {
+   "pages_pdfium": 130,
+   "pages_pypdf": 130,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 522928,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "MGMRESORTS_2018_10K": {
+   "pages_pdfium": 188,
+   "pages_pypdf": 188,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 675539,
+   "pages_under_20_alnum_pdfium": 1
+  },
+  "MGMRESORTS_2020_10K": {
+   "pages_pdfium": 150,
+   "pages_pypdf": 150,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 593597,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "MGMRESORTS_2022Q4_EARNINGS": {
+   "pages_pdfium": 15,
+   "pages_pypdf": 15,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 47217,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "MGMRESORTS_2022_10K": {
+   "pages_pdfium": 220,
+   "pages_pypdf": 220,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 705258,
+   "pages_under_20_alnum_pdfium": 1
+  },
+  "MGMRESORTS_2023Q2_10Q": {
+   "pages_pdfium": 62,
+   "pages_pypdf": 62,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 174997,
+   "pages_under_20_alnum_pdfium": 1
+  },
+  "MICROSOFT_2016_10K": {
+   "pages_pdfium": 121,
+   "pages_pypdf": 121,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 401251,
+   "pages_under_20_alnum_pdfium": 1
+  },
+  "MICROSOFT_2023_10K": {
+   "pages_pdfium": 116,
+   "pages_pypdf": 116,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 350237,
+   "pages_under_20_alnum_pdfium": 1
+  },
+  "NETFLIX_2015_10K": {
+   "pages_pdfium": 72,
+   "pages_pypdf": 72,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 234457,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "NETFLIX_2017_10K": {
+   "pages_pdfium": 73,
+   "pages_pypdf": 73,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 237792,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "NIKE_2018_10K": {
+   "pages_pdfium": 97,
+   "pages_pypdf": 97,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 397972,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "NIKE_2019_10K": {
+   "pages_pdfium": 104,
+   "pages_pypdf": 104,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 374056,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "NIKE_2021_10K": {
+   "pages_pdfium": 109,
+   "pages_pypdf": 109,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 406039,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "NIKE_2023_10K": {
+   "pages_pdfium": 106,
+   "pages_pypdf": 106,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 377336,
+   "pages_under_20_alnum_pdfium": 1
+  },
+  "PAYPAL_2022_10K": {
+   "pages_pdfium": 134,
+   "pages_pypdf": 134,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 486138,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "PEPSICO_2021_10K": {
+   "pages_pdfium": 549,
+   "pages_pypdf": 549,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 1127770,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "PEPSICO_2022_10K": {
+   "pages_pdfium": 503,
+   "pages_pypdf": 503,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 1186158,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "PEPSICO_2023Q1_EARNINGS": {
+   "pages_pdfium": 16,
+   "pages_pypdf": 16,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 36210,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "PEPSICO_2023_8K_dated-2023-05-05": {
+   "pages_pdfium": 5,
+   "pages_pypdf": 5,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 6233,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "PEPSICO_2023_8K_dated-2023-05-30": {
+   "pages_pdfium": 172,
+   "pages_pypdf": 172,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 531825,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "PFIZER_2021_10K": {
+   "pages_pdfium": 143,
+   "pages_pypdf": 143,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 699292,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "Pfizer_2023Q2_10Q": {
+   "pages_pdfium": 72,
+   "pages_pypdf": 72,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 274025,
+   "pages_under_20_alnum_pdfium": 2
+  },
+  "ULTABEAUTY_2023Q4_EARNINGS": {
+   "pages_pdfium": 9,
+   "pages_pypdf": 9,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 19531,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "ULTABEAUTY_2023_10K": {
+   "pages_pdfium": 105,
+   "pages_pypdf": 105,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 319553,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "VERIZON_2021_10K": {
+   "pages_pdfium": 120,
+   "pages_pypdf": 120,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 490994,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "VERIZON_2022_10K": {
+   "pages_pdfium": 124,
+   "pages_pypdf": 124,
+   "pypdf_page_errors": 0,
+   "encrypted": false,
+   "chars_pdfium": 491517,
+   "pages_under_20_alnum_pdfium": 0
+  },
+  "WALMART_2018_10K": {
+   "pages_pdfium": 304,
+   "pages_pypdf": 304,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 946066,
+   "pages_under_20_alnum_pdfium": 2
+  },
+  "WALMART_2019_10K": {
+   "pages_pdfium": 155,
+   "pages_pypdf": 155,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 451190,
+   "pages_under_20_alnum_pdfium": 29
+  },
+  "WALMART_2020_10K": {
+   "pages_pdfium": 170,
+   "pages_pypdf": 170,
+   "pypdf_page_errors": 0,
+   "encrypted": true,
+   "chars_pdfium": 595675,
+   "pages_under_20_alnum_pdfium": 3
+  }
+ },
+ "items": [
+  {
+   "financebench_id": "financebench_id_03029",
+   "evidence_index": 0,
+   "doc_name": "3M_2018_10K",
+   "evidence_page_num": 59,
+   "page_count": 160,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9891,
+    "score_0based": 0.9891,
+    "score_1based": 0.0817
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0817
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1844,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9891,
+   "found_on_pages_0based": [
+    59
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04672",
+   "evidence_index": 0,
+   "doc_name": "3M_2018_10K",
+   "evidence_page_num": 57,
+   "page_count": 160,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0677
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0677
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1460,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    57
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00499",
+   "evidence_index": 0,
+   "doc_name": "3M_2022_10K",
+   "evidence_page_num": 47,
+   "page_count": 252,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0087
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0087
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 137,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    47
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00499",
+   "evidence_index": 1,
+   "doc_name": "3M_2022_10K",
+   "evidence_page_num": 49,
+   "page_count": 252,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0625
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0625
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 642,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    49
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00499",
+   "evidence_index": 2,
+   "doc_name": "3M_2022_10K",
+   "evidence_page_num": 51,
+   "page_count": 252,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0855
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0855
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 896,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    51
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01226",
+   "evidence_index": 0,
+   "doc_name": "3M_2022_10K",
+   "evidence_page_num": 26,
+   "page_count": 252,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0357
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0357
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 570,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    26
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01865",
+   "evidence_index": 0,
+   "doc_name": "3M_2022_10K",
+   "evidence_page_num": 24,
+   "page_count": 252,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0228
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0228
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 215,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    24
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00807",
+   "evidence_index": 0,
+   "doc_name": "3M_2023Q2_10Q",
+   "evidence_page_num": 4,
+   "page_count": 92,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0598
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0598
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 909,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    4
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00941",
+   "evidence_index": 0,
+   "doc_name": "3M_2023Q2_10Q",
+   "evidence_page_num": 0,
+   "page_count": 92,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.985,
+    "score_0based": 0.985,
+    "score_1based": -1.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.985,
+    "score_0based": 0.985,
+    "score_1based": -1.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 266,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    0
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01858",
+   "evidence_index": 0,
+   "doc_name": "3M_2023Q2_10Q",
+   "evidence_page_num": 61,
+   "page_count": 92,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9767,
+    "score_0based": 0.9767,
+    "score_1based": 0.0499
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9767,
+    "score_0based": 0.9767,
+    "score_1based": 0.0499
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 56,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    61
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_02987",
+   "evidence_index": 0,
+   "doc_name": "ACTIVISIONBLIZZARD_2019_10K",
+   "evidence_page_num": 68,
+   "page_count": 198,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0118
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0118
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1317,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    68
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_02987",
+   "evidence_index": 1,
+   "doc_name": "ACTIVISIONBLIZZARD_2019_10K",
+   "evidence_page_num": 69,
+   "page_count": 198,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9738,
+    "score_0based": 0.9738,
+    "score_1based": 0.0917
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9738,
+    "score_0based": 0.9738,
+    "score_1based": 0.0917
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1109,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9738,
+   "found_on_pages_0based": [
+    69
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_07966",
+   "evidence_index": 0,
+   "doc_name": "ACTIVISIONBLIZZARD_2019_10K",
+   "evidence_page_num": 69,
+   "page_count": 198,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9738,
+    "score_0based": 0.9738,
+    "score_1based": 0.0917
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9738,
+    "score_0based": 0.9738,
+    "score_1based": 0.0917
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1109,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9738,
+   "found_on_pages_0based": [
+    69
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_07966",
+   "evidence_index": 1,
+   "doc_name": "ACTIVISIONBLIZZARD_2019_10K",
+   "evidence_page_num": 72,
+   "page_count": 198,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0934
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0934
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2004,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    72
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04735",
+   "evidence_index": 0,
+   "doc_name": "ADOBE_2015_10K",
+   "evidence_page_num": 58,
+   "page_count": 116,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.012
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.012
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1615,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    58
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04735",
+   "evidence_index": 1,
+   "doc_name": "ADOBE_2015_10K",
+   "evidence_page_num": 62,
+   "page_count": 116,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0409
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0409
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2469,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    62
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_07507",
+   "evidence_index": 0,
+   "doc_name": "ADOBE_2016_10K",
+   "evidence_page_num": 61,
+   "page_count": 112,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0428
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0428
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1291,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    61
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03856",
+   "evidence_index": 0,
+   "doc_name": "ADOBE_2017_10K",
+   "evidence_page_num": 56,
+   "page_count": 107,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0157
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0157
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1514,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    56
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03856",
+   "evidence_index": 1,
+   "doc_name": "ADOBE_2017_10K",
+   "evidence_page_num": 60,
+   "page_count": 107,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0528
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0528
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2357,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    60
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00438",
+   "evidence_index": 0,
+   "doc_name": "ADOBE_2022_10K",
+   "evidence_page_num": 53,
+   "page_count": 99,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0593
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0593
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 559,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    53
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00591",
+   "evidence_index": 0,
+   "doc_name": "ADOBE_2022_10K",
+   "evidence_page_num": 56,
+   "page_count": 99,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0748
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0748
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1135,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    56
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01319",
+   "evidence_index": 0,
+   "doc_name": "AES_2022_10K",
+   "evidence_page_num": 131,
+   "page_count": 257,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1090,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    131
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00540",
+   "evidence_index": 0,
+   "doc_name": "AES_2022_10K",
+   "evidence_page_num": 129,
+   "page_count": 257,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 278,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    129
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00540",
+   "evidence_index": 1,
+   "doc_name": "AES_2022_10K",
+   "evidence_page_num": 131,
+   "page_count": 257,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 275,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    131
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_10420",
+   "evidence_index": 0,
+   "doc_name": "AES_2022_10K",
+   "evidence_page_num": 129,
+   "page_count": 257,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2351,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    129
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_10420",
+   "evidence_index": 1,
+   "doc_name": "AES_2022_10K",
+   "evidence_page_num": 131,
+   "page_count": 257,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1922,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    131
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_06655",
+   "evidence_index": 0,
+   "doc_name": "AMAZON_2017_10K",
+   "evidence_page_num": 37,
+   "page_count": 85,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1147
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9587,
+    "score_0based": 0.9587,
+    "score_1based": 0.1009
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 923,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    37
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_06655",
+   "evidence_index": 1,
+   "doc_name": "AMAZON_2017_10K",
+   "evidence_page_num": 39,
+   "page_count": 85,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0467
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9346,
+    "score_0based": 0.9346,
+    "score_1based": 0.0327
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1049,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    39
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_08135",
+   "evidence_index": 0,
+   "doc_name": "AMAZON_2017_10K",
+   "evidence_page_num": 37,
+   "page_count": 85,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1147
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9587,
+    "score_0based": 0.9587,
+    "score_1based": 0.1009
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 923,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    37
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_08286",
+   "evidence_index": 0,
+   "doc_name": "AMAZON_2019_10K",
+   "evidence_page_num": 37,
+   "page_count": 83,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1205
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9375,
+    "score_0based": 0.9375,
+    "score_1based": 0.1071
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 952,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    37
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03882",
+   "evidence_index": 0,
+   "doc_name": "AMCOR_2020_10K",
+   "evidence_page_num": 49,
+   "page_count": 195,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0346
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0346
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1578,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    49
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01935",
+   "evidence_index": 0,
+   "doc_name": "AMCOR_2022_8K_dated-2022-07-01",
+   "evidence_page_num": 1,
+   "page_count": 9,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9661,
+    "score_0based": 0.9661,
+    "score_1based": 0.0148
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9661,
+    "score_0based": 0.9661,
+    "score_1based": 0.0148
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1609,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9654,
+   "found_on_pages_0based": [
+    1
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00799",
+   "evidence_index": 0,
+   "doc_name": "AMCOR_2023_10K",
+   "evidence_page_num": 51,
+   "page_count": 156,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0338
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0338
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1618,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9969,
+   "found_on_pages_0based": [
+    51
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01079",
+   "evidence_index": 0,
+   "doc_name": "AMCOR_2023_10K",
+   "evidence_page_num": 63,
+   "page_count": 156,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9941,
+    "score_0based": 0.9941,
+    "score_1based": 0.0809
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9941,
+    "score_0based": 0.9941,
+    "score_1based": 0.0809
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2200,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    63
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01148",
+   "evidence_index": 0,
+   "doc_name": "AMCOR_2023_10K",
+   "evidence_page_num": 4,
+   "page_count": 156,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9888,
+    "score_0based": 0.9888,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9944,
+    "score_0based": 0.9944,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": false,
+   "evidence_alnum_chars": 138,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    4
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00684",
+   "evidence_index": 0,
+   "doc_name": "AMCOR_2023_10K",
+   "evidence_page_num": 49,
+   "page_count": 156,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0107
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0107
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 187,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    49
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01936",
+   "evidence_index": 0,
+   "doc_name": "AMCOR_2023Q2_10Q",
+   "evidence_page_num": 14,
+   "page_count": 57,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0942
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0942
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 214,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    14
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01928",
+   "evidence_index": 0,
+   "doc_name": "AMCOR_2023Q4_EARNINGS",
+   "evidence_page_num": 11,
+   "page_count": 14,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.3986
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.3986
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 755,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    11
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01930",
+   "evidence_index": 0,
+   "doc_name": "AMCOR_2023Q4_EARNINGS",
+   "evidence_page_num": 9,
+   "page_count": 14,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.045
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.045
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 377,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    9
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03069",
+   "evidence_index": 0,
+   "doc_name": "AMD_2015_10K",
+   "evidence_page_num": 55,
+   "page_count": 215,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0424
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0424
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 764,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    55
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03069",
+   "evidence_index": 1,
+   "doc_name": "AMD_2015_10K",
+   "evidence_page_num": 59,
+   "page_count": 215,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0646
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0646
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1547,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    59
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00222",
+   "evidence_index": 0,
+   "doc_name": "AMD_2022_10K",
+   "evidence_page_num": 55,
+   "page_count": 121,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0532
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0532
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1265,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    55
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00995",
+   "evidence_index": 0,
+   "doc_name": "AMD_2022_10K",
+   "evidence_page_num": 3,
+   "page_count": 121,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9464,
+    "score_0based": 0.9464,
+    "score_1based": 0.0232
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9464,
+    "score_0based": 0.9464,
+    "score_1based": 0.0232
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 510,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    3
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01198",
+   "evidence_index": 0,
+   "doc_name": "AMD_2022_10K",
+   "evidence_page_num": 42,
+   "page_count": 121,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9841,
+    "score_0based": 0.9841,
+    "score_1based": 0.0058
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9841,
+    "score_0based": 0.9841,
+    "score_1based": 0.0058
+   },
+   "full_page_equal_pdfium": false,
+   "evidence_alnum_chars": 393,
+   "found_0based": false,
+   "found_1based": false,
+   "coverage_0based": 0.9615,
+   "found_on_pages_0based": []
+  },
+  {
+   "financebench_id": "financebench_id_00917",
+   "evidence_index": 0,
+   "doc_name": "AMD_2022_10K",
+   "evidence_page_num": 42,
+   "page_count": 121,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9841,
+    "score_0based": 0.9841,
+    "score_1based": 0.0058
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9841,
+    "score_0based": 0.9841,
+    "score_1based": 0.0058
+   },
+   "full_page_equal_pdfium": false,
+   "evidence_alnum_chars": 189,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    42
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01279",
+   "evidence_index": 0,
+   "doc_name": "AMD_2022_10K",
+   "evidence_page_num": 57,
+   "page_count": 121,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1254
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1254
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1684,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    57
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00563",
+   "evidence_index": 0,
+   "doc_name": "AMD_2022_10K",
+   "evidence_page_num": 47,
+   "page_count": 121,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0104
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0104
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 266,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    47
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00757",
+   "evidence_index": 0,
+   "doc_name": "AMD_2022_10K",
+   "evidence_page_num": 11,
+   "page_count": 121,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0199
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0199
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 209,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    11
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00476",
+   "evidence_index": 0,
+   "doc_name": "AMERICANEXPRESS_2022_10K",
+   "evidence_page_num": 0,
+   "page_count": 260,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9613,
+    "score_0based": 0.9613,
+    "score_1based": -1.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9669,
+    "score_0based": 0.9669,
+    "score_1based": -1.0
+   },
+   "full_page_equal_pdfium": false,
+   "evidence_alnum_chars": 272,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.98,
+   "found_on_pages_0based": [
+    0
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01028",
+   "evidence_index": 0,
+   "doc_name": "AMERICANEXPRESS_2022_10K",
+   "evidence_page_num": 154,
+   "page_count": 260,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.987,
+    "score_0based": 0.987,
+    "score_1based": 0.0696
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.987,
+    "score_0based": 0.987,
+    "score_1based": 0.0696
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 431,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    154
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00723",
+   "evidence_index": 0,
+   "doc_name": "AMERICANEXPRESS_2022_10K",
+   "evidence_page_num": 95,
+   "page_count": 260,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0545
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0545
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1250,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    95
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00720",
+   "evidence_index": 0,
+   "doc_name": "AMERICANEXPRESS_2022_10K",
+   "evidence_page_num": 95,
+   "page_count": 260,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0545
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0545
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1250,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    95
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01351",
+   "evidence_index": 0,
+   "doc_name": "AMERICANEXPRESS_2022_10K",
+   "evidence_page_num": 43,
+   "page_count": 260,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0061
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0061
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1123,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    43
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01964",
+   "evidence_index": 0,
+   "doc_name": "AMERICANEXPRESS_2022_10K",
+   "evidence_page_num": 97,
+   "page_count": 260,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0206
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0206
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1818,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    97
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01981",
+   "evidence_index": 0,
+   "doc_name": "AMERICANEXPRESS_2022_10K",
+   "evidence_page_num": 44,
+   "page_count": 260,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0139
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0139
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 195,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    44
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_05718",
+   "evidence_index": 0,
+   "doc_name": "AMERICANWATERWORKS_2020_10K",
+   "evidence_page_num": 85,
+   "page_count": 152,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0879
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0879
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2147,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    85
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04254",
+   "evidence_index": 0,
+   "doc_name": "AMERICANWATERWORKS_2021_10K",
+   "evidence_page_num": 85,
+   "page_count": 181,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1162
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9242,
+    "score_0based": 0.9242,
+    "score_1based": 0.1162
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 988,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    85
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04254",
+   "evidence_index": 1,
+   "doc_name": "AMERICANWATERWORKS_2021_10K",
+   "evidence_page_num": 87,
+   "page_count": 181,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.088
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.088
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2220,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    87
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00070",
+   "evidence_index": 0,
+   "doc_name": "AMERICANWATERWORKS_2022_10K",
+   "evidence_page_num": 80,
+   "page_count": 306,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0172
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0172
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 517,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    80
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00070",
+   "evidence_index": 1,
+   "doc_name": "AMERICANWATERWORKS_2022_10K",
+   "evidence_page_num": 81,
+   "page_count": 306,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1818
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1818
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 807,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    81
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_02608",
+   "evidence_index": 0,
+   "doc_name": "BESTBUY_2017_10K",
+   "evidence_page_num": 55,
+   "page_count": 109,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.5652,
+    "score_0based": 0.5652,
+    "score_1based": 0.0489
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.5652,
+    "score_0based": 0.5652,
+    "score_1based": 0.0489
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1274,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.5652,
+   "found_on_pages_0based": [
+    55
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04417",
+   "evidence_index": 0,
+   "doc_name": "BESTBUY_2019_10K",
+   "evidence_page_num": 51,
+   "page_count": 107,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.5131,
+    "score_0based": 0.5131,
+    "score_1based": 0.0105
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.5131,
+    "score_0based": 0.5131,
+    "score_1based": 0.0105
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1302,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.5131,
+   "found_on_pages_0based": [
+    51
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00685",
+   "evidence_index": 0,
+   "doc_name": "BESTBUY_2023_10K",
+   "evidence_page_num": 39,
+   "page_count": 75,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0741
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0741
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 522,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    39
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01077",
+   "evidence_index": 0,
+   "doc_name": "BESTBUY_2023_10K",
+   "evidence_page_num": 50,
+   "page_count": 75,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.995,
+    "score_0based": 0.995,
+    "score_1based": 0.038
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.995,
+    "score_0based": 0.995,
+    "score_1based": 0.038
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1233,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    50
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01275",
+   "evidence_index": 0,
+   "doc_name": "BESTBUY_2023_10K",
+   "evidence_page_num": 41,
+   "page_count": 75,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.081
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.081
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1286,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    41
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00288",
+   "evidence_index": 0,
+   "doc_name": "BESTBUY_2024Q2_10Q",
+   "evidence_page_num": 19,
+   "page_count": 30,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0625
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0625
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2961,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    19
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00460",
+   "evidence_index": 0,
+   "doc_name": "BESTBUY_2024Q2_10Q",
+   "evidence_page_num": 16,
+   "page_count": 30,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1071
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1071
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 792,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9936,
+   "found_on_pages_0based": [
+    16
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01902",
+   "evidence_index": 0,
+   "doc_name": "BESTBUY_2024Q2_10Q",
+   "evidence_page_num": 17,
+   "page_count": 30,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1194
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1194
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 547,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    17
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04660",
+   "evidence_index": 0,
+   "doc_name": "BLOCK_2016_10K",
+   "evidence_page_num": 67,
+   "page_count": 121,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.3458,
+    "score_0based": 0.3458,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.3271,
+    "score_0based": 0.3271,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1677,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.3458,
+   "found_on_pages_0based": [
+    67
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03838",
+   "evidence_index": 0,
+   "doc_name": "BLOCK_2020_10K",
+   "evidence_page_num": 85,
+   "page_count": 158,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.65,
+    "score_0based": 0.65,
+    "score_1based": 0.0192
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.6308,
+    "score_0based": 0.6308,
+    "score_1based": 0.0192
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1300,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.65,
+   "found_on_pages_0based": [
+    85
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_07661",
+   "evidence_index": 0,
+   "doc_name": "BLOCK_2020_10K",
+   "evidence_page_num": 89,
+   "page_count": 158,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.5581,
+    "score_0based": 0.5581,
+    "score_1based": 0.0029
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.5465,
+    "score_0based": 0.5465,
+    "score_1based": 0.0029
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2679,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.5581,
+   "found_on_pages_0based": [
+    89
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_10285",
+   "evidence_index": 0,
+   "doc_name": "BOEING_2018_10K",
+   "evidence_page_num": 51,
+   "page_count": 136,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9866,
+    "score_0based": 0.9866,
+    "score_1based": 0.0669
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9064,
+    "score_0based": 0.9064,
+    "score_1based": 0.0569
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1372,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9866,
+   "found_on_pages_0based": [
+    51
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00517",
+   "evidence_index": 0,
+   "doc_name": "BOEING_2022_10K",
+   "evidence_page_num": 61,
+   "page_count": 190,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0536
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0536
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 349,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    61
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01091",
+   "evidence_index": 0,
+   "doc_name": "BOEING_2022_10K",
+   "evidence_page_num": 112,
+   "page_count": 190,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.985,
+    "score_0based": 0.985,
+    "score_1based": 0.0033
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.985,
+    "score_0based": 0.985,
+    "score_1based": 0.0033
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 148,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    112
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00678",
+   "evidence_index": 0,
+   "doc_name": "BOEING_2022_10K",
+   "evidence_page_num": 54,
+   "page_count": 190,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0267
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0267
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 357,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    54
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01290",
+   "evidence_index": 0,
+   "doc_name": "BOEING_2022_10K",
+   "evidence_page_num": 7,
+   "page_count": 190,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.013
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.013
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 78,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    7
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01290",
+   "evidence_index": 1,
+   "doc_name": "BOEING_2022_10K",
+   "evidence_page_num": 9,
+   "page_count": 190,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9901,
+    "score_0based": 0.9901,
+    "score_1based": 0.0281
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9901,
+    "score_0based": 0.9901,
+    "score_1based": 0.0281
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 58,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    9
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01290",
+   "evidence_index": 2,
+   "doc_name": "BOEING_2022_10K",
+   "evidence_page_num": 13,
+   "page_count": 190,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0175
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0175
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 62,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    13
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00464",
+   "evidence_index": 0,
+   "doc_name": "BOEING_2022_10K",
+   "evidence_page_num": 7,
+   "page_count": 190,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.013
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.013
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 147,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    7
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00494",
+   "evidence_index": 0,
+   "doc_name": "BOEING_2022_10K",
+   "evidence_page_num": 8,
+   "page_count": 190,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.991,
+    "score_0based": 0.991,
+    "score_1based": 0.0119
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.991,
+    "score_0based": 0.991,
+    "score_1based": 0.0119
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 591,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    8
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00585",
+   "evidence_index": 0,
+   "doc_name": "BOEING_2022_10K",
+   "evidence_page_num": 54,
+   "page_count": 190,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0267
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0267
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 670,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    54
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03473",
+   "evidence_index": 0,
+   "doc_name": "COCACOLA_2017_10K",
+   "evidence_page_num": 73,
+   "page_count": 197,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9747,
+    "score_0based": 0.9747,
+    "score_1based": 0.0181
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0181
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1549,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9747,
+   "found_on_pages_0based": [
+    73
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03473",
+   "evidence_index": 1,
+   "doc_name": "COCACOLA_2017_10K",
+   "evidence_page_num": 75,
+   "page_count": 197,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0608
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0608
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1591,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    75
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_09724",
+   "evidence_index": 0,
+   "doc_name": "COCACOLA_2021_10K",
+   "evidence_page_num": 61,
+   "page_count": 183,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0234
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0234
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 951,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    61
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_06272",
+   "evidence_index": 0,
+   "doc_name": "COCACOLA_2022_10K",
+   "evidence_page_num": 62,
+   "page_count": 183,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0279
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0279
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 953,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    62
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_06272",
+   "evidence_index": 1,
+   "doc_name": "COCACOLA_2022_10K",
+   "evidence_page_num": 65,
+   "page_count": 183,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0601
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0601
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1891,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    65
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_10130",
+   "evidence_index": 0,
+   "doc_name": "CORNING_2020_10K",
+   "evidence_page_num": 69,
+   "page_count": 138,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.4297,
+    "score_0based": 0.4297,
+    "score_1based": 0.0156
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.4062,
+    "score_0based": 0.4062,
+    "score_1based": 0.0156
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 897,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.4297,
+   "found_on_pages_0based": [
+    69
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_10130",
+   "evidence_index": 1,
+   "doc_name": "CORNING_2020_10K",
+   "evidence_page_num": 71,
+   "page_count": 138,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.3561,
+    "score_0based": 0.3561,
+    "score_1based": 0.0146
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.3561,
+    "score_0based": 0.3561,
+    "score_1based": 0.0146
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1529,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.3561,
+   "found_on_pages_0based": [
+    71
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_02981",
+   "evidence_index": 0,
+   "doc_name": "CORNING_2021_10K",
+   "evidence_page_num": 64,
+   "page_count": 125,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.3841,
+    "score_0based": 0.3841,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.3841,
+    "score_0based": 0.3841,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1341,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.3841,
+   "found_on_pages_0based": [
+    64
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01346",
+   "evidence_index": 0,
+   "doc_name": "CORNING_2022_10K",
+   "evidence_page_num": 23,
+   "page_count": 159,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9924,
+    "score_0based": 0.9924,
+    "score_1based": 0.0403
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9924,
+    "score_0based": 0.9924,
+    "score_1based": 0.0403
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 597,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    23
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00005",
+   "evidence_index": 0,
+   "doc_name": "CORNING_2022_10K",
+   "evidence_page_num": 59,
+   "page_count": 159,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0613
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0613
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 880,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    59
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04209",
+   "evidence_index": 0,
+   "doc_name": "COSTCO_2021_10K",
+   "evidence_page_num": 37,
+   "page_count": 76,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0709
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0709
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1365,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    37
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_05915",
+   "evidence_index": 0,
+   "doc_name": "CVSHEALTH_2018_10K",
+   "evidence_page_num": 301,
+   "page_count": 392,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.5455,
+    "score_0based": 0.5455,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.5303,
+    "score_0based": 0.5303,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1376,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.5455,
+   "found_on_pages_0based": [
+    301
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_05915",
+   "evidence_index": 1,
+   "doc_name": "CVSHEALTH_2018_10K",
+   "evidence_page_num": 303,
+   "page_count": 392,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.3839,
+    "score_0based": 0.3839,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.3602,
+    "score_0based": 0.3602,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1548,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.3839,
+   "found_on_pages_0based": [
+    303
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00790",
+   "evidence_index": 0,
+   "doc_name": "CVSHEALTH_2022_10K",
+   "evidence_page_num": 107,
+   "page_count": 213,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0429
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0429
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 771,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    107
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00790",
+   "evidence_index": 1,
+   "doc_name": "CVSHEALTH_2022_10K",
+   "evidence_page_num": 109,
+   "page_count": 213,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.031
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.031
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 479,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    109
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01107",
+   "evidence_index": 0,
+   "doc_name": "CVSHEALTH_2022_10K",
+   "evidence_page_num": 172,
+   "page_count": 213,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9793,
+    "score_0based": 0.9793,
+    "score_1based": 0.0277
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9793,
+    "score_0based": 0.9793,
+    "score_1based": 0.0277
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 282,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9362,
+   "found_on_pages_0based": [
+    172
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01107",
+   "evidence_index": 1,
+   "doc_name": "CVSHEALTH_2022_10K",
+   "evidence_page_num": 172,
+   "page_count": 213,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9793,
+    "score_0based": 0.9793,
+    "score_1based": 0.0277
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9793,
+    "score_0based": 0.9793,
+    "score_1based": 0.0277
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 383,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    172
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01107",
+   "evidence_index": 2,
+   "doc_name": "CVSHEALTH_2022_10K",
+   "evidence_page_num": 173,
+   "page_count": 213,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0435
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0435
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 549,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    173
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01244",
+   "evidence_index": 0,
+   "doc_name": "CVSHEALTH_2022_10K",
+   "evidence_page_num": 67,
+   "page_count": 213,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9547,
+    "score_0based": 0.9547,
+    "score_1based": 0.0039
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9547,
+    "score_0based": 0.9547,
+    "score_1based": 0.0039
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 89,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    67,
+    91
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00839",
+   "evidence_index": 0,
+   "doc_name": "FOOTLOCKER_2022_8K_dated_2022-08-19",
+   "evidence_page_num": 1,
+   "page_count": 31,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9618,
+    "score_0based": 0.9618,
+    "score_1based": 0.0064
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9618,
+    "score_0based": 0.9618,
+    "score_1based": 0.0064
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 510,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9684,
+   "found_on_pages_0based": [
+    1
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00822",
+   "evidence_index": 0,
+   "doc_name": "FOOTLOCKER_2022_8K_dated-2022-05-20",
+   "evidence_page_num": 1,
+   "page_count": 4,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9808,
+    "score_0based": 0.9808,
+    "score_1based": 0.0043
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9808,
+    "score_0based": 0.9808,
+    "score_1based": 0.0043
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 753,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    1
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04103",
+   "evidence_index": 0,
+   "doc_name": "GENERALMILLS_2019_10K",
+   "evidence_page_num": 52,
+   "page_count": 140,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0046
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.8761,
+    "score_0based": 0.8761,
+    "score_1based": 0.0046
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 896,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    52
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04103",
+   "evidence_index": 1,
+   "doc_name": "GENERALMILLS_2019_10K",
+   "evidence_page_num": 54,
+   "page_count": 140,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0444
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9522,
+    "score_0based": 0.9522,
+    "score_1based": 0.0341
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1124,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    54
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03471",
+   "evidence_index": 0,
+   "doc_name": "GENERALMILLS_2020_10K",
+   "evidence_page_num": 49,
+   "page_count": 127,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0378
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0378
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1110,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    49
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04854",
+   "evidence_index": 0,
+   "doc_name": "GENERALMILLS_2020_10K",
+   "evidence_page_num": 51,
+   "page_count": 127,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0677
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0677
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2125,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    51
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_10136",
+   "evidence_index": 0,
+   "doc_name": "GENERALMILLS_2022_10K",
+   "evidence_page_num": 44,
+   "page_count": 127,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0046
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0046
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 900,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    44
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_10136",
+   "evidence_index": 1,
+   "doc_name": "GENERALMILLS_2022_10K",
+   "evidence_page_num": 48,
+   "page_count": 127,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0564
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0564
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2134,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    48
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00956",
+   "evidence_index": 0,
+   "doc_name": "JOHNSON_JOHNSON_2022_10K",
+   "evidence_page_num": 27,
+   "page_count": 151,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.991,
+    "score_0based": 0.991,
+    "score_1based": 0.0361
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.991,
+    "score_0based": 0.991,
+    "score_1based": 0.0361
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 477,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9709,
+   "found_on_pages_0based": [
+    27
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00669",
+   "evidence_index": 0,
+   "doc_name": "JOHNSON_JOHNSON_2022_10K",
+   "evidence_page_num": 33,
+   "page_count": 151,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.016
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.016
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 848,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    33
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00711",
+   "evidence_index": 0,
+   "doc_name": "JOHNSON_JOHNSON_2022_10K",
+   "evidence_page_num": 45,
+   "page_count": 151,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0142
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0142
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 349,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    45
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00711",
+   "evidence_index": 1,
+   "doc_name": "JOHNSON_JOHNSON_2022_10K",
+   "evidence_page_num": 46,
+   "page_count": 151,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0885
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0885
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 189,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    46
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00651",
+   "evidence_index": 0,
+   "doc_name": "JOHNSON_JOHNSON_2022Q4_EARNINGS",
+   "evidence_page_num": 0,
+   "page_count": 24,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": -1.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": -1.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 629,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    0
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01484",
+   "evidence_index": 0,
+   "doc_name": "JOHNSON_JOHNSON_2022Q4_EARNINGS",
+   "evidence_page_num": 1,
+   "page_count": 24,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0697
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0697
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 332,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    1
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01488",
+   "evidence_index": 0,
+   "doc_name": "JOHNSON_JOHNSON_2023_8K_dated-2023-08-30",
+   "evidence_page_num": 3,
+   "page_count": 27,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9913,
+    "score_0based": 0.9913,
+    "score_1based": 0.0029
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9913,
+    "score_0based": 0.9913,
+    "score_1based": 0.0029
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1902,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9913,
+   "found_on_pages_0based": [
+    3
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01490",
+   "evidence_index": 0,
+   "doc_name": "JOHNSON_JOHNSON_2023_8K_dated-2023-08-30",
+   "evidence_page_num": 3,
+   "page_count": 27,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9913,
+    "score_0based": 0.9913,
+    "score_1based": 0.0029
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9913,
+    "score_0based": 0.9913,
+    "score_1based": 0.0029
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1902,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9913,
+   "found_on_pages_0based": [
+    3
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01491",
+   "evidence_index": 0,
+   "doc_name": "JOHNSON_JOHNSON_2023_8K_dated-2023-08-30",
+   "evidence_page_num": 3,
+   "page_count": 27,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9913,
+    "score_0based": 0.9913,
+    "score_1based": 0.0029
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9913,
+    "score_0based": 0.9913,
+    "score_1based": 0.0029
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1902,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9913,
+   "found_on_pages_0based": [
+    3
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01487",
+   "evidence_index": 0,
+   "doc_name": "JOHNSON_JOHNSON_2023Q2_EARNINGS",
+   "evidence_page_num": 9,
+   "page_count": 24,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0106
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0106
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 580,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    9
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00299",
+   "evidence_index": 0,
+   "doc_name": "JPMORGAN_2021Q1_10Q",
+   "evidence_page_num": 18,
+   "page_count": 179,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9719,
+    "score_0based": 0.9719,
+    "score_1based": 0.0281
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9679,
+    "score_0based": 0.9679,
+    "score_1based": 0.0281
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 894,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9862,
+   "found_on_pages_0based": [
+    18
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_02119",
+   "evidence_index": 0,
+   "doc_name": "JPMORGAN_2021Q1_10Q",
+   "evidence_page_num": 5,
+   "page_count": 179,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.952,
+    "score_0based": 0.952,
+    "score_1based": 0.0198
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.952,
+    "score_0based": 0.952,
+    "score_1based": 0.0198
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 71,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    5
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00206",
+   "evidence_index": 0,
+   "doc_name": "JPMORGAN_2022_10K",
+   "evidence_page_num": 2,
+   "page_count": 382,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9444,
+    "score_0based": 0.9444,
+    "score_1based": 0.0136
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9322,
+    "score_0based": 0.9322,
+    "score_1based": 0.0122
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 593,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9732,
+   "found_on_pages_0based": [
+    2
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00394",
+   "evidence_index": 0,
+   "doc_name": "JPMORGAN_2022Q2_10Q",
+   "evidence_page_num": 20,
+   "page_count": 197,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9916,
+    "score_0based": 0.9916,
+    "score_1based": 0.0169
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9852,
+    "score_0based": 0.9852,
+    "score_1based": 0.0169
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 891,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9867,
+   "found_on_pages_0based": [
+    20
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_02049",
+   "evidence_index": 0,
+   "doc_name": "JPMORGAN_2023Q2_10Q",
+   "evidence_page_num": 84,
+   "page_count": 217,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9948,
+    "score_0based": 0.9948,
+    "score_1based": 0.0087
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9878,
+    "score_0based": 0.9878,
+    "score_1based": 0.0087
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 186,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    84
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_10499",
+   "evidence_index": 0,
+   "doc_name": "KRAFTHEINZ_2019_10K",
+   "evidence_page_num": 49,
+   "page_count": 152,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0321
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0321
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 863,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    49
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_10499",
+   "evidence_index": 1,
+   "doc_name": "KRAFTHEINZ_2019_10K",
+   "evidence_page_num": 51,
+   "page_count": 152,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0462
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0462
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1475,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    51
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04412",
+   "evidence_index": 0,
+   "doc_name": "LOCKHEEDMARTIN_2020_10K",
+   "evidence_page_num": 66,
+   "page_count": 132,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0137
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0137
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 994,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    66
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04412",
+   "evidence_index": 1,
+   "doc_name": "LOCKHEEDMARTIN_2020_10K",
+   "evidence_page_num": 68,
+   "page_count": 132,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0792
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0792
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1126,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    68
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03031",
+   "evidence_index": 0,
+   "doc_name": "LOCKHEEDMARTIN_2021_10K",
+   "evidence_page_num": 67,
+   "page_count": 136,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0805
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0805
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1124,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    67
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03718",
+   "evidence_index": 0,
+   "doc_name": "LOCKHEEDMARTIN_2022_10K",
+   "evidence_page_num": 62,
+   "page_count": 130,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0044
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0044
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1047,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    62
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04171",
+   "evidence_index": 0,
+   "doc_name": "MGMRESORTS_2018_10K",
+   "evidence_page_num": 56,
+   "page_count": 188,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.8741,
+    "score_0based": 0.8741,
+    "score_1based": 0.0035
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.8182,
+    "score_0based": 0.8182,
+    "score_1based": 0.0035
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1468,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.8741,
+   "found_on_pages_0based": [
+    56
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03849",
+   "evidence_index": 0,
+   "doc_name": "MGMRESORTS_2020_10K",
+   "evidence_page_num": 64,
+   "page_count": 150,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.8533,
+    "score_0based": 0.8533,
+    "score_1based": 0.0509
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.8293,
+    "score_0based": 0.8293,
+    "score_1based": 0.0389
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1525,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.8533,
+   "found_on_pages_0based": [
+    64
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03849",
+   "evidence_index": 1,
+   "doc_name": "MGMRESORTS_2020_10K",
+   "evidence_page_num": 66,
+   "page_count": 150,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.6304,
+    "score_0based": 0.6304,
+    "score_1based": 0.068
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.6145,
+    "score_0based": 0.6145,
+    "score_1based": 0.0567
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2943,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.6304,
+   "found_on_pages_0based": [
+    66
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01254",
+   "evidence_index": 0,
+   "doc_name": "MGMRESORTS_2022_10K",
+   "evidence_page_num": 31,
+   "page_count": 220,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.993,
+    "score_0based": 0.993,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.993,
+    "score_0based": 0.993,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 55,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    31
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00382",
+   "evidence_index": 0,
+   "doc_name": "MGMRESORTS_2022Q4_EARNINGS",
+   "evidence_page_num": 12,
+   "page_count": 15,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0332
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0332
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 389,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9897,
+   "found_on_pages_0based": [
+    12
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01911",
+   "evidence_index": 0,
+   "doc_name": "MGMRESORTS_2022Q4_EARNINGS",
+   "evidence_page_num": 13,
+   "page_count": 15,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1159
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1159
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1010,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9959,
+   "found_on_pages_0based": [
+    13
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01912",
+   "evidence_index": 0,
+   "doc_name": "MGMRESORTS_2022Q4_EARNINGS",
+   "evidence_page_num": 2,
+   "page_count": 15,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1603
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1603
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 105,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    2
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01912",
+   "evidence_index": 1,
+   "doc_name": "MGMRESORTS_2022Q4_EARNINGS",
+   "evidence_page_num": 3,
+   "page_count": 15,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.3601
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.3601
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 103,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    3
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01912",
+   "evidence_index": 2,
+   "doc_name": "MGMRESORTS_2022Q4_EARNINGS",
+   "evidence_page_num": 3,
+   "page_count": 15,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.3601
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.3601
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 93,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    3
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00407",
+   "evidence_index": 0,
+   "doc_name": "MGMRESORTS_2023Q2_10Q",
+   "evidence_page_num": 10,
+   "page_count": 62,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9877,
+    "score_0based": 0.9877,
+    "score_1based": 0.0573
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9877,
+    "score_0based": 0.9877,
+    "score_1based": 0.0573
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 422,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    10
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04700",
+   "evidence_index": 0,
+   "doc_name": "MICROSOFT_2016_10K",
+   "evidence_page_num": 51,
+   "page_count": 121,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0323
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0323
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 844,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    51
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00552",
+   "evidence_index": 0,
+   "doc_name": "MICROSOFT_2023_10K",
+   "evidence_page_num": 59,
+   "page_count": 116,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.024
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.024
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1310,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9965,
+   "found_on_pages_0based": [
+    59
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04458",
+   "evidence_index": 0,
+   "doc_name": "NETFLIX_2015_10K",
+   "evidence_page_num": 39,
+   "page_count": 72,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0286
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9543,
+    "score_0based": 0.9543,
+    "score_1based": 0.0171
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 742,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    39
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04458",
+   "evidence_index": 1,
+   "doc_name": "NETFLIX_2015_10K",
+   "evidence_page_num": 41,
+   "page_count": 72,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0547
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.8907,
+    "score_0based": 0.8907,
+    "score_1based": 0.0433
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2094,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    41
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03282",
+   "evidence_index": 0,
+   "doc_name": "NETFLIX_2017_10K",
+   "evidence_page_num": 44,
+   "page_count": 73,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0868
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9321,
+    "score_0based": 0.9321,
+    "score_1based": 0.0717
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1355,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    44
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04302",
+   "evidence_index": 0,
+   "doc_name": "NIKE_2018_10K",
+   "evidence_page_num": 45,
+   "page_count": 97,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0516
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0387
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 624,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    45
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03531",
+   "evidence_index": 0,
+   "doc_name": "NIKE_2019_10K",
+   "evidence_page_num": 53,
+   "page_count": 104,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.103
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.103
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1140,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    53
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04080",
+   "evidence_index": 0,
+   "doc_name": "NIKE_2021_10K",
+   "evidence_page_num": 58,
+   "page_count": 109,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0517
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0517
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 674,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    58
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04080",
+   "evidence_index": 1,
+   "doc_name": "NIKE_2021_10K",
+   "evidence_page_num": 60,
+   "page_count": 109,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0969
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0969
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1265,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    60
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01163",
+   "evidence_index": 0,
+   "doc_name": "NIKE_2023_10K",
+   "evidence_page_num": 61,
+   "page_count": 106,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9917,
+    "score_0based": 0.9917,
+    "score_1based": 0.0856
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0856
+   },
+   "full_page_equal_pdfium": false,
+   "evidence_alnum_chars": 1578,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    61
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00080",
+   "evidence_index": 0,
+   "doc_name": "PAYPAL_2022_10K",
+   "evidence_page_num": 60,
+   "page_count": 134,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0249
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0249
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1379,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9964,
+   "found_on_pages_0based": [
+    60
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04980",
+   "evidence_index": 0,
+   "doc_name": "PEPSICO_2021_10K",
+   "evidence_page_num": 62,
+   "page_count": 549,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1096
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1096
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1491,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    62
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01009",
+   "evidence_index": 0,
+   "doc_name": "PEPSICO_2022_10K",
+   "evidence_page_num": 3,
+   "page_count": 503,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9872,
+    "score_0based": 0.9872,
+    "score_1based": 0.0319
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9872,
+    "score_0based": 0.9872,
+    "score_1based": 0.0319
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 2875,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9871,
+   "found_on_pages_0based": [
+    3
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01009",
+   "evidence_index": 1,
+   "doc_name": "PEPSICO_2022_10K",
+   "evidence_page_num": 4,
+   "page_count": 503,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9475,
+    "score_0based": 0.9475,
+    "score_1based": 0.0481
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9475,
+    "score_0based": 0.9475,
+    "score_1based": 0.0481
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 283,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    4,
+    68
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00735",
+   "evidence_index": 0,
+   "doc_name": "PEPSICO_2022_10K",
+   "evidence_page_num": 25,
+   "page_count": 503,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.055
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.055
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 446,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    25
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01328",
+   "evidence_index": 0,
+   "doc_name": "PEPSICO_2022_10K",
+   "evidence_page_num": 77,
+   "page_count": 503,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0048
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0048
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1339,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    77
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03620",
+   "evidence_index": 0,
+   "doc_name": "PEPSICO_2022_10K",
+   "evidence_page_num": 61,
+   "page_count": 503,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0189
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0189
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 916,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    61
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_03620",
+   "evidence_index": 1,
+   "doc_name": "PEPSICO_2022_10K",
+   "evidence_page_num": 63,
+   "page_count": 503,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1016
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1016
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1632,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    63
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04481",
+   "evidence_index": 0,
+   "doc_name": "PEPSICO_2022_10K",
+   "evidence_page_num": 61,
+   "page_count": 503,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0189
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0189
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 916,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    61
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04481",
+   "evidence_index": 1,
+   "doc_name": "PEPSICO_2022_10K",
+   "evidence_page_num": 63,
+   "page_count": 503,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1016
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1016
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1632,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    63
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01482",
+   "evidence_index": 0,
+   "doc_name": "PEPSICO_2023_8K_dated-2023-05-05",
+   "evidence_page_num": 3,
+   "page_count": 5,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9651,
+    "score_0based": 0.9651,
+    "score_1based": 0.0523
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9651,
+    "score_0based": 0.9651,
+    "score_1based": 0.0523
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 113,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    3
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00705",
+   "evidence_index": 0,
+   "doc_name": "PEPSICO_2023_8K_dated-2023-05-30",
+   "evidence_page_num": 1,
+   "page_count": 172,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0105
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0105
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1735,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    1
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00882",
+   "evidence_index": 0,
+   "doc_name": "PEPSICO_2023_8K_dated-2023-05-30",
+   "evidence_page_num": 1,
+   "page_count": 172,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0105
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0105
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 3503,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    1
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01474",
+   "evidence_index": 0,
+   "doc_name": "PEPSICO_2023Q1_EARNINGS",
+   "evidence_page_num": 0,
+   "page_count": 16,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9742,
+    "score_0based": 0.9742,
+    "score_1based": -1.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9742,
+    "score_0based": 0.9742,
+    "score_1based": -1.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 317,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    0
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_01476",
+   "evidence_index": 0,
+   "doc_name": "PEPSICO_2023Q1_EARNINGS",
+   "evidence_page_num": 0,
+   "page_count": 16,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9742,
+    "score_0based": 0.9742,
+    "score_1based": -1.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9742,
+    "score_0based": 0.9742,
+    "score_1based": -1.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 317,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    0
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00302",
+   "evidence_index": 0,
+   "doc_name": "PFIZER_2021_10K",
+   "evidence_page_num": 58,
+   "page_count": 143,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9728,
+    "score_0based": 0.9728,
+    "score_1based": 0.0299
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.962,
+    "score_0based": 0.962,
+    "score_1based": 0.0299
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 390,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    58
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00702",
+   "evidence_index": 0,
+   "doc_name": "PFIZER_2021_10K",
+   "evidence_page_num": 56,
+   "page_count": 143,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9251,
+    "score_0based": 0.9251,
+    "score_1based": 0.015
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9213,
+    "score_0based": 0.9213,
+    "score_1based": 0.015
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 816,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9636,
+   "found_on_pages_0based": [
+    56
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_02416",
+   "evidence_index": 0,
+   "doc_name": "PFIZER_2021_10K",
+   "evidence_page_num": 69,
+   "page_count": 143,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9935,
+    "score_0based": 0.9935,
+    "score_1based": 0.0409
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.928,
+    "score_0based": 0.928,
+    "score_1based": 0.0376
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1795,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9907,
+   "found_on_pages_0based": [
+    69
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_02416",
+   "evidence_index": 1,
+   "doc_name": "PFIZER_2021_10K",
+   "evidence_page_num": 70,
+   "page_count": 143,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9893,
+    "score_0based": 0.9893,
+    "score_1based": 0.0509
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9428,
+    "score_0based": 0.9428,
+    "score_1based": 0.0509
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 768,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    70
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00283",
+   "evidence_index": 0,
+   "doc_name": "Pfizer_2023Q2_10Q",
+   "evidence_page_num": 40,
+   "page_count": 72,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9724,
+    "score_0based": 0.9724,
+    "score_1based": 0.021
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9724,
+    "score_0based": 0.9724,
+    "score_1based": 0.021
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 248,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    40
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00724",
+   "evidence_index": 0,
+   "doc_name": "Pfizer_2023Q2_10Q",
+   "evidence_page_num": 37,
+   "page_count": 72,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9815,
+    "score_0based": 0.9815,
+    "score_1based": 0.0755
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9815,
+    "score_0based": 0.9815,
+    "score_1based": 0.0755
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 311,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    37
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_02419",
+   "evidence_index": 0,
+   "doc_name": "Pfizer_2023Q2_10Q",
+   "evidence_page_num": 40,
+   "page_count": 72,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9724,
+    "score_0based": 0.9724,
+    "score_1based": 0.021
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9724,
+    "score_0based": 0.9724,
+    "score_1based": 0.021
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 248,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    40
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00746",
+   "evidence_index": 0,
+   "doc_name": "ULTABEAUTY_2023_10K",
+   "evidence_page_num": 0,
+   "page_count": 105,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9798,
+    "score_0based": 0.9798,
+    "score_1based": -1.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9798,
+    "score_0based": 0.9798,
+    "score_1based": -1.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 821,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9789,
+   "found_on_pages_0based": [
+    0
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00521",
+   "evidence_index": 0,
+   "doc_name": "ULTABEAUTY_2023_10K",
+   "evidence_page_num": 56,
+   "page_count": 105,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0751
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0751
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1003,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    56
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00601",
+   "evidence_index": 0,
+   "doc_name": "ULTABEAUTY_2023Q4_EARNINGS",
+   "evidence_page_num": 1,
+   "page_count": 9,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1253
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1253
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1065,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    1
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00603",
+   "evidence_index": 0,
+   "doc_name": "ULTABEAUTY_2023Q4_EARNINGS",
+   "evidence_page_num": 2,
+   "page_count": 9,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0895
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0895
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 380,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    2
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00605",
+   "evidence_index": 0,
+   "doc_name": "ULTABEAUTY_2023Q4_EARNINGS",
+   "evidence_page_num": 2,
+   "page_count": 9,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0895
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0895
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 315,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    2
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00606",
+   "evidence_index": 0,
+   "doc_name": "ULTABEAUTY_2023Q4_EARNINGS",
+   "evidence_page_num": 1,
+   "page_count": 9,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1253
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.1253
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1065,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    1
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00859",
+   "evidence_index": 0,
+   "doc_name": "VERIZON_2021_10K",
+   "evidence_page_num": 84,
+   "page_count": 120,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.045
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.045
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 645,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    84
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_02024",
+   "evidence_index": 0,
+   "doc_name": "VERIZON_2021_10K",
+   "evidence_page_num": 62,
+   "page_count": 120,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9897,
+    "score_0based": 0.9897,
+    "score_1based": 0.0377
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9897,
+    "score_0based": 0.9897,
+    "score_1based": 0.0377
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 132,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    62
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_02024",
+   "evidence_index": 1,
+   "doc_name": "VERIZON_2021_10K",
+   "evidence_page_num": 93,
+   "page_count": 120,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0417
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0417
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 212,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    93
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00216",
+   "evidence_index": 0,
+   "doc_name": "VERIZON_2022_10K",
+   "evidence_page_num": 55,
+   "page_count": 124,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0544
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0544
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 889,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    55
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00215",
+   "evidence_index": 0,
+   "doc_name": "VERIZON_2022_10K",
+   "evidence_page_num": 55,
+   "page_count": 124,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0544
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0544
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 666,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    55
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00215",
+   "evidence_index": 1,
+   "doc_name": "VERIZON_2022_10K",
+   "evidence_page_num": 22,
+   "page_count": 124,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9919,
+    "score_0based": 0.9919,
+    "score_1based": 0.0364
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9919,
+    "score_0based": 0.9919,
+    "score_1based": 0.0364
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 250,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    22
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_00566",
+   "evidence_index": 0,
+   "doc_name": "VERIZON_2022_10K",
+   "evidence_page_num": 76,
+   "page_count": 124,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9883,
+    "score_0based": 0.9883,
+    "score_1based": 0.0234
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9883,
+    "score_0based": 0.9883,
+    "score_1based": 0.0234
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 824,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.9691,
+   "found_on_pages_0based": [
+    76
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_06247",
+   "evidence_index": 0,
+   "doc_name": "WALMART_2018_10K",
+   "evidence_page_num": 56,
+   "page_count": 304,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0138
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0138
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1004,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    56
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_06247",
+   "evidence_index": 1,
+   "doc_name": "WALMART_2018_10K",
+   "evidence_page_num": 58,
+   "page_count": 304,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0273
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0273
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1305,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    58
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_04784",
+   "evidence_index": 0,
+   "doc_name": "WALMART_2019_10K",
+   "evidence_page_num": 47,
+   "page_count": 155,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.8172,
+    "score_0based": 0.8172,
+    "score_1based": 0.0
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.8172,
+    "score_0based": 0.8172,
+    "score_1based": 0.0
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1027,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 0.8172,
+   "found_on_pages_0based": [
+    47
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_06741",
+   "evidence_index": 0,
+   "doc_name": "WALMART_2020_10K",
+   "evidence_page_num": 50,
+   "page_count": 170,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0132
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9868,
+    "score_0based": 0.9868,
+    "score_1based": 0.0088
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1038,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    50
+   ]
+  },
+  {
+   "financebench_id": "financebench_id_06741",
+   "evidence_index": 1,
+   "doc_name": "WALMART_2020_10K",
+   "evidence_page_num": 55,
+   "page_count": 170,
+   "in_range_0based": true,
+   "pdfium": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 1.0,
+    "score_0based": 1.0,
+    "score_1based": 0.0352
+   },
+   "pypdf": {
+    "offset": 0,
+    "tied_offsets": [],
+    "score_best": 0.9864,
+    "score_0based": 0.9864,
+    "score_1based": 0.0352
+   },
+   "full_page_equal_pdfium": true,
+   "evidence_alnum_chars": 1823,
+   "found_0based": true,
+   "found_1based": false,
+   "coverage_0based": 1.0,
+   "found_on_pages_0based": [
+    55
+   ]
+  }
+ ]
+}
