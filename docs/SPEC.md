@@ -615,13 +615,13 @@ CHECK: a batch request accepts `output_config.format`; the development grading a
 
 ```python
 GRADE_SCHEMA = {
-  "type": "object",
-  "properties": {
-    "label": {"type": "string", "enum": ["correct", "incorrect", "declined"]},
-    "reason": {"type": "string"}
-  },
-  "required": ["label", "reason"],
-  "additionalProperties": False
+    "type": "object",
+    "properties": {
+        "label": {"type": "string", "enum": ["correct", "incorrect", "declined"]},
+        "reason": {"type": "string"},
+    },
+    "required": ["label", "reason"],
+    "additionalProperties": False,
 }
 ```
 
