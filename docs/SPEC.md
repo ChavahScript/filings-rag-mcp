@@ -85,12 +85,13 @@ Prices:
 
 | Item | Price | Date and source |
 |---|---|---|
-| `claude-haiku-5-5` | $0.10 input, $0.50 output per million tokens for a request of up to 100,000 input tokens; $0.50 and $2.50 above | Anthropic's model price list as cached on 2026-11-03 |
-| `claude-sonnet-5-5` | $2 input, $10 output per million tokens | the same |
-| `claude-opus-5-5` | $4 input, $20 output per million tokens | the same |
-| Message Batches API | 50 % of the above | the same |
-| Prompt-cache tokens | reads 0.1 ×, 5-minute writes 1.25 × the input price; none are expected (section 10.2) | the same |
+| `claude-haiku-5-5` | per million tokens: input $0.10, output $0.50, cache read $0.01, 5-minute cache write $0.125, 1-hour cache write $0.20, for a prompt of up to 100,000 tokens; above that $0.50, $2.50, $0.05, $0.625 and $1.00. A prompt's tokens are its input, cache-read and cache-write tokens together | Anthropic's price list as cached on 2026-11-03 in the Claude API reference used here (model table; the cache multipliers 0.1 ×, 1.25 × and 2 × of the input price from its Haiku 5.5 notes) |
+| `claude-sonnet-5-5` | input $2, output $10, cache read $0.10 (0.05 ×), 5-minute cache write $2.50, 1-hour cache write $4 | the same reference (model table and Sonnet 5.5 notes) |
+| `claude-opus-5-5` | input $4, output $20, cache read $0.20 (0.05 ×), 5-minute cache write $5, 1-hour cache write $8 | the same reference (model table and Opus 5.5 notes) |
+| Message Batches API | 50 % of every price above | the same reference |
 | g6.xlarge (1 × L4 24 GB, 4 vCPUs, 16 GB), us-east-1, Linux, on-demand | $0.8048 per hour | AWS on-demand price, recorded on 2026-12-01 |
+
+No cache tokens are expected: no request sets `cache_control` (section 10.2). A response that reports some is flagged and priced by this table.
 
 The freeze (section 14) records these prices with their dates. Prices change, and results state the date.
 
@@ -485,17 +486,36 @@ A graded row then has a label: `correct`, `incorrect` or `declined`, or `ungrade
 
 ### 11.1 Grader
 
-The grader is `claude-opus-5-5` at effort `high`. It is the measuring instrument, and Opus 5.5's default effort is `medium`. Thinking is adaptive (this model cannot turn it off). The request is not streamed:
+The grader is `claude-opus-5-5` at effort `high`. It is the measuring instrument, and Opus 5.5's default effort is `medium`. Thinking is adaptive (this model cannot turn it off).
+
+The grader runs through the Message Batches API, at half price. The engines run live, because their latency is measured. Each request of a batch has as its `params` the body that a live, non-streamed `messages.create` call would take:
 
 ```python
-client.messages.create(
-    model="claude-opus-5-5",
-    max_tokens=8192,
-    thinking={"type": "adaptive"},
-    output_config={"effort": "high", "format": {"type": "json_schema", "schema": GRADE_SCHEMA}},
-    messages=[{"role": "user", "content": grader_prompt}],
+client.messages.batches.create(
+    requests=[
+        {
+            "custom_id": "single__nemotron-off__financebench_id_03029",
+            "params": {
+                "model": "claude-opus-5-5",
+                "max_tokens": 8192,
+                "thinking": {"type": "adaptive"},
+                "output_config": {
+                    "effort": "high",
+                    "format": {"type": "json_schema", "schema": GRADE_SCHEMA},
+                },
+                "messages": [{"role": "user", "content": grader_prompt}],
+            },
+        },
+        # one entry per answer to grade
+    ]
 )
 ```
+
+The `custom_id` is `<setting>__<run>__<id>`, with the prefix `r__` for the grader repeat (11.4): letters, digits, `_` and `-` only, at most 64 characters.
+
+**`max_tokens`** is 8,192 until the development runs (PLAN M5) measure the grader's output tokens (`usage.output_tokens`, thinking included) on the development answers. Before the freeze, an amendment then sets it to min(32,768, max(4,096, the smallest multiple of 1,024 that is at least twice the largest output measured)), and sets the grading budget of section 15 from the same measurement.
+
+CHECK: a batch request accepts `output_config.format`; the development grading at M5 shows it. If it does not, the grader runs live with the same body, and the estimate of section 15 is redone before the freeze.
 
 ```json
 GRADE_SCHEMA = {
@@ -546,9 +566,9 @@ Give the label "correct", "incorrect" or "declined", and a reason of one or two 
 **Procedure.**
 
 1. Every `answered` row of every run needs a grade. Rows that are `refused`, `no_answer`, `error` or `not_run` are not graded.
-2. **Order.** Group 1 holds the rows of the two runs of the main comparison, `single/nemotron-off` and `single/haiku-1`; group 2 holds every other row. The keys of each group, (setting, run, `financebench_id`), are sorted and then shuffled with a new `random.Random(20261215)`. Group 1 is graded first, with its two runs mixed together; group 2 starts after group 1 has ended.
-3. Within a group the answers are graded 8 at a time.
-4. A refusal, or an output that fails the schema, is retried once with the same request. If it fails again, the row is `ungraded`.
+2. **Order.** Group 1 holds the rows of the two runs of the main comparison, `single/nemotron-off` and `single/haiku-1`; group 2 holds every other row. The keys of each group, (setting, run, `financebench_id`), are sorted and then shuffled with a new `random.Random(20261215)`. Group 1 is graded first, with its two runs mixed together; group 2 starts after group 1, with its retry batch, has ended.
+3. **Batches.** Each group is sent in batches of at most 100 requests, in its shuffled order. A batch is created only when the sum of its requests' bounds fits the budget (section 15); several batches may be in flight. Each is polled every 60 s with `client.messages.batches.retrieve(batch_id)` until its `processing_status` is `ended`. Then `client.messages.batches.results(batch_id)` gives one entry per request, whose `result.type` is `succeeded` (with `result.message`), `errored`, `canceled` or `expired`. `results/grades/batches.jsonl` records each batch id with its custom ids and its creation and end times.
+4. **Failed grades.** A grade fails if its result is `errored`, `canceled` or `expired`, or if the message's `stop_reason` is `refusal` or `max_tokens`, its `model` is not the grader's (section 10.2), or its text fails the schema. When a group's batches have ended, its failed grades go once more, with the same requests, into a retry batch. A grade that fails again is `ungraded`. A `max_tokens` stop therefore gets one retry with the same `max_tokens` and is then `ungraded`; the number of such rows is reported.
 
 The grader's tokens and cost are recorded and reported apart from the engines'.
 
@@ -669,7 +689,7 @@ The mean input and output tokens per request:
 - This assumes the GPU is busy the whole time at 8 requests in flight.
 - It leaves out server start-up, idle time, storage and data transfer.
 
-**Grader.** Reported separately, in total and per graded answer.
+**Grader.** Reported separately, in total and per graded answer, at the batch price it was paid.
 
 ## 13. Statistics and decision rule
 
@@ -868,16 +888,18 @@ The development runs (section 21) are the only runs before the freeze.
 - **Settling.** When a response ends, its cost from usage replaces the reservation. A request that fails settles at the usage it reported before failing (the last `message_start` and `message_delta` usage of a stream), or at 0 if it reported none.
 - **One at a time.** Each command that calls the API holds an exclusive lock on `data/api.lock` (`fcntl.flock`) for its whole run. A second such command exits with an error before any request.
 
-The planning estimate below is not a result. It assumes about 5,000 input and 1,500 to 2,500 output tokens per answer, and about 1,500 input and 1,000 output tokens per grade:
+The planning estimate below is not a result. Its assumptions are [X] until the development runs measure them: prompts of about 5,000 tokens, 1,500 to 2,500 output tokens per answer, and per grade about 1,500 input tokens and 1,000 to 4,000 output tokens, thinking included. Engines are priced live, the grader at the batch price:
 
-| Item | Estimate |
-|---|---|
-| Claude engines | about $6 (Sonnet about $5, Haiku about $0.6) |
-| Grader, about 1,300 grades | about $35 |
-| Development runs | about $10 |
-| Total | about $50, capped at $100 unless the owner approves more |
+| Item | Count | Estimate |
+|---|---|---|
+| Haiku: `haiku-1`, `haiku-2`, `shared/haiku` | 3 × 150 answers | $0.56 to $0.79 |
+| Sonnet | 150 answers | $3.75 to $5.25 |
+| Grader | 1,260 grades: 750 `single`, 300 `shared`, 150 `nemotron-off-2` and the 60 of the grader repeat | $16 to $54; about $42 at 3,000 output tokens a grade |
+| Development runs, two passes | each pass 60 Claude answers and 120 grades | $5 to $13 |
+| Total | | $25 to $73; about $58 at 3,000 output tokens a grade |
+| Worst case: both main runs repeated and graded (section 13), 4,000 output tokens a grade | 300 more grades, 150 more Haiku answers | about $86 |
 
-If money runs short, the `shared` runs are dropped first.
+**Budgets.** The `--budget-usd` of each command is at least the top of its estimate plus the bounds of the requests it may have in flight. The development runs take $15 for both passes, a Haiku run $1, Sonnet $8, and grading $70. After the development runs measure the tokens, an amendment before the freeze sets the grading budget to 1.25 × the grading estimate at the measured mean output tokens, rounded up to whole dollars. If the measured estimate of the whole project exceeds $90, the `shared` runs are dropped first, then `nemotron-off-2`, before the freeze.
 
 **GPU.** The planning estimate for step 7 is 1 to 1.5 hours. The stop line is 2 hours after the server starts; every `hostrun` of the session gets it as `--stop-at`. At the line, the run in progress stops, and its unfinished rows are `not_run`. Runs not yet started are dropped in this order: `nemotron-off-2`, `shared/nemotron-off`, `nemotron-on`. A repeat of a failed `nemotron-off` (section 13) runs before all of them.
 
@@ -900,10 +922,10 @@ Commands, run from the repository root:
 | retrieval | `uv run python -m filings.retrieve --setting single` (also `shared`; `--questions dev` for development) |
 | run packet | `uv run python -m filings.packet --setting single` (run by `retrieve` at its end) |
 | model check (GPU host) | `uv run --no-project --python 3.13 python -m filings.hostrun --verify-model` |
-| Claude run | `uv run python -m filings.run_claude --setting single --run haiku-1 --budget-usd 5` |
+| Claude run | `uv run python -m filings.run_claude --setting single --run haiku-1 --budget-usd 1` (`--run sonnet --budget-usd 8`) |
 | Nemotron run (GPU host) | `flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 python -m filings.hostrun --setting single --run nemotron-off` |
 | collect a host run | `uv run python -m filings.collect --setting single --run nemotron-off` |
-| grade | `uv run python -m filings.grade --budget-usd 60` |
+| grade | `uv run python -m filings.grade --budget-usd 70` (the amount set at M5, section 15) |
 | numeric check | `uv run python -m filings.numeric` |
 | summary | `uv run python -m filings.summary` |
 | README table | `uv run python -m filings.readme --write README.md` (`--check` in CI) |

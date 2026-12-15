@@ -44,7 +44,8 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 ## M5. Development runs (SPEC 15, step 3)
 
 - **Needs:** the owner's to-do 1 (Claude sign-in and budget).
-- **Claude:** Haiku, Sonnet and the grader on the development set, within `--budget-usd 10`.
+- **Claude:** Haiku and Sonnet live, and the grader through the Batch API, on the development set; two passes within `--budget-usd 15` (SPEC 15).
+- **Measured, then fixed by amendment before the freeze:** the prompt tokens, the engines' output tokens, and the grader's output tokens, which set its `max_tokens` and the grading budget (SPEC 11.1, 15).
 - **First GPU session** (at most 45 minutes):
   1. The hash check of DATA.
   2. The server with SPEC 10.1's flags, and its maximum-concurrency line.
@@ -54,7 +55,9 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
   - the full-text query text (T6.1);
   - the ONNX names and pooling;
   - the image digest;
-  - the EDGAR CIKs, which are settled at M13.
+  - that a batch request accepts the grader's `output_config.format` (SPEC 11.1);
+  - the form of the `model` field in responses (SPEC 10.2);
+  - the EDGAR CIKs, which are settled at M13 (SPEC conventions).
 - **Exit:** every change these runs cause is an amendment to SPEC, made before the freeze.
 
 ## M6. Freeze (SPEC 14)
@@ -116,7 +119,7 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 
 1. **Claude API sign-in and budget** (before M5).
    - Sign in from your own terminal with `ant auth login` (a Claude Console account), or set `ANTHROPIC_API_KEY` in the shell. Nothing here reads either.
-   - Approve the API budget. The planning estimate is about $50 (SPEC 15), with a cap of $100.
+   - Approve the API budget. The planning estimate is $25 to $73, about $58 at the middle assumption, and about $86 in the worst case with both main runs repeated (SPEC 15). The cap is $100, kept by the spend ledger.
 2. **`.env` for the EDGAR demo** (before M13). Copy `.env.example` to `.env` and fill `SEC_USER_AGENT` with your name and a contact e-mail address, as the SEC asks. `.env` is git-ignored and is read only through `uv run --env-file .env`.
 3. **Start Docker Desktop** (before M3). It is not started for you.
 4. **Blind labels** (after M9). Fill the `label` column (correct, incorrect or declined) of the 60 rows in `private/blind/packet.csv` without opening `private/blind/key.json`, then say so. If this is not done, README says the grader was checked against the numeric checker only (SPEC 11.3).
@@ -137,8 +140,9 @@ These are cuts and limits, decided before any run:
 - **Open sample only.** FinanceBench's open sample of 150 questions; the full set is not public.
 - **One search per question.** No reranker, no query rewriting, no multi-step search (SPEC 0).
 - **Opus is only the grader.** Claude Opus 5.5 is not an answering engine, because it would grade itself.
-- **No batch run.** The Batch API is priced, not run.
+- **Engines run live.** Their latency is measured, so they do not use the Batch API; its price for them is computed, not run. Only the grader runs through it.
 - **Latency from two places.** It is measured from the Mac (Claude) and on the GPU host (Nemotron), not from one network location (SPEC 0).
-- **Few repeats.** One run per configuration, except Haiku; the Nemotron repeat is optional.
+- **Few repeats.** One run per configuration, except Haiku; the Nemotron repeat is optional. A failed main run is repeated once (SPEC 13).
+- **No Haiku run without thinking.** It would match Nemotron's reasoning-off run more closely, and is left out to stay within the budget (SPEC 0).
 - **No OCR.** 79 pages that look like images have no text (DATA). None of them is a gold page.
 - **The grader check.** Until the blind labels exist, the check of the grader rests on the numeric checker alone, which covers the 52 single-number questions.
