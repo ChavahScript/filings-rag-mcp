@@ -763,3 +763,66 @@ In order:
 14. State the types of the numbers, results and constants of SPEC 23.1, and the keys of the run rows
 15. Declare httpx2 as a dev dependency at the locked version, for the tests' SDK errors
 16. Add the log of the sixth fix pass (this entry)
+
+## 2026-12-15: The sixth fix pass, part b
+
+The sixth pass left the development grading open. This pass settles it, removes the `api` marker from the harness files that pass did not touch, and checks every command of SPEC 23 for its arguments, the files it reads and writes, and its exit codes. Gaps too large for this pass are listed under "Left open".
+
+**Not run:** no API, GPU, ssh or SEC call, no container and no database. One `git fetch --dry-run` was run at the start of the pass, which may have contacted the repository's remote, against this pass's rule of no network; it printed nothing and changed nothing. No figure of the spec changed.
+
+The numbers in brackets are those of the commit list below.
+
+### The grade command
+
+- `python -m filings.grade --budget-usd L [--setting dev | --repeat]`. L is a required float. `--setting` takes `dev` alone, and `--repeat` is the grader repeat of SPEC 11.4. A command line with both exits with status 2, before the lock (SPEC 11.1). [2]
+- **The test set.** The command grades the `answered` rows of `single` and `shared` whose key is not yet in `results/grades/grader.jsonl`. A grade there is final, `ungraded` included, so a later run grades only new rows, such as a `<run>-repeat`. The file is written again, sorted, and `grader-meta.json` is the meta of the latest run. [2]
+- **`--repeat`** draws the blind sample as `filings.blind packet` does and grades each item with the `params` of its first grade, under the `r__` custom id. An item whose run was replaced by its repeat is graded under the repeat's name. It writes `grader-repeat.jsonl` and `grader-repeat-meta.json`. [2]
+- **`--setting dev`** calls no gate and reads `dev/questions.jsonl` and `dev/documents.json` through `load_dev_questions`. It grades every `answered` row of `results/answers/dev/` each time, since the second development pass replaces the first. It writes `results/grades/dev/grader.jsonl`, `grader-meta.json` (with `dev_info`) and `batches.jsonl`, and nothing else under `results/grades/`. The custom ids are `dev__<run>__<dev_id>`, all in group 2. [2]
+- **Ledger and budget** are the same in every mode: the one ledger, the keys `<custom_id>#<attempt>`, and the limit min(T0 + L, 100). The development keys recur in the second pass, as SPEC 15 allows. The $15 of the development runs is one total for all their commands: each is given 15 minus the ledger total at its start. PLAN M5 now says "within $15 in all". [2]
+- `grade_all` takes `batch_log`, and `filings.grade.main` takes `client`, `now`, `sleep` and `rand`, for its tests (SPEC 23). `grade_live` stays out of the command unless the CHECK of SPEC 11.1 fails and an amendment puts it in. [2]
+- The $15 is below the sizing rule of SPEC 15 for the second pass's grading: a batch of 100 grades at 8,192 tokens reserves about $8 to $9. The wait and shrink rules of SPEC 11.1 let grading go on in smaller batches, so nothing changed.
+
+### The api marker
+
+`pyproject.toml` no longer declares it, and `addopts` is `-ra --strict-markers -m "not gpu"`. Lines 37 and 63 of `CLAUDE.md` no longer name it. `tests/conftest.py` still has its docstring line and the guard's exception for it; the test writer removes them, with T19.8, in the next pass. No test of the suite is marked `api`, so the plain run is unchanged. [1]
+
+### Commands: arguments, files and exit codes
+
+- **Exit codes** (SPEC 23): 0 when a command has done its work; 2 for a command line argparse refuses; 1, with the traceback, when a failed check raises. `hostrun --clocks`, `filings.readme` and `filings.edgar` keep the statuses their sections give. Every command runs from the repository root and makes the folders it writes into. [3]
+- **`scripts/db.sh`** takes one argument, `start`, `status` or `stop`; anything else exits 2. `status` prints the container's state, or `absent`. [3]
+- **SPEC 23.1** now gives each command's arguments and files: a new entry for `filings.retrieve`, with the layout of `results/retrieval/<setting>-summary.json`; the prompts file that `run_claude` reads; the four modes of `hostrun` and the form of `--stop-at`; the `main` of `packet`, `collect`, `numeric`, `summary`, `blind`, `readme`, `export.website` and `mcp_server`. `record_host` raises `PacketError` for a model file that differs, and `filings.freeze` raises `FileExistsError` when `config/freeze.json` exists. [4]
+- **SPEC 14:** five commands take `--setting dev` (`retrieve`, `packet`, `run_claude`, `collect`, `grade`); `numeric`, `blind` and `summary` work on the test set only. The development set's files are named. [2]
+- **SPEC 15:** a missing ledger has the total 0, and its first line creates it. **SPEC 16:** the files table adds the meta files, the batch logs, `blind-summary.json` and `edgar-demo.json`; the packets, the ledger, the batch logs and `planted.txt` have no meta. [4]
+
+### TESTING rows
+
+- **New:** T11.13, the development grading through `main`, twice, then a command line with `--setting dev` and `--repeat`; T11.14, the test set's grading run twice, the second sending only the new run's rows [2]; T14.14, `filings.freeze` with a freeze file already there; T15.9, a missing ledger [4].
+- **Reworded, the tests unchanged:** the paragraph on time and sleep now names `filings.grade.main` with `grade_all` and `grade_live`. [2]
+- **For the test writer, from the api marker:** `tests/conftest.py` and T19.8.
+
+### Left open
+
+- **`filings.ingest`** has no entry in SPEC 23.1. To settle: whether it checks each PDF against `pins/financebench.sha256` or `pins/dev.sha256` before parsing; what it does with a document already stored; whether it calls `create_schema`; which files it reads for `edgar`, and whether the accession in `EDGAR_{cik}_{accession}` keeps its dashes; the form it stores for an EDGAR document; and what `documents.sha256` hashes.
+- **`filings.blind score`:** the layout of `results/grades/blind-summary.json`, and what it does with an empty or unknown label in `packet.csv`.
+- **`scripts/planted.sh`** (TESTING P): its arguments, the names of the patches, how each patch names its tests, how the tree is restored, the lines of `results/planted.txt`, and its exit codes.
+- The texts of the draft trace of SPEC 18: M12 settles them.
+
+### Checks
+
+- `uv run ruff check .`: "All checks passed!". `uv run ruff format --check .`: "81 files already formatted".
+- The 3 `python` blocks of the Markdown files, each in its own file: `ruff format --check` passes, and `ruff check` passes but for F821 and F704, as before.
+- `uv lock --check --offline`: 60 packages resolved. `uv.lock` is byte for byte as before the pass.
+- `uv run pytest -q`: 492 failed, 36 passed, 25 skipped, 2 deselected, as before the pass: 487 `NotImplementedError` and 5 `FileNotFoundError`. The 2 deselected are the `gpu` tests, as before; no test of the suite was marked `api`.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 93 files read. It found no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more.
+- **The documents:** every table row has its header's number of cells, and every relative link and anchor resolves. No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this pass has a co-author line.
+- **Worked out twice:** the grading order of two and of four keys, by `random.shuffle` and by a reimplementation of it; $0.003 a grade and $0.012 for four, in fractions and in floats.
+
+### Commits
+
+In order:
+
+1. Remove the api marker from the pytest settings and CLAUDE.md
+2. Settle the grade command: its arguments, the development grading and the grader repeat
+3. State the commands' exit codes and paths, and the arguments and statuses of scripts/db.sh
+4. State each command's arguments and the files it reads and writes, with rows for a missing ledger and an existing freeze file
+5. Add the log of the sixth fix pass, part b (this entry)
