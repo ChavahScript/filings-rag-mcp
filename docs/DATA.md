@@ -278,7 +278,7 @@ The first command must report 16 files OK. The second checks the same files and 
 
 ## PostgreSQL image (SPEC 2)
 
-The image is `pgvector/pgvector:pg17` (PostgreSQL License), pulled at data prep once Docker Desktop is running. CHECK: record `docker image inspect --format '{{index .RepoDigests 0}}' pgvector/pgvector:pg17` and the extension version (`SELECT extversion FROM pg_extension WHERE extname = 'vector'`), then pin the digest in `scripts/db.sh` and in CI.
+The image is `pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061` (PostgreSQL License). It was pulled on 2026-12-15 with Docker Desktop on the Mac: `docker pull` printed this digest, the multi-arch index digest that `RepoDigests` also holds, so that one pin serves arm64 Macs and amd64 CI. The image was created 2026-12-08T10:08:51Z and holds PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) and the pgvector extension 1.0.0 (`vector--1.0.0.sql`). `scripts/db.sh` and CI use it by this digest (SPEC 1, 2 and 22). At data prep, `docker image inspect --format '{{json .RepoDigests}}' pgvector/pgvector:pg17` must list `pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061`, and T2.4 checks the two versions.
 
 ## EDGAR demo filings (SPEC 19)
 

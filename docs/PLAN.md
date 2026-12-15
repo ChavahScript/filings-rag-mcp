@@ -30,12 +30,12 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 - **Needs:** the owner's to-do 3 (Docker Desktop running).
 - **Steps:**
-  1. Pull the pgvector image and pin its digest.
+  1. Check that the pgvector image is the one SPEC 1 pins: its `RepoDigests` lists the digest pulled on 2026-12-15 (DATA, "PostgreSQL image"). If the image is gone from the Mac, pull it by that digest, never by the tag alone.
   2. Download and check the development PDFs and the embedding model.
   3. Start the database and ingest the 84 + 6 documents.
   4. Repeat the evidence check on the clean text (188 of 189 expected).
   5. Write the counts (pages, chunks, tokens, time) into LOG.
-- **Exit:** the `db`, `model` and `data` tests of TESTING 1 and 3 to 8 pass.
+- **Exit:** the `db`, `model` and `data` tests of TESTING 1 to 8 pass. T2.4 among them finds PostgreSQL 17.12 and pgvector 1.0.0.
 
 ## M4. Development set (SPEC 21)
 
@@ -68,7 +68,6 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 - **Every `CHECK:` in SPEC is settled:**
   - the full-text query text (T6.1);
   - the ONNX names and pooling;
-  - the image digest;
   - the maximum concurrency at 32,768 tokens in the server's start-up log (SPEC 10.1);
   - the form of vLLM's stream lines (SPEC 10.1);
   - that the host's driver still prints the clock fields as in the clock captures, and `gpu.csv` as in T16.2's fixture (SPEC 10.1);

@@ -79,7 +79,7 @@ Out of scope: fine-tuning, rerankers, query rewriting, more than one search per 
 | Nemotron | Hugging Face `nvidia/NVIDIA-Nemotron-Nano-9B-v2-FP8`, revision `8bc5eece2eb5514c4bca7f2ec655b91eb554f4c0`, 37 files, 10,302,627,942 bytes; SHA-256 of 16 of them in `pins/nemotron-nano-9b-v2-fp8.sha256` | NVIDIA Open Model License | GPU host `~/work/models/nemotron-nano-9b-v2-fp8` |
 | vLLM | 0.35.0, in its own environment on the GPU host | Apache-2.0 | GPU host `~/work/llm-envs/vllm-0.35.0` |
 | Claude | `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5` (grader) through the Messages API; Python SDK `anthropic` 2.21.0, which sends API version `2026-10-21` | Anthropic's commercial terms | none |
-| PostgreSQL with pgvector | Docker image `pgvector/pgvector:pg17`. CHECK: digest at the first pull, then pinned by digest in `scripts/db.sh`; the extension version is recorded | PostgreSQL License | container `filings-rag-pg` |
+| PostgreSQL with pgvector | Docker image `pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061`: the multi-arch index digest that `docker pull` printed on the Mac on 2026-12-15, which `RepoDigests` holds, so that one pin serves arm64 Macs and amd64 CI. The image was created 2026-12-08T10:08:51Z and holds PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) and the pgvector extension 1.0.0 (`vector--1.0.0.sql`). `scripts/db.sh` and CI use it by this digest | PostgreSQL License | container `filings-rag-pg` |
 
 The **question list** is the 150 `financebench_id` values in file order, joined with `"\n"`, plus a final `"\n"`. Its SHA-256 is `9c71ec1c9d45ac47ad626fc65c01cfe69ef995d44de380b252be72c389c17693`.
 
@@ -152,7 +152,7 @@ The freeze (section 14) records these prices with their dates. Prices change, an
 
 Heavy steps use at most 4 threads. One heavy step runs at a time.
 
-**PostgreSQL 17 with pgvector** runs in this project's own Docker container, `filings-rag-pg`:
+**PostgreSQL 17.12 with pgvector 1.0.0** (the image of section 1) runs in this project's own Docker container, `filings-rag-pg`:
 
 - volume `filings-rag-pgdata`, with the image of section 1;
 - published only on `127.0.0.1:5435` (container port 5432);
@@ -178,7 +178,7 @@ The create command:
 docker run -d --name filings-rag-pg \
   -e POSTGRES_DB=filings -e POSTGRES_USER=filings -e POSTGRES_HOST_AUTH_METHOD=trust \
   -p 127.0.0.1:5435:5432 -v filings-rag-pgdata:/var/lib/postgresql/data \
-  pgvector/pgvector:pg17@sha256:<digest of section 1>
+  pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
 ```
 
 **The GPU host** is one g6.xlarge in us-east-1:

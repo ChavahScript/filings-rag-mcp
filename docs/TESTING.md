@@ -63,8 +63,8 @@ Run:
 |---|---|---|
 | T2.1 | `check_dsn` | see below |
 | T2.2 | `connect` with a DSN that `check_dsn` refuses (`host=/tmp port=5435 dbname=filings`), given as the argument and through `FILINGS_DSN`, and a fake `psycopg.connect` | raises `ValueError` (from `check_dsn`); the fake records no call |
-| T2.3 | the text of `scripts/db.sh` | publishes only `127.0.0.1:5435:5432`; names only the container `filings-rag-pg` and the volume `filings-rag-pgdata`; pins the image by digest; contains no `docker rm`, `docker volume rm`, `prune` or `--force` |
-| T2.4 (db) | `create_schema` on an empty database, then once more | the tables, columns, constraints and indexes of SPEC 23.2, read from `information_schema` and `pg_indexes`; the second run changes nothing; no index uses `hnsw` or `ivfflat` |
+| T2.3 | the text of `scripts/db.sh` | publishes only `127.0.0.1:5435:5432`; names only the container `filings-rag-pg` and the volume `filings-rag-pgdata`; names the image only as `pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061`, the pin of SPEC 1; contains no `docker rm`, `docker volume rm`, `prune` or `--force` |
+| T2.4 (db) | `create_schema` on an empty database, then once more | the tables, columns, constraints and indexes of SPEC 23.2, read from `information_schema` and `pg_indexes`; the second run changes nothing; no index uses `hnsw` or `ivfflat`; `SELECT extversion FROM pg_extension WHERE extname = 'vector'` gives `1.0.0`, and `SHOW server_version` begins with `17.12` (the image of SPEC 1) |
 
 T2.1, `check_dsn` (with an empty environment unless one is given):
 
@@ -172,7 +172,7 @@ T4.1, `window_bounds(n)` with size 384 and stride 320:
 
 | # | Check | Pass |
 |---|---|---|
-| T6.1 (db) | the query of `"What was the revenue growth in 2022?"` as text | `'revenu' \| 'growth' \| '2022'`. "what", "was", "the" and "in" are English stop words, and Snowball stems "revenue" to "revenu". CHECK on PostgreSQL 17; if it differs, find out which side is wrong before changing anything |
+| T6.1 (db) | the query of `"What was the revenue growth in 2022?"` as text | `'revenu' \| 'growth' \| '2022'`. "what", "was", "the" and "in" are English stop words, and Snowball stems "revenue" to "revenu". CHECK on PostgreSQL 17.12; if it differs, find out which side is wrong before changing anything |
 | T6.2 (db) | `"what is the"` | an empty list, no error |
 | T6.3 (db) | toy chunks A `"Revenue was flat."`, B `"Revenue growth was strong."`, C `"The weather was mild."`, query `"revenue growth"` | order `[B, A]`; C absent |
 | T6.4 (db) | two chunks with the same text in `PFIZER_x` and `Pfizer_x` | `PFIZER_x` first (`COLLATE "C"`) |
