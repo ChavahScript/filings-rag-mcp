@@ -235,7 +235,15 @@ done
 After the download:
 
 1. The SHA-256 of `onnx/model.onnx` and the git blob SHA-1 of the other files are compared with the table.
-2. `shasum -a 256` of the six files goes to `pins/bge-base-en-v1.5.sha256` and is committed (T1.4).
+2. The SHA-256 of the six files go to `pins/bge-base-en-v1.5.sha256`, which is committed (T1.4). It is written from the repository root, so that each file is named from the root, as in `pins/financebench.sha256` and `pins/dev.sha256`:
+
+   ```sh
+   M=models/bge-base-en-v1.5
+   shasum -a 256 $M/onnx/model.onnx $M/tokenizer.json $M/config.json $M/1_Pooling/config.json \
+     $M/tokenizer_config.json $M/special_tokens_map.json > pins/bge-base-en-v1.5.sha256
+   shasum -a 256 -c pins/bge-base-en-v1.5.sha256    # six OK
+   ```
+
 3. CHECK: the ONNX input and output names, and CLS pooling in `1_Pooling/config.json` (SPEC 5).
 
 ## Nemotron on the GPU host (SPEC 10.1)

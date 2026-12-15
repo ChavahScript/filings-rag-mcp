@@ -160,11 +160,14 @@ Heavy steps use at most 4 threads. One heavy step runs at a time.
 
 Authentication is `trust`. The database holds only public filings and listens only on the loopback address, so there is no secret to keep. The default DSN is `host=127.0.0.1 port=5435 dbname=filings user=filings`, and the environment variable `FILINGS_DSN` overrides it. Nothing else on the Mac is used or changed: no other port (5432 included), container, image or volume.
 
-**DSN guard.** Before any connection, `filings.db.check_dsn` parses the DSN with `psycopg.conninfo.conninfo_to_dict` and raises, naming the field, unless:
+**DSN guard.** Before any connection, `filings.db.check_dsn` parses the DSN with `psycopg.conninfo.conninfo_to_dict` and makes these checks, in this order. The first that fails raises `ValueError`, with a message that starts with the field's name and `": "` and then says what is wrong:
 
-- `host` is exactly `127.0.0.1` or `localhost`: one host, not a list and not a socket path;
-- `port` is exactly `5435`;
-- neither `hostaddr` nor `service` is set, in the DSN or in the environment (`PGHOSTADDR`, `PGSERVICE`), since libpq would use them to pick the server.
+1. `host` is exactly `127.0.0.1` or `localhost`: one host, not a list and not a socket path;
+2. `port` is exactly `5435`;
+3. `hostaddr` is set neither in the DSN nor in the environment (`PGHOSTADDR`);
+4. `service` is set neither in the DSN nor in the environment (`PGSERVICE`).
+
+libpq would use `hostaddr` or `service` to pick the server. A DSN with several faults is refused for the first: `service=filings`, which has no host, is refused for `host`.
 
 `scripts/db.sh` holds the exact commands:
 
@@ -1763,7 +1766,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 **`filings.db`:**
 
 - `DEFAULT_DSN = "host=127.0.0.1 port=5435 dbname=filings user=filings"`.
-- `check_dsn(dsn: str, environ: Mapping[str, str] | None = None) -> None`, the guard of section 2. It raises `ValueError`, naming the field; `environ` defaults to `os.environ`.
+- `check_dsn(dsn: str, environ: Mapping[str, str] | None = None) -> None`, the guard of section 2. It raises `ValueError` at the first check that fails, in the order of section 2, with a message that starts with the field's name and `": "`; `environ` defaults to `os.environ`.
 - `connect(dsn: str | None = None, read_only: bool = False) -> psycopg.Connection` takes `FILINGS_DSN`, or else `DEFAULT_DSN`, when `dsn` is `None`. It calls `check_dsn` before `psycopg.connect`, which T2.2 replaces with a fake. With `read_only`, the session is read-only (T8.6).
 - `create_schema(conn) -> None` runs the statements of 23.2.
 
