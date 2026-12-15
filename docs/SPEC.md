@@ -631,7 +631,7 @@ The checker is deterministic and uses no model. It applies to the 52 questions w
 
 - `None` gives `unparsed`. A declined F (section 10.3) gives `declined`.
 - Otherwise F is split at whitespace into words. From both ends of each word, the characters `"`, `'`, `*`, `_`, `“`, `”`, `‘` and `’` are stripped, and from its end also `.`, `,`, `;`, `:`, `!` and `?`, until none is left.
-- A word is a number if it fully matches `\(?(?P<s1>[-−])?\$?(?P<s2>[-−])?(?P<num>\d{1,3}(?:,\d{3})+|\d+)(?P<frac>\.\d+)?(?P<suf>%|bn)?\)?` (case ignored), with the parentheses either both present or both absent. So `Q4`, `FY2022`, `3M's` and `$1,577M` are not numbers.
+- A word is a number if it fully matches `\(?(?P<s1>[-−])?\$?(?P<s2>[-−])?(?P<num>\d{1,3}(?:,\d{3})+|\d+)(?P<frac>\.\d+)?(?P<suf>%|bn)?\)?` (case ignored), with the parentheses either both present or both absent. So `Q4`, `FY2022`, `9X's` and `$2,468M` are not numbers.
 - A number is negative if `s1` or `s2` matched, or if it is in parentheses.
 - The next word, stripped the same way and lowercased, is its scale word if it is one of `%`, `percent`, `thousand(s)`, `million(s)`, `billion(s)`, `bn` and `trillion(s)`.
 - A number is a bare year, and is skipped, if it is an integer from 1900 to 2100 with no comma, sign, `$`, suffix or scale word. The first number that is not a bare year is the candidate number. If there is none, the label is `unparsed`.
@@ -1174,7 +1174,7 @@ A document with no page break is an error, because its page numbers would mean n
 
 - HTTP 408, 429, 500, 502, 503, 504 and 529;
 - network errors: connection refused or reset, timeouts, failed name lookups;
-- for Claude, also the SDK's `APIConnectionError` and `APITimeoutError`, and an `APIStatusError` with one of the statuses above, raised before or during the stream. A stream that fails is restarted from the beginning, and its partial output is thrown away.
+- for Claude, also the SDK's `APIConnectionError` and `APITimeoutError`, and an `APIStatusError` with one of the statuses above, raised before or during the stream. An `error` event in the middle of a stream arrives with the stream's status, 200, so its status is taken from its type (section 23.4). A stream that fails is restarted from the beginning, and its partial output is thrown away.
 
 **Never retried:** every other status, including 400, 401, 403, 404, 413 and 422.
 
@@ -1253,28 +1253,346 @@ A plain `uv run pytest -q` deselects `api` and `gpu` (`addopts` in `pyproject.to
 
 ## 23. Published interface
 
-The package `filings/` sits at the repository root and runs as `python -m filings.<module>` from the root. Tests are written against these names; anything not listed is internal.
+The package `filings/` sits at the repository root and runs as `python -m filings.<module>` from the root. The tests call the names below; anything not listed is internal. Dataclasses are frozen. Every command module of section 16 has `main(argv: list[str] | None = None) -> int`, which `python -m` runs.
 
-| Module | Names |
+`filings/__init__.py`, `filings/hostrun.py` and `filings/backoff.py` import only the standard library and each other (T10.11), so that they run on the GPU host without the project's environment.
+
+### 23.1 Modules
+
+**`filings.textnorm`:** `clean_page_text(raw: str) -> str`; `norm_text(s: str) -> str`; `alnum_stream(s: str) -> str`; `shingles(s: str) -> set[tuple[str, ...]]` (3 words); `containment(part: set, whole: set) -> float`.
+
+**`filings.parse`:** `parse_pdf(path: Path) -> list[str]`, the clean text of each page; item i is page i + 1.
+
+**`filings.questions`:**
+
+- `Question`: `id` (the `financebench_id`, or the `dev_id` of section 21), `question`, `answer`, `justification` (`""` in the development set), `doc_id`, `doc_type`, `question_type`, `company`, `gold_pages: tuple[tuple[str, int], ...]` (one per evidence item, counted from 1, duplicates kept; section 3.1) and `answer_kind` (`"number"` or `"words"` in the development set, `None` for FinanceBench).
+- `load_questions(path: Path) -> list[Question]` reads the FinanceBench file and adds 1 to each `evidence_page_num`. Only `filings.freeze.load_test_questions` and the `data` tests call it (section 14).
+- `load_dev_questions(path: Path, documents: Path) -> list[Question]` reads `dev/questions.jsonl` with `dev/documents.json`, and keeps the pages as they are.
+- `DocumentInfo`: `doc_name`, `company`, `doc_type`, `doc_link`. `load_documents(path: Path) -> list[DocumentInfo]` reads only these four fields of the FinanceBench file: one entry per document, sorted by `doc_name` in code-point order.
+
+**`filings.chunk`:**
+
+- `window_bounds(n_tokens: int, size: int = 384, stride: int = 320) -> list[tuple[int, int]]`.
+- `Chunk`: `doc_id`, `page`, `index`, `text`, `start`, `end`, `n_tokens`, and the property `key`. `chunk_page(doc_id: str, page: int, text: str, tokenizer, size: int = 384, stride: int = 320) -> list[Chunk]`.
+- `chunk_key(doc_id: str, page: int, index: int) -> str`; `parse_chunk_key(key: str) -> tuple[str, int, int]`; `chunk_order(key: str) -> tuple[str, int, int]`.
+- `form_label(doc_type: str) -> str`; `header(company: str, form: str, doc_id: str, page: int) -> str`.
+- `embed_text(header: str, text: str, tokenizer, limit: int = 510) -> str` returns `header + "\n" + text`, and raises `ValueError` if that has more than `limit` tokens without special tokens (section 4).
+- A tokenizer is any object whose `encode(text, add_special_tokens=False)` returns an object with `.ids` and `.offsets`. T4.2 and T4.6 use fakes.
+
+**`filings.embed`:** `QUERY_INSTRUCTION`; `load_tokenizer(model_dir: Path) -> tokenizers.Tokenizer`, with truncation and padding off; `Embedder(model_dir: Path, threads: int = 4, batch: int = 32)`, with:
+
+- `.session`, the `onnxruntime.InferenceSession`, whose `get_providers()` and `get_session_options()` T5.4 reads;
+- `.tokenizer`;
+- `.embed_passages(texts: list[str]) -> numpy.ndarray` (n × 768, float32);
+- `.embed_query(text: str) -> numpy.ndarray` (768,), which raises `ValueError` above 510 tokens with its instruction.
+
+**`filings.db`:**
+
+- `DEFAULT_DSN = "host=127.0.0.1 port=5435 dbname=filings user=filings"`.
+- `check_dsn(dsn: str, environ: Mapping[str, str] | None = None) -> None`, the guard of section 2. It raises `ValueError`, naming the field; `environ` defaults to `os.environ`.
+- `connect(dsn: str | None = None, read_only: bool = False) -> psycopg.Connection` takes `FILINGS_DSN`, or else `DEFAULT_DSN`, when `dsn` is `None`. It calls `check_dsn` before `psycopg.connect`, which T2.2 replaces with a fake. With `read_only`, the session is read-only (T8.6).
+- `create_schema(conn) -> None` runs the statements of 23.2.
+
+**`filings.search`:**
+
+- `Scope(corpus: str, doc_id: str | None = None, company: str | None = None)`.
+- `Passage`: `doc_id`, `page`, `index`, `company`, `form`, `text`, and the properties `key` and `header`.
+- `rrf_fuse(lists: list[list[str]], rrf_k: int = 60, top: int = 10) -> list[tuple[str, float]]`.
+- `fts_query_text(conn, query: str) -> str`, the tsquery of section 6 as PostgreSQL prints it (T6.1).
+- `vector_search(conn, qvec, scope: Scope, depth: int = 50) -> list[tuple[str, float]]`; `fts_search(conn, query: str, scope: Scope, depth: int = 50) -> list[tuple[str, float]]`.
+- `hybrid_search(conn, embedder, query: str, scope: Scope, k: int = 10) -> SearchResult`, with the fields `vector`, `fts`, `fused` and `passages: list[Passage]`, the last labelled P1 … Pn in order.
+
+**`filings.prompt`:** `render_passages(passages: list[Passage]) -> str`; `render_answer_prompt(question: str, passages: list[Passage]) -> str`; `render_grader_prompt(question: str, gold_answer: str, justification: str, candidate: str) -> str`; `nemotron_messages(prompt: str, reasoning: bool) -> list[dict]`.
+
+**`filings.answer`:** `visible_answer(completion: str, reasoning: bool) -> str | None`; `final_answer(text: str) -> str | None`; `citations(text: str, n_passages: int) -> tuple[list[int], int]`; `is_declined(final: str | None) -> bool`.
+
+**`filings.claude`:**
+
+- `answer_request(model: str, effort: str, prompt: str, max_tokens: int = 16384) -> dict` and `grader_request(grader_prompt: str, max_tokens: int = 8192) -> dict`: the bodies of sections 10.2 and 11.1. `GRADE_SCHEMA`.
+- `Usage`: `input_tokens`, `output_tokens`, `cache_write_5m`, `cache_write_1h`, `cache_read`.
+- `ClaudeResult`: `status` (`answered`, `refused`, `no_answer` or `error`); `reason` (`None`, `model_mismatch`, or the error's type and status); `visible_answer: str | None`; `stop_reason`; `refusal_category`; `response_id`; `model`; `usage: Usage`; `sent`, `t_first_answer` and `t_end` (clock seconds); `ttfa` and `total` (seconds after `sent`, `None` if not reached); `truncated: bool`; `cache: bool`; `attempts: int`.
+- `consume_stream(events: list[tuple[float, object]], sent: float, model: str) -> ClaudeResult` applies section 10.2 to one finished stream, with `attempts` 1. Each event comes with its arrival time. An event is any object with the attributes that section 10.2 reads (`type`, `message`, `index`, `content_block`, `delta`, `usage`): one of the SDK's raw stream events, or a `types.SimpleNamespace` with the same names (T10.2).
+- `async answer_one(client, body: dict, *, clock: Callable[[], float], sleep: Callable[[float], Awaitable[None]], rand: Callable[[], float], max_attempts: int = 6) -> ClaudeResult` awaits `client.messages.create(**body, stream=True)`, collects the events and calls `consume_stream`, all through `acall_with_backoff` with `classify=claude_failure` (23.4). The events of a failed attempt are thrown away. After the last attempt the result is `error`, and keeps the usage the stream reported before it failed (section 15). `client` is `AsyncAnthropic(max_retries=0)`, or a fake whose `messages.create` returns an async iterable of events.
+- `claude_failure(exc: BaseException) -> Failure`, the classifier of 23.4.
+
+**`filings.run_claude`:** `async run_prompts(prompts: list[tuple[str, str]], run: dict, client, budget: Budget, *, clock, sleep, rand, concurrency: int = 8) -> tuple[list[dict], dict]` returns one row per (id, prompt), in order, and the flags for the run's meta (`budget_stopped`). Each request is reserved with `budget` before it is sent and settled when it ends. A request the budget refuses, and every later one, is `not_run` (T15.4).
+
+**`filings.hostrun`** (standard library only):
+
+- `request_body(run: dict, prompt: str) -> dict`: the bodies of section 10.1.
+- `StreamResult`: `text`, `finish_reason`, `prompt_tokens`, `completion_tokens`, `t_first_token`, `t_first_answer`, `t_end`, and `models` (the distinct `model` values of the chunks, in order). `read_stream(lines: Iterable[bytes], clock: Callable[[], float], reasoning: bool) -> StreamResult` reads the SSE lines of one completion and calls `clock()` once as each line arrives (T10.7).
+- `preflight(prompts: list[tuple[str, str]], run: dict, *, get_json, post_json) -> list[int]` makes the checks of section 10.1 and returns each prompt's token count. It raises `PreflightError`, naming the first prompt that fails.
+- `run_requests(prompts: list[tuple[str, str]], run: dict, *, get_json, post_json, open_stream, clock, sleep, rand, stop_at: float | None = None) -> list[dict]` calls `preflight`, then sends the completions, 8 at a time, each through `call_with_backoff` with `classify=http_failure` and at most 3 attempts. It returns one row per prompt, in order: the record of section 10.1, a `status` (`answered`, `error` or `not_run`) and a `reason`. `filings.collect` makes an `answered` row whose visible answer is empty `no_answer` (section 10.1).
+- The injected I/O: `get_json(path: str) -> dict` and `post_json(path: str, body: dict) -> dict` call `http://127.0.0.1:8000` and raise `urllib.error.HTTPError` for any status but 200; `open_stream(body: dict) -> Iterable[bytes]` gives the lines of a streamed `POST /v1/chat/completions`; `clock` is `time.monotonic`; `sleep` and `rand` are as in 23.4.
+- `verify_packet(packet: Path, repo: Path) -> dict` raises `PacketError`, naming the file, unless `prompts.jsonl` and every file the packet lists hash as it says. It returns the packet and its SHA-256.
+- `verify_model(model_dir: Path, freeze: Path) -> None` raises `PacketError`, naming the file, unless every Nemotron file hashes as `freeze.json` lists it (T14.11).
+- `run_setting(packet: Path, run_name: str, out_dir: Path, *, get_json, post_json, open_stream, clock, sleep, rand, stop_at: float | None = None) -> dict` calls `verify_packet` before anything else, then `run_requests`; it writes the rows and returns the meta (T14.10).
+
+**`filings.grade`:**
+
+- `Grade`: `label`, `reason`. `parse_grade(text: str) -> Grade` validates against `GRADE_SCHEMA`.
+- `custom_id(setting: str, run: str, qid: str, repeat: bool = False) -> str`, as section 11.1.
+- `grading_order(keys: list[tuple[str, str, str]], seed: int = 20261215) -> list[tuple[str, str, str]]`: the keys sorted, then shuffled by `random.Random(seed)`.
+- `grading_groups(keys: list[tuple[str, str, str]], seed: int = 20261215) -> list[list[tuple[str, str, str]]]`: group 1 (`single/nemotron-off` and `single/haiku-1`) and group 2 (the rest), each put in `grading_order` with its own `random.Random(seed)` (T11.9).
+- `GradeResult`: `key`, `label` (`correct`, `incorrect`, `declined` or `ungraded`), `reason`, `attempts`, `failures` (the kind of each failed attempt), `usage`.
+- `grade_all(client, requests: dict[tuple[str, str, str], dict], budget: Budget, *, sleep: Callable[[float], None], clock, rand, repeat: bool = False, batch_size: int = 100, poll_seconds: float = 60.0) -> dict[tuple[str, str, str], GradeResult]` runs steps 2 to 4 of section 11.1. `requests` maps each key to its `params`. It calls `client.messages.batches.create`, `.retrieve` and `.results`, each through `call_with_backoff` with `classify=claude_failure` and at most 6 attempts. `client` is `Anthropic(max_retries=0)`, or a fake with those three methods (T11.3).
+
+**`filings.numeric`:**
+
+- `is_number_answer(answer: str) -> bool`: the pattern of section 11.2 that picks the 52 questions.
+- `GoldNumber`: `value` (signed, before the scale), `decimals`, `percent`, `negative`. `parse_gold(answer: str) -> GoldNumber | None`.
+- `question_scale(question: str) -> int`.
+- `CandidateNumber`: `value` (signed, with the scale word's multiplier), `percent`, `scale_word`. `candidate_number(final: str) -> CandidateNumber | None`.
+- `check(final: str | None, gold: GoldNumber, scale: int) -> str`: `correct`, `incorrect`, `declined` or `unparsed`.
+
+**`filings.metrics`:** `page_recall(retrieved: Sequence[tuple[str, int]], gold: Sequence[tuple[str, int]], k: int) -> float`; `reciprocal_rank(retrieved, gold, k: int = 10) -> float`; `citation_correct(cited: list[int], passage_pages: Sequence[tuple[str, int]], gold: Sequence[tuple[str, int]]) -> bool`; `accuracy(labels: list[str]) -> float`; `nearest_rank(values: Sequence[float], p: float) -> float`.
+
+**`filings.stats`:**
+
+- `Z95 = 1.959963984540054`; `wilson(k: int, n: int, z: float = Z95) -> tuple[float, float]`; `mcnemar_exact(b: int, c: int) -> float`.
+- `paired_bootstrap(a: Sequence[int], b: Sequence[int], B: int = 100_000, seed: int = 20261215) -> tuple[float, float]` and `tango_interval(n10: int, n01: int, n: int, z: float = Z95) -> tuple[float, float]`, both in points of a − b.
+- `verdict(bootstrap: tuple[float, float], tango: tuple[float, float], margin: float = 10.0) -> str`: `passes`, `fails` or `inconclusive`.
+- `impute(rows: Sequence[tuple[str, str | None]], side: str, rule: str = "primary") -> tuple[list[int], dict[str, int]]`. Each row is (status, label); `side` is `"a"` (`nemotron-off`) or `"b"` (`haiku-1`); `rule` is `"primary"` or `"refusals_count"` (section 13). It returns the 0 or 1 of each row, and the count of each kind of imputed row.
+- `failed_run(rows: Sequence[tuple[str, str | None]], max_failed: int = 5) -> bool`.
+- `agreement_gap(agree_a: int, n_a: int, agree_b: int, n_b: int) -> float`, in points.
+- `checker_labels(grader: dict[str, str], checker: dict[str, str]) -> dict[str, str]`.
+- `FinalVerdict`: `verdict` (`passes`, `fails`, `inconclusive`, `inconclusive (grader)` or `no verdict`) and `provisional: bool`. `final_verdict(intervals: str, failed: tuple[int, int], gaps: tuple[float | None, float | None], blind_labels: bool, max_failed: int = 5, max_gap: float = 10.0) -> FinalVerdict` (T13.9).
+- `cohen_kappa(x: list[str], y: list[str], labels: list[str]) -> float`; `flips(x: list[bool], y: list[bool]) -> int`.
+
+**`filings.cost`:** `claude_request_usd(model: str, input_tokens: int, output_tokens: int, cache_write_5m: int = 0, cache_write_1h: int = 0, cache_read: int = 0, batch: bool = False) -> float`, at the prices of section 1, with Haiku's higher rate card when the input and cache tokens together exceed 100,000; `per_1000(costs: list[float]) -> float`; `gpu_per_1000(wall_seconds: float, n_questions: int, usd_per_hour: float = 0.8048) -> float`.
+
+**`filings.budget`** (section 15):
+
+- `request_bound_usd(model: str, request_bytes: int, max_tokens: int, batch: bool = False) -> float`.
+- `ledger_total(path: Path) -> float`.
+- `Budget(limit_usd: float, ledger: Path = Path("results/spend.jsonl"), command: str = "", cap_usd: float = 100.0)`, with `.reserve(key: str, usd: float) -> bool`, `.settle(key: str, usd: float) -> None` and `.stopped: bool`. `reserve` returns `False`, and does so from then on, once a reservation would take the total past min(T0 + `limit_usd`, `cap_usd`).
+- `api_lock(path: Path = Path("data/api.lock"))`, a context manager that raises `RuntimeError` when another process holds the lock.
+
+**`filings.freeze`:** `FROZEN_PATHS`; `FreezeError`; `question_list_sha256(ids: list[str]) -> str`; `GateInfo` (`freeze_commit`, `head`, `freeze_sha256`, `amendments`); `gate(repo: Path) -> GateInfo` (section 14); `verify_freeze(path: Path) -> dict`, the content of `freeze.json` once rule 2 holds; `load_test_questions(repo: Path, dataset: Path) -> tuple[list[Question], GateInfo]`, which calls `gate` before it opens `dataset`.
+
+**`filings.packet`:** `write_packet(setting: str, repo: Path) -> dict` writes `data/runs/<setting>/packet.json` and `results/packets/<setting>.json` (section 14), and returns the packet.
+
+**`filings.meta`:** `run_meta(command: list[str], gate: GateInfo | None, started: datetime, ended: datetime, **extra) -> dict`, the `meta` object of section 16.
+
+**`filings.collect`:** `check_prompt_hashes(runs: dict[str, dict[str, str]]) -> None`, where `runs` maps each run to its question ids and their prompt SHA-256; it raises `ValueError`, naming the id and the runs (T16.1). `collect(setting: str, run: str, repo: Path) -> None` (section 16).
+
+**`filings.blind`:** `draw_sample(grades: dict[str, dict[str, tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str, str]]`, where `grades[run][id]` is (question type, label) and each item is (part, run, id), as section 11.3; `write_packet(sample: list[tuple[str, str, str]], answers: dict[tuple[str, str], dict], out_dir: Path, seed: int = 20261217) -> None` writes `packet.csv` and `key.json`.
+
+**`filings.backoff`** (standard library only): `Failure`; `RetryAfterError`; `retry_delay(attempt: int, u: float, base: float = 1.0, cap: float = 60.0) -> float`; `parse_retry_after(value: str, now: datetime) -> float | None`; `is_retryable_status(status: int) -> bool`; `http_failure(exc: BaseException) -> Failure`; `call_with_backoff(fn, *, max_attempts: int, classify, sleep, rand, now)`; `acall_with_backoff(fn, *, max_attempts: int, classify, sleep, rand, now)`. All as 23.4.
+
+**`filings.edgar`:** `user_agent_from_env(environ: Mapping[str, str] | None = None) -> str`, which raises if the variable is missing or empty; `check_window(now: datetime) -> None`, which raises `ValueError` inside the window of section 19; `decode_body(body: bytes, content_encoding: str | None) -> bytes`; `Fetched` (`url`, `body`, `size`, `sha256`, `content_encoding`, `fetched_utc`); `EdgarClient(user_agent: str, *, stop_file: Path, opener, clock, sleep, now, rand)`, with `.get(url: str) -> Fetched`; `split_html_pages(html: str) -> list[str]`.
+
+**`filings.mcp_server`:** the `MCPServer` instance `mcp`; the tools `search_filings`, `get_page` and `list_documents` of section 8, as module-level functions that the tests also call directly; `citation_url(corpus: str, doc_id: str, page: int, source_url: str) -> str`.
+
+### 23.2 Database schema
+
+`create_schema` runs these statements in one transaction. There is no approximate vector index (section 7). Chunk order in SQL is `ORDER BY doc_id COLLATE "C", page, idx`.
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE IF NOT EXISTS documents (
+    doc_id      text COLLATE "C" PRIMARY KEY,
+    corpus      text NOT NULL CHECK (corpus IN ('financebench', 'dev', 'edgar')),
+    company     text NOT NULL,
+    form        text NOT NULL,
+    source_url  text NOT NULL,
+    pages       integer NOT NULL CHECK (pages >= 1),
+    sha256      text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pages (
+    doc_id  text COLLATE "C" NOT NULL REFERENCES documents (doc_id),
+    page    integer NOT NULL CHECK (page >= 1),
+    text    text NOT NULL,
+    PRIMARY KEY (doc_id, page)
+);
+
+CREATE TABLE IF NOT EXISTS chunks (
+    key         text COLLATE "C" PRIMARY KEY,
+    doc_id      text COLLATE "C" NOT NULL,
+    page        integer NOT NULL,
+    idx         integer NOT NULL CHECK (idx >= 0),
+    corpus      text NOT NULL,
+    company     text NOT NULL,
+    start_char  integer NOT NULL,
+    end_char    integer NOT NULL,
+    n_tokens    integer NOT NULL CHECK (n_tokens BETWEEN 1 AND 384),
+    embed_text  text NOT NULL,
+    embedding   vector(768) NOT NULL,
+    tsv         tsvector GENERATED ALWAYS AS (to_tsvector('english', embed_text)) STORED,
+    UNIQUE (doc_id, page, idx),
+    FOREIGN KEY (doc_id, page) REFERENCES pages (doc_id, page)
+);
+
+CREATE INDEX IF NOT EXISTS chunks_tsv ON chunks USING gin (tsv);
+CREATE INDEX IF NOT EXISTS chunks_scope ON chunks (corpus, doc_id, page, idx);
+```
+
+### 23.3 `config/eval.toml`
+
+The keys, with the values of this document. Prices are in USD per million tokens. `nemotron-off-2` has the keys of `nemotron-off`; `haiku-2`, and `haiku` of the `shared` setting, have those of `haiku-1`.
+
+```toml
+[parse]
+parser = "pypdfium2"
+version = "5.15.2"
+
+[chunk]
+size = 384
+stride = 320
+max_embed_tokens = 510
+header = "{company}, {form}, {doc_id}, page {page}"
+
+[embed]
+model = "BAAI/bge-base-en-v1.5"
+revision = "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+onnx_file = "onnx/model.onnx"
+query_instruction = "Represent this sentence for searching relevant passages: "
+intra_op_threads = 4
+inter_op_threads = 1
+batch = 32
+
+[search]
+depth = 50
+rrf_k = 60
+passages = 10
+fts_config = "english"
+rank_normalization = 1
+
+[vllm]
+version = "0.35.0"
+serve = [  # the command of section 10.1, one argument per item; "~" is the host's home
+  "~/work/llm-envs/vllm-0.35.0/bin/vllm", "serve", "~/work/models/nemotron-nano-9b-v2-fp8",
+  "--served-model-name", "nemotron-fp8", "--dtype", "bfloat16",
+  "--max-model-len", "32768", "--max-num-seqs", "8", "--max-num-batched-tokens", "2048",
+  "--gpu-memory-utilization", "0.90", "--mamba-ssm-cache-dtype", "float32",
+  "--disable-prefix-caching", "--generation-config", "vllm", "--seed", "0",
+  "--host", "127.0.0.1", "--port", "8000",
+]
+base_url = "http://127.0.0.1:8000"
+served_model = "nemotron-fp8"
+max_model_len = 32768
+concurrency = 8
+max_attempts = 3
+sample_fields = "timestamp,utilization.gpu,memory.used,power.draw,clocks.sm,clocks_throttle_reasons.active"
+
+[claude]
+concurrency = 8
+max_attempts = 6
+
+[runs.nemotron-off]
+engine = "vllm"
+system = "/no_think"
+temperature = 0
+max_tokens = 2048
+seed = 0
+
+[runs.nemotron-on]
+engine = "vllm"
+system = "/think"
+temperature = 0.6
+top_p = 0.95
+max_tokens = 16384
+seed = 0
+
+[runs.haiku-1]
+engine = "claude"
+model = "claude-haiku-5-5"
+effort = "medium"
+max_tokens = 16384
+
+[runs.sonnet]
+engine = "claude"
+model = "claude-sonnet-5-5"
+effort = "medium"
+max_tokens = 16384
+
+[grader]
+model = "claude-opus-5-5"
+effort = "high"
+max_tokens = 8192  # until the amendment of section 11.1
+batch_size = 100
+poll_seconds = 60
+
+[prices]
+date = "2026-11-03"
+batch_factor = 0.5
+
+[prices.claude-haiku-5-5]
+input = 0.10
+output = 0.50
+cache_read = 0.01
+cache_write_5m = 0.125
+cache_write_1h = 0.20
+long_prompt_above = 100000
+long_input = 0.50
+long_output = 2.50
+long_cache_read = 0.05
+long_cache_write_5m = 0.625
+long_cache_write_1h = 1.00
+
+[prices.claude-sonnet-5-5]
+input = 2.00
+output = 10.00
+cache_read = 0.10
+cache_write_5m = 2.50
+cache_write_1h = 4.00
+
+[prices.claude-opus-5-5]
+input = 4.00
+output = 20.00
+cache_read = 0.20
+cache_write_5m = 5.00
+cache_write_1h = 8.00
+
+[gpu]
+instance = "g6.xlarge"
+region = "us-east-1"
+usd_per_hour = 0.8048
+price_date = "2026-12-15"
+clock_policy = "stock"
+clock_fields = "timestamp,clocks.sm,clocks.max.sm,clocks.applications.graphics,clocks.default_applications.graphics,clocks_throttle_reasons.active"
+
+[stats]
+margin_points = 10
+z = 1.959963984540054
+bootstrap_b = 100000
+max_failed_rows = 5
+max_grader_gap_points = 10
+
+[seeds]
+grading_order = 20261215
+bootstrap = 20261215
+traces = 20261215
+blind_draw = 20261216
+blind_packet = 20261217
+
+[budget]
+cap_usd = 100
+ledger = "results/spend.jsonl"
+lock = "data/api.lock"
+```
+
+### 23.4 Errors and retries
+
+`Failure(status: int | None, retry_after: str | None = None, network: bool = False)` describes one failed attempt. `call_with_backoff` calls `fn()`. When it raises, the helper calls `classify(exc)`, and:
+
+- retries if `network` is true or `is_retryable_status(status)`; any other failure re-raises the exception at once;
+- waits `parse_retry_after(retry_after, now())` when that gives a number, or else `retry_delay(attempt, rand())`. A `Retry-After` above 300 s raises `RetryAfterError` at once (T20.5);
+- re-raises the last exception after `max_attempts` attempts (T20.4).
+
+`sleep(seconds)`, `rand()` and `now()` are injected; the defaults are `time.sleep`, `random.random` and the current UTC time. The `async` form awaits `fn()` and `sleep`.
+
+The classifiers:
+
+| Exception | `Failure` |
 |---|---|
-| `filings.textnorm` | `clean_page_text(raw: str) -> str`; `norm_text(s: str) -> str`; `alnum_stream(s: str) -> str`; `shingles(s: str) -> set[tuple[str, ...]]`; `containment(part: set, whole: set) -> float` |
-| `filings.parse` | `parse_pdf(path: Path) -> list[str]`: clean texts, item i is page i + 1 |
-| `filings.questions` | `Question` (dataclass: `financebench_id`, `question`, `answer`, `justification`, `doc_name`, `doc_type`, `question_type`, `company`, `evidence`); `load_questions(path: Path) -> list[Question]`; `gold_pages(q: Question) -> list[tuple[str, int]]` |
-| `filings.chunk` | `window_bounds(n_tokens: int, size: int = 384, stride: int = 320) -> list[tuple[int, int]]`; `Chunk` (dataclass: `doc_id`, `page`, `index`, `text`, `start`, `end`, `n_tokens`, property `key`); `chunk_page(doc_id: str, page: int, text: str, tokenizer, size: int = 384, stride: int = 320) -> list[Chunk]` (any tokenizer whose `encode(text, add_special_tokens=False)` returns an object with `.ids` and `.offsets`); `chunk_key(doc_id: str, page: int, index: int) -> str`; `parse_chunk_key(key: str) -> tuple[str, int, int]`; `chunk_order(key: str) -> tuple[str, int, int]`; `form_label(doc_type: str) -> str`; `header(company: str, form: str, doc_id: str, page: int) -> str` |
-| `filings.embed` | `Embedder(model_dir: Path, threads: int = 4, batch: int = 32)` with `.embed_passages(texts: list[str]) -> numpy.ndarray` (n × 768, float32) and `.embed_query(text: str) -> numpy.ndarray` (768,); `QUERY_INSTRUCTION` |
-| `filings.db` | `connect(dsn: str \| None = None, read_only: bool = False)`; `create_schema(conn)` |
-| `filings.search` | `Scope(corpus: str, doc_id: str \| None = None, company: str \| None = None)`; `rrf_fuse(lists: list[list[str]], rrf_k: int = 60, top: int = 10) -> list[tuple[str, float]]`; `vector_search(conn, qvec, scope: Scope, depth: int = 50) -> list[tuple[str, float]]`; `fts_search(conn, query: str, scope: Scope, depth: int = 50) -> list[tuple[str, float]]`; `hybrid_search(conn, embedder, query: str, scope: Scope, k: int = 10) -> SearchResult` (fields `vector`, `fts`, `fused`, `passages`) |
-| `filings.prompt` | `render_passages(passages) -> str`; `render_answer_prompt(question: str, passages) -> str`; `render_grader_prompt(question: str, gold_answer: str, justification: str, candidate: str) -> str`; `nemotron_messages(prompt: str, reasoning: bool) -> list[dict]` |
-| `filings.answer` | `visible_answer(completion: str, reasoning: bool) -> str \| None`; `final_answer(text: str) -> str \| None`; `citations(text: str, n_passages: int) -> tuple[list[int], int]`; `is_declined(final: str \| None) -> bool` |
-| `filings.claude` | `answer_request(model: str, effort: str, prompt: str, max_tokens: int = 16384) -> dict`; `grader_request(grader_prompt: str) -> dict`; `GRADE_SCHEMA`; `consume_stream(events: list[tuple[float, object]], sent: float, model: str) -> ClaudeResult` |
-| `filings.hostrun` | standard library only; `request_body(run: dict, prompt: str) -> dict`; `read_stream(lines, clock, reasoning: bool) -> StreamResult` (fields `text`, `finish_reason`, `prompt_tokens`, `completion_tokens`, `t_first_token`, `t_first_answer`, `t_end`) |
-| `filings.grade` | `parse_grade(text: str) -> Grade`; `grading_order(keys: list[tuple[str, str, str]], seed: int = 20261215) -> list[tuple[str, str, str]]` |
-| `filings.numeric` | `parse_gold(answer: str) -> GoldNumber \| None`; `question_scale(question: str) -> int`; `candidate_numbers(final: str) -> list[CandidateNumber]`; `check(final: str \| None, gold: GoldNumber, scale: int) -> str` (`correct`, `incorrect`, `declined`, `unparsed`) |
-| `filings.metrics` | `page_recall(retrieved: list[tuple[str, int]], gold: list[tuple[str, int]], k: int) -> float`; `reciprocal_rank(retrieved, gold, k: int = 10) -> float`; `citation_correct(cited: list[int], passage_pages: list[tuple[str, int]], gold) -> bool`; `accuracy(labels: list[str]) -> float`; `nearest_rank(values, p: float) -> float` |
-| `filings.stats` | `Z95 = 1.959963984540054`; `wilson(k: int, n: int, z: float = Z95) -> tuple[float, float]`; `mcnemar_exact(b: int, c: int) -> float`; `paired_bootstrap(a, b, B: int = 100_000, seed: int = 20261215) -> tuple[float, float]` (points); `verdict(lo: float, hi: float, margin: float = 10.0) -> str`; `cohen_kappa(x: list[str], y: list[str], labels: list[str]) -> float`; `flips(x: list[bool], y: list[bool]) -> int` |
-| `filings.cost` | `claude_request_usd(model: str, input_tokens: int, output_tokens: int, cache_creation: int = 0, cache_read: int = 0) -> float`; `per_1000(costs: list[float]) -> float`; `gpu_per_1000(wall_seconds: float, n_questions: int, usd_per_hour: float = 0.8048) -> float` |
-| `filings.freeze` | `question_list_sha256(ids: list[str]) -> str`; `verify_freeze(path: Path) -> dict`; `load_test_questions(...) -> list[Question]` |
-| `filings.backoff` | standard library only; `retry_delay(attempt: int, u: float, base: float = 1.0, cap: float = 60.0) -> float`; `parse_retry_after(value: str, now: datetime) -> float \| None`; `is_retryable_status(status: int) -> bool`; `call_with_backoff(fn, *, max_attempts, sleep, rand, now)`; `acall_with_backoff(...)` |
-| `filings.edgar` | `EdgarClient(user_agent: str, *, stop_file: Path, opener, clock, sleep, now)` with `.get(url: str) -> bytes`; `check_window(now: datetime) -> None`; `split_html_pages(html: str) -> list[str]` |
-| `filings.mcp_server` | the `MCPServer` instance `mcp` with the tools of section 8; `citation_url(corpus: str, doc_id: str, page: int, source_url: str) -> str` |
-| `filings.blind` | `draw_sample(graded: dict[str, list[tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str]]` |
+| `urllib.error.HTTPError` (`http_failure`) | `status` = its code; `retry_after` = its `Retry-After` header |
+| `urllib.error.URLError`, `ConnectionError`, `TimeoutError` (`http_failure`) | `network=True` |
+| `anthropic.APIConnectionError`, which includes `APITimeoutError` (`claude_failure`) | `network=True` |
+| `anthropic.APIStatusError` with a status other than 200 (`claude_failure`) | `status` = its `status_code`; `retry_after` = the response's `retry-after` header |
+| `anthropic.APIStatusError` with status 200 (`claude_failure`) | an `error` event in the middle of a stream, which the SDK raises with the stream's status. `status` comes from its `type`: `overloaded_error` 529, `api_error` 500, `rate_limit_error` 429, `timeout_error` 504. Any other type gives `status=None`, which is not retried |
+| anything else | `status=None`: not retried |
+
+In anthropic 2.21.0 the SDK sets `type` from the error body's `error.type`, and raises a stream's `error` event as `APIStatusError` with the response of the stream (`_streaming.py`, `_error_classes.py` and `_exceptions.py`).

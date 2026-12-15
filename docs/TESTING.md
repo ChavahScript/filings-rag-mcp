@@ -2,7 +2,7 @@
 
 Every test has a number and cites the [SPEC](SPEC.md) section it checks. Its expected values come from SPEC and this file, never from a run of the code.
 
-Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the question and has no test; SPEC 22 (CI) runs the tests below; SPEC 23 is the interface the tests call. Two sections have letters, so that they do not collide with SPEC 22 and 23: H (repository hygiene, H1 to H4) and P (planted bugs, P1 to P26).
+Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the question and has no test; SPEC 22 (CI) runs the tests below; SPEC 23 is the interface the tests call. Two sections have letters, so that they do not collide with SPEC 22 and 23: H (repository hygiene, H1 to H4) and P (planted bugs, P1 to P27).
 
 - Changing an expected value or a tolerance needs a derivation from SPEC, in its own commit, with the reason.
 - Seeds are fixed below and are never drawn again after a failure.
@@ -62,6 +62,7 @@ Run:
 | T2.1 | `check_dsn` | see below |
 | T2.2 | `connect` with a DSN that `check_dsn` refuses, and a fake `psycopg.connect` | raises; the fake records no call |
 | T2.3 | the text of `scripts/db.sh` | publishes only `127.0.0.1:5435:5432`; names only the container `filings-rag-pg` and the volume `filings-rag-pgdata`; pins the image by digest; contains no `docker rm`, `docker volume rm`, `prune` or `--force` |
+| T2.4 (db) | `create_schema` on an empty database, then once more | the tables, columns, constraints and indexes of SPEC 23.2, read from `information_schema` and `pg_indexes`; the second run changes nothing; no index uses `hnsw` or `ivfflat` |
 
 T2.1, `check_dsn` (with an empty environment unless one is given):
 
@@ -207,7 +208,7 @@ Keys in T7.1 to T7.3: A = `d:p1:c0`, B = `d:p2:c0`, C = `d:p3:c0`, D = `d:p4:c0`
 | # | Check | Pass |
 |---|---|---|
 | T9.1 | `prompts/answer.txt` | equals, byte for byte, the `text` block of SPEC 9 (the test reads it from `docs/SPEC.md`), ending with one `"\n"` |
-| T9.2 | `render_answer_prompt("What was revenue? {passages}", [P1, P2])` with P1 = (Acme, Form 10-K, `ACME_2022_10K`, page 3, `"Revenue was $5 million."`) and P2 = (the same document, page 7, `"Costs {question} rose."`) | the template up to `{passages}`, then the block below, then `"\n"` |
+| T9.2 | `render_answer_prompt("What was revenue? {passages}", [P1, P2])` with P1 = `Passage(doc_id="ACME_2022_10K", page=3, index=0, company="Acme", form="Form 10-K", text="Revenue was $5 million.")` and P2 = `Passage(doc_id="ACME_2022_10K", page=7, index=0, company="Acme", form="Form 10-K", text="Costs {question} rose.")` | the template up to `{passages}`, then the block below, then `"\n"` |
 | T9.3 | `nemotron_messages(p, False)` and `nemotron_messages(p, True)` | `[{"role": "system", "content": "/no_think"}, {"role": "user", "content": p}]`; the same with `"/think"` |
 | T9.4 | `prompts/grader.txt` | equals the `text` block of SPEC 11.1 |
 | T9.5 | `render_grader_prompt("Q", "A", "", "C")` | contains `"Analyst's note:\n\n\nCandidate answer:\nC\n"` |
@@ -234,7 +235,7 @@ Question: What was revenue? {passages}
 | T10.2 | `consume_stream(events, 0.0, "claude-haiku-5-5")` on the fake raw events below | status `answered`; TTFA 2.5, total 3.0; visible answer `"Answer"`; usage 100 and 50; refusal category `None` |
 | T10.3 | stop reason `refusal` with a `stop_details` category | status `refused` with the category; not queued for grading |
 | T10.4 | stop reason `max_tokens` | flag `truncated`; queued for grading |
-| T10.5 | a fake stream that raises a 529 `APIStatusError` after one text delta, then succeeds; and one that returns 400 | attempts 2, and the partial text is not in the answer; the 400: attempts 1, outcome `error` |
+| T10.5 | `answer_one` with a fake client: a stream that raises a 529 `APIStatusError` after one text delta, then succeeds; a stream that raises, after one text delta, an `APIStatusError` with status 200 and `type` `"overloaded_error"` (an `error` event in the stream, SPEC 23.4), then succeeds; and a create call that raises a 400 | the first two: attempts 2, and the partial text is not in the answer; the 400: attempts 1, outcome `error` |
 | T10.6 | `request_body` for `nemotron-off` and `nemotron-on` | exactly the two bodies of SPEC 10.1 |
 | T10.7 | `read_stream` on handmade SSE lines | see below |
 | T10.8 | `visible_answer` | `("abc</think>\n\nAnswer", True)` → `"Answer"`; `("x</think>y</think> z", True)` → `"z"`; `("no tag", True)` → `None`; `("plain answer ", False)` → `"plain answer"`; `("a</think>b", False)` → `"b"`; `("abc</think>  \n", True)` → `None`; `("   ", False)` → `None` |
@@ -524,7 +525,7 @@ The gaps above are `agreement_gap(45, 50, 50, 51)` = |90 − 98.0392…| = 8.039
 | T14.1 | `load_test_questions` with no `config/freeze.json` (in a temporary copy) | raises |
 | T14.2 | a hashed file changed by one byte | raises, naming the file |
 | T14.3 | in a temporary git repository with a freeze commit: for each of the six frozen paths in turn, an unstaged change, a staged change and an untracked file | each raises, naming the path |
-| T14.4 | `config/eval.toml` | every value equals SPEC: 384, 320, 510, the header format, the query instruction, 4 threads, batch 32, depth 50, RRF 60, 10 passages, `english`, normalisation 1, every model id and request setting of SPEC 10 and 11.1, the vLLM command, concurrency 8, the prices and dates of SPEC 1, $0.8048 and 2026-12-15, margin 10, z, B = 100,000, seeds 20261215, 20261216 and 20261217 |
+| T14.4 | `config/eval.toml` | its tables and keys are those of SPEC 23.3, and every value equals SPEC: 384, 320, 510, the header format, the query instruction, 4 threads, batch 32, depth 50, RRF 60, 10 passages, `english`, normalisation 1, every model id and request setting of SPEC 10 and 11.1, the vLLM command, concurrency 8, the prices and dates of SPEC 1, $0.8048 and 2026-12-15, margin 10, z, B = 100,000, seeds 20261215, 20261216 and 20261217 |
 | T14.5 | the meta of a results file written by a toy run | has the freeze commit, HEAD, the SHA-256 of `freeze.json` and the amendment ids |
 | T14.6 | after the freeze commit F (temporary repository), a commit that changes `filings/x.py` | the gate raises, naming `filings/x.py`; it passes once `docs/amendments.json` lists the file with its new SHA-256 and the amendment id is in `docs/SPEC.md` and `LOG.md`; it raises again after a further commit changes the file; with the id missing from `LOG.md` it raises |
 | T14.7 | a second commit that changes `config/freeze.json` | raises |
@@ -628,6 +629,7 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | T20.5 | `Retry-After: 301` | gives up at once with an error saying why; no sleep |
 | T20.6 | `acall_with_backoff` | T20.4 and T20.5 hold for it too |
 | T20.7 | the retry log line | holds the status and the delay, and no header |
+| T20.8 | `http_failure` and `claude_failure` on one exception of each row of SPEC 23.4, including `APIStatusError` at status 200 with each of the types `overloaded_error`, `api_error`, `rate_limit_error`, `timeout_error` and `invalid_request_error` | the `Failure` of that row; through `call_with_backoff` with `max_attempts=6`, the `invalid_request_error` one is called once and re-raised, and the `overloaded_error` one six times |
 
 ## 21. Development set (SPEC 21)
 
@@ -678,3 +680,4 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | P24 | the development loader adds 1 to the pages | T1.6 |
 | P25 | a refusal keeps the text streamed before it | T10.15 |
 | P26 | the page link is built on `doc_link` | T8.8 |
+| P27 | an `error` event in the middle of a Claude stream is never retried | T10.5, T20.8 |
