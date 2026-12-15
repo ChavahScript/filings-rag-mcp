@@ -1353,7 +1353,9 @@ A repeat of a failed run (section 13) is named `<run>-repeat`, for example `--ru
 
 `python -m filings.export_site --out site-export` writes three kinds of JSON file for the owner's website to render later. Each has `"schema": "filings-rag-mcp/site-export/1"`. Every figure not measured is `null`. Nothing in them names a person.
 
-Every figure comes from `results/summary.json` (section 17). In `comparison.json`, `engines` holds the entries of `runs` whose setting is `single`, with the keys shown below; `main_comparison`, `grader_checks` and `prices` are copied unchanged; `retrieval` is `recall_at_10` and `mrr_at_10` of `retrieval.single`. Without `results/summary.json`, `engines` is empty and every other figure is `null`. The traces take their answers, grades and passages from the results files of section 16.
+Every figure comes from `results/summary.json` (section 17). In `comparison.json`, `engines` holds the entries of `runs` whose setting is `single`, with the keys shown below; `main_comparison`, `grader_checks` and `prices` are copied unchanged; `retrieval` is `recall_at_10` and `mrr_at_10` of `retrieval.single`. Without `results/summary.json`, `engines` is empty and every other figure is `null`.
+
+**Written at M12** (PLAN). The format of the traces, and where their passage texts come from, are settled then by an amendment to this section, once the website page is designed from real results: no committed file holds the passage texts (section 16), and a trace for a question with no results is not defined yet. The trace below is a draft. The tests (TESTING 18) are written at M12 before the export code. Since `filings/` is frozen, that amendment also lists `filings/export_site.py` (section 14); it changes no run, so the primary results stay those of F.
 
 **`site-export/project.json`:**
 
@@ -1429,7 +1431,7 @@ In `main_comparison`, `verdict` is one of `passes`, `inferior`, `inconclusive`, 
 
 There is one entry in `engines` per run of the `single` setting. `batch` is `null` for Nemotron. For the Claude runs, `latency_where` is "from the Mac over the internet to the API, 8 requests in flight", and `cost_per_1000_usd.basis` is the Claude basis of section 17, which says that the figures include retried attempts. `gpu_clocks` is only in the Nemotron entries.
 
-**`site-export/traces/<financebench_id>.json`**, for three questions fixed before any run: `financebench_id_01028` (domain-relevant), `financebench_id_10130` (metrics-generated, two evidence items) and `financebench_id_00299` (novel-generated). They are chosen with `rng = random.Random(20261215)`: for each question type in sorted order, the id at index ⌊rng.random() × count⌋ of that type's ids in file order. Each file:
+**`site-export/traces/<financebench_id>.json`**, for three questions fixed before any run: `financebench_id_01028` (domain-relevant), `financebench_id_10130` (metrics-generated, two evidence items) and `financebench_id_00299` (novel-generated). They are chosen with `rng = random.Random(20261215)`: for each question type in sorted order, the id at index ⌊rng.random() × count⌋ of that type's ids in file order. Each file, as drafted (M12 settles it):
 
 ```json
 {
@@ -1800,7 +1802,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.readme`:** `BEGIN = "<!-- results:begin -->"` and `END = "<!-- results:end -->"`; `render_results(summary: dict | None) -> str`, the block of section 17 without a final newline (`None`: no summary); `replace_block(text: str, block: str) -> str`, which raises `ValueError` unless the markers are as section 17 requires; `main(argv: list[str] | None = None) -> int`, with `--write <path>` or `--check <path>`, and `--summary <path>`, which returns 0, 1 or 2 (section 17). It does not call the gate: it reads only README and `results/summary.json`.
 
-**`filings.export_site`:** `main(argv: list[str] | None = None) -> int`, with `--out <dir>`, calls the gate, then writes the files of section 18.
+**`filings.export_site`:** `main(argv: list[str] | None = None) -> int`, with `--out <dir>`, calls the gate, then writes the files of section 18. It is written at M12, after its tests (section 18, PLAN).
 
 **`filings.blind`:** `draw_sample(grades: dict[str, dict[str, tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str, str]]`, where `grades[run][id]` is (question type, label) and each item is (part, run, id), as section 11.3; `write_packet(sample: list[tuple[str, str, str]], answers: dict[tuple[str, str], dict], out_dir: Path, seed: int = 20261217) -> None` writes `out_dir/packet.csv` and `out_dir/key.json` in the formats of section 11.3, where `answers[(run, id)]` has the four keys given there.
 

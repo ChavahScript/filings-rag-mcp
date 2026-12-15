@@ -14,11 +14,12 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 - **First commit:** `tests/conftest.py`, with the network guard and the markers, and its own test T19.8, before any other test. Until then there is no `tests/` folder, and `uv run pytest` exits with code 1: `filterwarnings = ["error"]` turns pytest's warning that `testpaths` finds no files into an error. That is expected. CI is not enabled before this commit; its workflow is written in M2 (SPEC 22).
 - The tests of TESTING are written separately, before the code is seen, from SPEC and TESTING alone.
 - They go with stubs of the interface of SPEC 23 that raise `NotImplementedError`, and with `tests/test_hygiene.py`.
+- TESTING 18 is not written here. Its tests are written at M12, before the export code, and `filings.export_site` has no stub until then.
 - **Exit:** the tests are committed, and every test that needs code fails against the stubs.
 
 ## M2. Implementation (SPEC 2 to 23)
 
-- **Writes:** the modules of SPEC 23, `scripts/db.sh`, `prompts/answer.txt`, `prompts/grader.txt`, `config/eval.toml` (not yet frozen) and the CI workflow (SPEC 22).
+- **Writes:** the modules of SPEC 23 except `filings.export_site`, which M12 adds; `scripts/db.sh`, `prompts/answer.txt`, `prompts/grader.txt`, `config/eval.toml` (not yet frozen) and the CI workflow (SPEC 22).
 - **Then:** the planted bugs of TESTING P, as patches in `tests/planted/` with `scripts/planted.sh`.
 - **Exit:**
   - `uv run pytest -q` is green, with skips only for a missing database, model, data or GPU;
@@ -115,6 +116,11 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 ## M12. Website export (SPEC 18)
 
 - **Needs:** the owner's to-dos 5 and 6.
+- **Steps:**
+  1. The website page is designed from the real results.
+  2. An amendment to SPEC 18 settles the format of the traces and where their passage texts come from, since no committed file holds them (SPEC 16).
+  3. The tests of TESTING 18 are written from SPEC and TESTING, before the export code, and committed failing.
+  4. `filings/export_site.py` is written until they pass. `filings/` is a frozen path, so the amendment lists the file with its final SHA-256 (SPEC 14). It changes no run, so the primary results stay those of F.
 - **Writes:** `site-export/` with `project.json`, `comparison.json` and the three traces.
 
 ## M13. EDGAR and MCP demo (SPEC 8, 19)
