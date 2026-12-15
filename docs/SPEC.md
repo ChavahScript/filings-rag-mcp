@@ -852,7 +852,7 @@ With k_a agreements in n_a items on `nemotron-off` and k_b in n_b on `haiku-1`, 
 - L = d − √((p_a − l_a)² + (u_b − p_b)²);
 - U = d + √((u_a − p_a)² + (p_b − l_b)²).
 
-d, L and U are reported in points (× 100) for each check that has items on both runs. The interval **excludes 0** when L > 0 or U < 0. With about 21 blind items a run, a fixed gap of 10 points would be crossed by chance about one time in five (the second review's estimate, LOG); a 95 % interval excludes 0 by chance about one time in twenty.
+d, L and U are reported in points (× 100) for each check that has items on both runs. The interval **excludes 0** when L > 0 or U < 0. With about 21 blind items a run and the same true agreement on both runs, a fixed gap of more than 10 points would be crossed by chance 19 to 27 % of the time, for agreements of 90 to 85 %; the interval excludes 0 by chance 2 to 4 % of the time there (both computed exactly over the binomial distributions, LOG).
 
 **The verdict reported** is decided in this order:
 
