@@ -169,10 +169,10 @@ Authentication is `trust`. The database holds only public filings and listens on
 
 libpq would use `hostaddr` or `service` to pick the server. A DSN with several faults is refused for the first: `service=filings`, which has no host, is refused for `host`.
 
-`scripts/db.sh` holds the exact commands:
+`scripts/db.sh` holds the exact commands. It takes one argument; with none or another, it writes its usage to stderr and exits with status 2. It exits with status 0 when it has done its work, and with docker's status when a docker command fails:
 
 - `start` creates the container if it does not exist and starts it;
-- `status` reports it;
+- `status` prints the container's state, as `docker inspect --format '{{.State.Status}}' filings-rag-pg` gives it (`running`, `exited`, …), or `absent` when there is no such container;
 - `stop` stops it and keeps the volume.
 
 The create command:
@@ -1720,6 +1720,10 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 - Every UTC time written to a file is `now()` in the form `YYYY-MM-DDTHH:MM:SSZ`, truncated to the second.
 
 **Messages.** Messages for a person (progress, warnings and errors) go through `logging`, to the logger `logging.getLogger(__name__)` of the module that writes them: progress at INFO, problems at WARNING or ERROR. Each command's `main` first calls `logging.basicConfig(level=logging.INFO, format="%(message)s")`, which sends them to stderr and does nothing when the root logger already has handlers, as under pytest. stdout carries only machine-readable output: the MCP protocol of `filings.mcp_server`. The other commands write nothing to stdout. No message holds a credential, the user agent of section 19 or a request's headers.
+
+**Exit codes.** `python -m` exits with the status that `main` returns: 0 when the command has done its work. A command line that argparse refuses exits with status 2 before anything else is done; argparse writes its usage and `--help` texts itself. A failed check raises its exception, which `main` lets propagate, so the command exits with status 1 and the traceback on stderr. Three commands give other statuses, as their sections say: `hostrun --clocks` 3 (section 10.1), `filings.readme` 1 and 2 (section 17), and `filings.edgar` 1 and 2 (section 19), which logs its errors instead of raising them.
+
+**Paths.** Every command runs from the repository root, and the paths of this document are relative to it (section 16). A command creates the folders of the files it writes as it needs them (`mkdir(parents=True, exist_ok=True)`).
 
 ### 23.1 Modules
 
