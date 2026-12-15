@@ -483,14 +483,14 @@ With reasoning on, the system message is `/think`, with `"temperature": 0.6, "to
 - **During the run**, `nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,power.draw,clocks.sm,clocks_throttle_reasons.active --format=csv -lms 1000` writes to a file. It starts before the first request and stops after the last.
 - **Retries:** section 20, at most 3 attempts.
 - **Stop line:** `--stop-at <UTC time>` (section 15). From that time no request is sent and the requests in flight are cancelled; their rows and the rows never sent are `not_run`, and the run is kept. The client checks the time before it sends each request and after each line it reads (section 23.1, `run_requests`).
-- **Recorded per request:** the send time; the first token (the first streamed chunk with non-empty content); the first answer token (section 12.4); the end (monotonic seconds); the completion; `finish_reason`; `prompt_tokens` and `completion_tokens` from the final usage chunk; and the attempts.
-- The server start-up lines that give the KV-cache size and the maximum concurrency, and `uv pip freeze` of the vLLM environment, go into the run's meta file.
+- **Recorded per request**, as the keys of `rows.jsonl` (section 16): the send time; the first token (the first streamed chunk with non-empty content); the first answer token (section 12.4); the end (monotonic seconds); the completion; `finish_reason`; `prompt_tokens` and `completion_tokens` from the final usage chunk; and the attempts.
+- The server start-up lines that give the KV-cache size and the maximum concurrency, the driver version, and `uv pip freeze` of the vLLM environment go into the run's `meta.json` (section 16).
 - The server is stopped when the session's runs end.
 
 **GPU clocks.** Stock clocks, at the first GPU session (PLAN M5) and every later one:
 
 - Nothing here locks, sets or resets the GPU's clocks or power limit, and the host is never reconfigured.
-- Before the server starts and after it stops, the session records `nvidia-smi --query-gpu=timestamp,clocks.sm,clocks.max.sm,clocks.applications.graphics,clocks.default_applications.graphics,clocks_throttle_reasons.active --format=csv` into the meta of each of its runs.
+- Before the server starts and after it stops, the session records `nvidia-smi --query-gpu=timestamp,clocks.sm,clocks.max.sm,clocks.applications.graphics,clocks.default_applications.graphics,clocks_throttle_reasons.active --format=csv` with `hostrun --clocks data/runs/clocks-before.csv` and `--clocks data/runs/clocks-after.csv`; `collect` puts both into the meta of each of the session's runs (section 16).
 - A clock lock is active if `clocks.applications.graphics` differs from `clocks.default_applications.graphics`, or if `nvidia-smi -q -d CLOCK` shows locked clocks. A session that finds one stops before the server starts, and reports it. It does not reset the clocks.
 - CHECK: the field names on the host's driver. Newer drivers name the throttle fields `clocks_event_reasons.*`; if the older name is refused, the newer one is used, and `config/eval.toml` records the name before the freeze.
 
@@ -1074,12 +1074,53 @@ Failed and stopped runs are kept and reported.
 
 ## 16. Results files and commands
 
-Every results file has a `meta` object with:
+**Meta.** Every results file has a `meta` object: under the key `meta` in a JSON file, and in the `<name>-meta.json` next to a JSON Lines file. `filings.meta.run_meta` builds it on the Mac, and `filings.hostrun` builds the same keys on the GPU host:
 
-- the command, and what the gate returned: the freeze commit, HEAD, the SHA-256 of `freeze.json` and the amendments in force (section 14). A GPU run records its packet's SHA-256 and commit instead of HEAD;
-- the UTC start and end;
-- the versions: Python, the packages, and vLLM and the driver for GPU runs;
-- the machine.
+| Key | Type | Value |
+|---|---|---|
+| `command` | list of strings | the module and its arguments, for example `["filings.run_claude", "--setting", "single", "--run", "haiku-1", "--budget-usd", "1"]` |
+| `freeze_commit` | string or null | F, as the gate returned it; `null` for the development set |
+| `head` | string | HEAD, as the gate returned it (for the development set, `git rev-parse HEAD`); for a GPU run, the packet's `commit` |
+| `freeze_sha256` | string or null | the SHA-256 of `config/freeze.json`; `null` for the development set |
+| `amendments` | list of strings | the ids of the amendments in force |
+| `started_utc`, `ended_utc` | string | `YYYY-MM-DDTHH:MM:SSZ` |
+| `python` | string | `platform.python_version()` |
+| `packages` | object | name → `importlib.metadata.version(name)` for each dependency in `[project].dependencies` of `pyproject.toml`; `{}` on the GPU host, where `hostrun` uses the standard library only |
+| `machine` | object | exactly `system`, `release` and `machine` from `platform`, and `cpus` from `os.cpu_count()`. Never a host name, a user name or a path |
+
+A Claude run's meta adds `setting`, `run`, `run_config` (the run dict, 23.1), `budget_usd` (its `--budget-usd`), `ledger_total_start` and `budget_stopped` (bool). A GPU run's `meta.json` adds:
+
+| Key | Type | Value |
+|---|---|---|
+| `setting`, `run` | string | as given to `hostrun` |
+| `run_config` | object | the run dict (23.1) |
+| `packet_sha256` | string | the SHA-256 of the packet's bytes |
+| `stop_at_utc` | string or null | `--stop-at` |
+| `stopped_at_line` | bool | true if the stop line stopped the run |
+| `driver` | string | what `nvidia-smi --query-gpu=driver_version --format=csv,noheader` prints, stripped |
+| `vllm_version` | string | the version on the `vllm==` line of `vllm_pip_freeze` |
+| `vllm_pip_freeze` | list of strings | the lines that `uv pip freeze --python <[vllm].env>/bin/python` prints |
+| `vllm_pip_freeze_sha256` | string | the SHA-256 of that output's bytes |
+| `server_command` | list of strings | `[vllm].serve` |
+| `server_lines` | list of strings | the lines of `data/runs/server.log` that contain `KV cache` or `Maximum concurrency` |
+
+`collect` writes that meta to `results/answers/<setting>/<run>-meta.json` and adds three keys: `gpu_clocks`, `{"before": {…}, "after": {…}}`, each mapping the fields of the session's clock file to their values as nvidia-smi printed them; `gpu_samples`, with `n`, `utilization_gpu_mean`, `power_draw_mean_w`, `memory_used_max_mib`, `clocks_sm_min_mhz`, `clocks_sm_max_mhz` and `throttle_reasons` (every distinct value seen), from `gpu.csv`; and `collected`, the `run_meta` of the collect command.
+
+**Files of a GPU session**, on the host under `~/work/filings-rag-mcp/data/runs/`. They are copied to the same paths on the Mac with rsync, and collected before the next session starts:
+
+| Path | Written by | Format |
+|---|---|---|
+| `server.log` | the server, started as `<[vllm].serve> > data/runs/server.log 2>&1` | text |
+| `clocks-before.csv`, `clocks-after.csv` | `hostrun --clocks <path>`, before the server starts and after it stops (section 10.1) | the CSV that nvidia-smi prints for the clock query: a header line, then one line for the L4 |
+| `<setting>/<run>/rows.jsonl` | `hostrun --setting <setting> --run <run>` | one object per prompt, in packet order (below) |
+| `<setting>/<run>/meta.json` | the same | the meta above |
+| `<setting>/<run>/gpu.csv` | the same, through `nvidia-smi --query-gpu=<[vllm].sample_fields> --format=csv -lms 1000` | nvidia-smi's CSV: a header line, then one line a second |
+
+Each line of `rows.jsonl` has exactly these keys: `id` and `prompt_sha256` (strings, from `prompts.jsonl`); `status` (`answered`, `error` or `not_run`); `reason` (`null`, `model_mismatch`, `stop_line`, or the error's type and status, such as `"HTTPError 500"`); `attempts` (int, 0 if never sent); `sent`, `t_first_token`, `t_first_answer` and `t_end` (clock seconds as floats, or `null`); `completion` (the whole text, reasoning included, or `null`); `finish_reason` (string or `null`); `prompt_tokens` and `completion_tokens` (int or `null`); `models` (list of strings, 23.1).
+
+**`prompts.jsonl`** (`data/runs/<setting>/`, written by `retrieve`) has one object per question, in the order of the question list, with exactly `id`, `prompt_sha256` (of the prompt's UTF-8 bytes) and `prompt`.
+
+**Answer rows.** Each line of `results/answers/<setting>/<run>.jsonl`, for both engines and in packet order, has exactly these keys: `id`; `prompt_sha256`; `status` (section 10.3); `reason`; `attempts`; `visible_answer` and `final_answer` (string or `null`); `citations` (list of int) and `bad_citations` (int); `declined` (bool); `flags` (a list of `truncated` and `cache`); `stop_reason` (Claude's `stop_reason` or vLLM's `finish_reason`); `refusal_category`; `model` (Claude's `message.model`, or the one model name of the chunks); `response_id` (Claude's, else `null`); `input_tokens` and `output_tokens` (Claude's usage, or `prompt_tokens` and `completion_tokens`); `cache_write_5m`, `cache_write_1h` and `cache_read` (0 for vLLM); `ttfa` and `total` (seconds after sending, or `null`); `cost_usd` (Claude, from usage at list price; `null` for vLLM).
 
 Commands, run from the repository root:
 
@@ -1092,7 +1133,8 @@ Commands, run from the repository root:
 | freeze (PLAN M6) | `uv run python -m filings.freeze --write --host-record data/host/host-record.json` |
 | host check (GPU host, every session after the freeze) | `uv run --no-project --python 3.13 python -m filings.hostrun --verify-host` |
 | Claude run | `uv run python -m filings.run_claude --setting single --run haiku-1 --budget-usd 1` (`--run sonnet --budget-usd 8`) |
-| Nemotron run (GPU host) | `flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 python -m filings.hostrun --setting single --run nemotron-off` |
+| GPU clocks (GPU host) | `uv run --no-project --python 3.13 python -m filings.hostrun --clocks data/runs/clocks-before.csv` before the server starts (`clocks-after.csv` after it stops) |
+| Nemotron run (GPU host) | `flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 python -m filings.hostrun --setting single --run nemotron-off --stop-at <UTC time>` |
 | collect a host run | `uv run python -m filings.collect --setting single --run nemotron-off` |
 | grade | `uv run python -m filings.grade --budget-usd 70` (the amount set at M5, section 15) |
 | numeric check | `uv run python -m filings.numeric` |
@@ -1109,19 +1151,19 @@ Files:
 | `results/retrieval/<setting>.jsonl` | per question: id, gold pages, vector and full-text lists (50 each), fused 10 with scores, prompt SHA-256 | yes |
 | `results/retrieval/<setting>-summary.json` | recall@k and MRR, overall and by type | yes |
 | `results/packets/<setting>.json` | the run packet of section 14 (hashes only) | yes |
-| `results/answers/<setting>/<run>.jsonl` | per question: id, prompt SHA-256, visible answer, final answer, citations, flags, usage, times, stop reason, attempts | yes |
-| `results/answers/<setting>/<run>-meta.json` | settings; for Nemotron also the server command, start-up lines, package freeze and GPU samples summary | yes |
+| `results/answers/<setting>/<run>.jsonl` | the answer rows above, one per question | yes |
+| `results/answers/<setting>/<run>-meta.json` | the meta above; for Nemotron with the server command, start-up lines, package freeze, clocks and GPU samples summary | yes |
 | `results/grades/grader.jsonl`, `grader-repeat.jsonl`, `numeric.jsonl` | labels and reasons | yes |
 | `results/summary.json` | every reported figure, with its definition and n | yes |
 | `results/spend.jsonl` | the API spend ledger of section 15 | yes |
 | `results/planted.txt` | the planted-bug check (TESTING P) | yes |
 | `site-export/` | the website export of section 18, which holds the questions and reference answers of the three traces | no (git-ignored) |
-| `data/runs/<setting>/prompts.jsonl` and `packet.json`, raw completions with reasoning, GPU samples, server logs | inputs and raw outputs | no (git-ignored) |
+| `data/runs/`: `<setting>/prompts.jsonl`, `<setting>/packet.json` and the files of a GPU session above; `data/host/host-record.json` | inputs, raw completions with reasoning, GPU samples, server logs | no (git-ignored) |
 
 The passage texts are not committed, because the PDFs' repository states no license. No question text is committed either: the results files name each question by its id. Model answers and grader reasons are committed; they can quote the filings and the reference answers, which NOTICE covers. The prompt SHA-256 lets anyone with the pinned files rebuild the prompts and compare. `filings.collect` raises, naming the question or the run, unless:
 
 - every run of a setting has a row for each question of its packet, with the same prompt SHA-256 for each question;
-- a GPU run's meta holds the SHA-256 of the setting's packet in `results/packets/`.
+- a GPU run's `meta.json` has as `packet_sha256` the SHA-256 of the setting's packet in `results/packets/`.
 
 A repeat of a failed run (section 13) is named `<run>-repeat`, for example `--run haiku-1-repeat`.
 
@@ -1494,7 +1536,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 - `verify_packet(packet: Path, repo: Path) -> dict` raises `PacketError`, naming the file, unless `prompts.jsonl` and every file the packet lists hash as it says. It returns the packet and its SHA-256.
 - `verify_host(freeze: Path, repo: Path, *, home: Path, run_cmd) -> None` makes the three host checks of section 14 and raises `PacketError`, naming the file or the vLLM environment (T14.11). `home` replaces `~` in `host.model.dir` and `host.vllm.env`. `run_cmd(args: list[str]) -> bytes` returns the standard output of a command; the default is `subprocess.run(args, capture_output=True, check=True).stdout`. It is called once, with `["uv", "pip", "freeze", "--python", "<env>/bin/python"]`.
 - `record_host(repo: Path, *, home: Path, run_cmd, now) -> dict` makes host check 2 with the pins file and the model folder that `[vllm]` of `config/eval.toml` names (`model_pins`, `model_dir`), runs `uv pip freeze` for `[vllm].env` through `run_cmd`, and returns the host record of section 14; `--record-host` writes it to `data/host/host-record.json`.
-- `run_setting(packet: Path, run_name: str, out_dir: Path, *, get_json, post_json, open_stream, clock, sleep, rand, stop_at: float | None = None) -> dict` calls `verify_packet` before anything else, then `run_requests`; it writes the rows and returns the meta (T14.10).
+- `run_setting(packet: Path, run_name: str, out_dir: Path, *, get_json, post_json, open_stream, clock, sleep, rand, now, run_cmd, sampler, server_log: Path, stop_at: float | None = None) -> dict` calls `verify_packet` before anything else, then `run_requests` with the run dict of `run_name`. It writes `out_dir/rows.jsonl` and `out_dir/meta.json` in the formats of section 16, and returns the meta (T14.10). `run_cmd` is that of `verify_host`, here for the driver query and `uv pip freeze`; `sampler(path: Path) -> Callable[[], None]` starts the nvidia-smi samples into `path` (`out_dir/gpu.csv`) and returns the function that stops them; `server_log` is `data/runs/server.log`; `now` gives the UTC time.
 
 **`filings.grade`:**
 
@@ -1536,13 +1578,13 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 - `Budget(limit_usd: float, ledger: Path = Path("results/spend.jsonl"), command: str = "", cap_usd: float = 100.0)`, with `.reserve(key: str, usd: float) -> bool`, `.settle(key: str, usd: float) -> None` and `.stopped: bool`. `reserve` returns `False`, and does so from then on, once a reservation would take the total past min(T0 + `limit_usd`, `cap_usd`).
 - `api_lock(path: Path = Path("data/api.lock"))`, a context manager that raises `RuntimeError` when another process holds the lock.
 
-**`filings.freeze`:** `FROZEN_PATHS`; `MAC_FILES` (the ten paths of `mac_files`); `FreezeError(rule: str, path: str | None, message: str)`, with those three attributes; `question_list_sha256(ids: list[str]) -> str`; `GateInfo` (`freeze_commit`, `head`, `freeze_sha256`, `amendments`); `gate(repo: Path) -> GateInfo` (section 14); `verify_freeze(path: Path) -> dict`, the content of `freeze.json` once rules 1 and 2 hold; `load_test_questions(repo: Path, dataset: Path) -> tuple[list[Question], GateInfo]`, which calls `gate` before it opens `dataset`, then checks the dataset's two hashes (rule `"dataset"`); `build_freeze(repo: Path, dataset: Path, host_record: dict, frozen_utc: str) -> dict` (section 14, T14.13); `main(argv)`, whose `--write --host-record <path>` writes `config/freeze.json` and refuses to overwrite one that exists.
+**`filings.freeze`:** `FROZEN_PATHS`; `MAC_FILES` (the ten paths of `mac_files`); `FreezeError(rule: str, path: str | None, message: str)`, with those three attributes; `question_list_sha256(ids: list[str]) -> str`; `GateInfo` (`freeze_commit`, `head`, `freeze_sha256`, `amendments`); `gate(repo: Path) -> GateInfo` (section 14); `verify_freeze(path: Path) -> dict`, the content of `freeze.json` once rules 1 and 2 hold; `dev_info(repo: Path) -> GateInfo`, for the development set; `load_test_questions(repo: Path, dataset: Path) -> tuple[list[Question], GateInfo]`, which calls `gate` before it opens `dataset`, then checks the dataset's two hashes (rule `"dataset"`); `build_freeze(repo: Path, dataset: Path, host_record: dict, frozen_utc: str) -> dict` (section 14, T14.13); `main(argv)`, whose `--write --host-record <path>` writes `config/freeze.json` and refuses to overwrite one that exists.
 
 **`filings.packet`:** `write_packet(setting: str, repo: Path) -> dict` writes `data/runs/<setting>/packet.json` and `results/packets/<setting>.json` (section 14), and returns the packet.
 
-**`filings.meta`:** `run_meta(command: list[str], gate: GateInfo | None, started: datetime, ended: datetime, **extra) -> dict`, the `meta` object of section 16.
+**`filings.meta`:** `run_meta(command: list[str], gate: GateInfo, started: datetime, ended: datetime, **extra) -> dict`, the `meta` object of section 16, with `extra` added as further keys. For the development set, `gate` is `filings.freeze.dev_info(repo)`: `GateInfo(None, <HEAD>, None, ())`.
 
-**`filings.collect`:** `check_prompt_hashes(runs: dict[str, dict[str, str]]) -> None`, where `runs` maps each run to its question ids and their prompt SHA-256; it raises `ValueError`, naming the id and the runs (T16.1). `collect(setting: str, run: str, repo: Path) -> None` (section 16).
+**`filings.collect`:** `check_prompt_hashes(runs: dict[str, dict[str, str]]) -> None`, where `runs` maps each run to its question ids and their prompt SHA-256; it raises `ValueError`, naming the id and the runs (T16.1). `collect(setting: str, run: str, repo: Path) -> None` reads the files of a GPU session (section 16) under `repo/data/runs/`, makes its checks, and only then writes `results/answers/<setting>/<run>.jsonl` and `<run>-meta.json`.
 
 **`filings.blind`:** `draw_sample(grades: dict[str, dict[str, tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str, str]]`, where `grades[run][id]` is (question type, label) and each item is (part, run, id), as section 11.3; `write_packet(sample: list[tuple[str, str, str]], answers: dict[tuple[str, str], dict], out_dir: Path, seed: int = 20261217) -> None` writes `packet.csv` and `key.json`.
 
