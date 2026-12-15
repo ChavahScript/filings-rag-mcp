@@ -2,7 +2,7 @@
 
 Every test has a number and cites the [SPEC](SPEC.md) section it checks. Its expected values come from SPEC and this file, never from a run of the code.
 
-Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the question and has no test; SPEC 22 (CI) runs the tests below; SPEC 23 is the interface the tests call. Two sections have letters, so that they do not collide with SPEC 22 and 23: H (repository hygiene, H1 to H5) and P (planted bugs, P1 to P32).
+Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the question and has no test; SPEC 22 (CI) runs the tests below; SPEC 23 is the interface the tests call. Two sections have letters, so that they do not collide with SPEC 22 and 23: H (repository hygiene, H1 to H6) and P (planted bugs, P1 to P33).
 
 - Changing an expected value or a tolerance needs a derivation from SPEC, in its own commit, with the reason.
 - Seeds are fixed below and are never drawn again after a failure.
@@ -776,6 +776,7 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | H3 | lint | `ruff check` and `ruff format --check` are clean |
 | H4 (data) | FinanceBench text in the committed files outside `results/` (`git ls-files`), with the method of `docs/checks/committed_text.py`. Every text, whether a question, an answer or a file, is first normalised: each run of whitespace (Python's `\s+`) becomes one space, the ends are stripped, and the text is put in lower case. A word is then what lies between two spaces, and a 6-word run is 6 consecutive words. A file that is not UTF-8 is skipped | no question's text, no 6-word run of a question or of a reference answer, and no whole reference answer of 8 or more characters (counted after normalising) in any file. The test prints ids and paths only |
 | H5 | the pins in `config/eval.toml`, which repeat SPEC 1 | every value of `[sources]`, the `model` and `revision` of `[embed]`, and the `version`, `env`, `model_dir`, `model_repo`, `model_revision` and `model_pins` of `[vllm]` appears verbatim in SPEC 1: the text of `docs/SPEC.md` from its heading `## 1. Sources and pins` to the next heading that starts with `## ` |
+| H6 | imports of the website export (SPEC 14, 18): every `.py` file under the frozen paths, read with `ast` | no `import export` or `import export.<module>`, no `from export import …` or `from export.<module> import …`, and no call of `importlib.import_module` or `__import__` whose first argument is the string `"export"` or starts with `"export."`. Run on a temporary folder whose `filings/x.py` holds `from export import website`, the check reports `filings/x.py` |
 
 ## P. Planted bugs (mutation check)
 
@@ -815,3 +816,4 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | P30 | the grader rule fires when \|d\| is more than 10 points, whatever the interval | T13.9 |
 | P31 | the ledger settles only the last attempt of a request | T15.5 |
 | P32 | a batch that does not fit the budget with none in flight stops grading instead of shrinking | T11.12 |
+| P33 | `filings/summary.py` imports `export.website` | H6 |

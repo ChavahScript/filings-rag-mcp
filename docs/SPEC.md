@@ -1001,7 +1001,7 @@ It raises `FreezeError`, naming the file, if one of the ten files or the dataset
 
 T14.4 checks that its values equal this document's.
 
-**Frozen paths:** `filings/`, `prompts/`, `config/`, `scripts/`, `uv.lock` and `pyproject.toml`. Excluded: the website export, `export/`, and its tests, `tests/export/` (section 18). The export only reads `results/` and writes the site data; nothing in the frozen paths imports it; adding or changing it needs no amendment.
+**Frozen paths:** `filings/`, `prompts/`, `config/`, `scripts/`, `uv.lock` and `pyproject.toml`. Excluded: the website export, `export/`, and its tests, `tests/export/` (section 18). The export only reads `results/` and writes the site data; nothing in the frozen paths imports it (TESTING H6); adding or changing it needs no amendment.
 
 **The gate.** `filings.freeze.gate(repo)` raises `FreezeError` unless all of these hold. It checks them in order and raises at the first that fails. `FreezeError` has the attributes `rule` (`"1"` to `"5"`, or `"dataset"` below), `path` (the file concerned, or `None`), and a message that says how to fix it.
 
@@ -1385,7 +1385,7 @@ Every figure comes from `results/summary.json` (section 17). In `comparison.json
 **Outside the freeze.** The export is the package `export/`, with its tests in `tests/export/`; both are outside the frozen paths (section 14). Its rules:
 
 - it only reads `results/` (and HEAD from git, for `commit` in `project.json`), and writes the site data, under `--out`;
-- nothing in the frozen paths imports it;
+- nothing in the frozen paths imports it (TESTING H6);
 - adding or changing it, or this section, needs no amendment: it changes no result. Every number in `project.json` and `comparison.json` equals the matching value of `results/summary.json`, and every number in a trace that of its `results/` row (T18.5). LOG records each change, with its date and reason.
 
 **Written at M12** (PLAN). The format of the traces is settled then, in this section, once the website page is designed from real results; the tests (TESTING 18) are written next, before the export code. The trace below is a draft. It holds texts that no file in `results/` holds: the question, the reference answer, the passage texts, and the document's company, form and link (section 16). M12 settles where they come from, within the rules above, or leaves them out. A trace for a question with no results is not defined yet.
