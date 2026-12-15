@@ -237,7 +237,7 @@ These functions are used only to compare texts (the evidence checks of DATA.md a
 - T ≤ 384: one chunk, tokens [0, T);
 - otherwise: windows [s, min(s + 384, T)) for s = 0, 320, 640, …, ending with the first window that reaches T. That is 1 + ⌈(T − 384) / 320⌉ windows.
 
-**Chunk text.** The slice of the clean page text from the start offset of the window's first token to the end offset of its last token.
+**Chunk text.** The slice of the clean page text from the start offset of the window's first token to the end offset of its last token. A `Chunk`'s `start` and `end` are these two character offsets, and its `n_tokens` is the number of tokens in its window, at most 384: not the tokens of `embed_text`.
 
 **Keys and chunk order.** Chunks are numbered 0, 1, … within a page. The key is `<doc_id>:p<page>:c<index>`, for example `3M_2018_10K:p59:c0`. **Chunk order** sorts by `doc_id` in code-point order (in SQL, `COLLATE "C"`), then by page, then by index, the last two as numbers.
 
@@ -268,7 +268,7 @@ The text that is embedded and indexed (`embed_text`) is the header, `"\n"`, then
 
 - Passages are embedded as `embed_text` with no instruction, in batches of 32, in chunk order.
 - A query gets the instruction `Represent this sentence for searching relevant passages: ` in front, as the model card recommends for short queries against passages.
-- A query of more than 510 tokens with its instruction is an error.
+- A query is counted as `embed_text` is (section 4): the instruction followed by the query, encoded without special tokens, may have at most 510 tokens, which with [CLS] and [SEP] fill the model's 512. A longer one makes `embed_query` raise `ValueError`; nothing is truncated.
 
 **Storage.** A pgvector column `vector(768)`, compared with `<=>` (cosine distance). The vectors have unit length.
 
@@ -331,11 +331,11 @@ The text that is embedded and indexed (`embed_text`) is the header, `"\n"`, then
 - A tool called before `configure` raises `RuntimeError`.
 - Tests pass their own `Deps`: fakes that record their calls (T8.3, T8.7), or a connection to the test database with a shared `Embedder` (T8.2, T8.4, T8.9). A database that is down is a `connect` that raises; the DSN guard of section 2 allows no other way to reach a server that is not there.
 
-Three tools. Their type hints are the schemas. All three are registered with `@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))`, `ToolAnnotations` from `mcp.types`.
+Three tools. Their type hints are the schemas. Each returns a `dict`, the object shown or listed below, with `None` for JSON's `null`; a direct call from Python, as in the tests, gives that `dict`, since `@mcp.tool` returns the function unchanged in mcp 2.3.0. All three are registered with `@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))`, `ToolAnnotations` from `mcp.types`.
 
 **`search_filings(query: str, doc_id: str | None = None, company: str | None = None, corpus: Literal["financebench", "edgar", "dev"] = "financebench", k: int = 10)`**
 
-The hybrid search of section 7 over the corpus. `doc_id` narrows it to one document; `company` narrows it to one company, by exact match on the company field. k is between 1 and 20. It returns:
+The hybrid search of section 7 over the corpus. `doc_id` narrows it to one document; `company` narrows it to one company, by exact match on the company field. k is between 1 and 20. It returns, with the results in the order of the fused list of section 7, cut at k:
 
 ```json
 {
@@ -345,7 +345,7 @@ The hybrid search of section 7 over the corpus. `doc_id` narrows it to one docum
     {
       "rank": 1,
       "chunk": "3M_2018_10K:p59:c0",
-      "score": 0.0325,
+      "score": 0.03278688524590164,
       "doc_id": "3M_2018_10K",
       "company": "3M",
       "form": "Form 10-K",
@@ -356,6 +356,8 @@ The hybrid search of section 7 over the corpus. `doc_id` narrows it to one docum
   ]
 }
 ```
+
+In each result, `rank` counts from 1; `chunk` is the chunk key; `score` is the chunk's fused score (section 7), unrounded: here 2/61, first in both lists; `text` is the chunk text of section 4, without the header, which is the citation's `label`.
 
 **`get_page(doc_id: str, page: int)`** returns `doc_id`, `company`, `form`, `page`, `pages` (the document's page count), the page's clean `text`, and `citation`.
 
@@ -1745,7 +1747,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 **`filings.chunk`:**
 
 - `window_bounds(n_tokens: int, size: int = 384, stride: int = 320) -> list[tuple[int, int]]`.
-- `Chunk`: `doc_id`, `page`, `index`, `text`, `start`, `end`, `n_tokens`, and the property `key`. `chunk_page(doc_id: str, page: int, text: str, tokenizer, size: int = 384, stride: int = 320) -> list[Chunk]`.
+- `Chunk`: `doc_id`, `page`, `index`, `text`, `start` and `end` (character offsets in the clean page text), `n_tokens` (the tokens of its window, section 4), and the property `key`. `chunk_page(doc_id: str, page: int, text: str, tokenizer, size: int = 384, stride: int = 320) -> list[Chunk]`.
 - `chunk_key(doc_id: str, page: int, index: int) -> str`; `parse_chunk_key(key: str) -> tuple[str, int, int]`; `chunk_order(key: str) -> tuple[str, int, int]`.
 - `form_label(doc_type: str) -> str`, which raises `ValueError` for a value other than the four of section 4; `header(company: str, form: str, doc_id: str, page: int) -> str`.
 - `embed_text(header: str, text: str, tokenizer, limit: int = 510) -> str` returns `header + "\n" + text`, and raises `ValueError` if that has more than `limit` tokens without special tokens (section 4).
@@ -1756,7 +1758,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 - `.session`, the `onnxruntime.InferenceSession`, whose `get_providers()` and `get_session_options()` T5.4 reads;
 - `.tokenizer`;
 - `.embed_passages(texts: list[str]) -> numpy.ndarray` (n × 768, float32);
-- `.embed_query(text: str) -> numpy.ndarray` (768,), which raises `ValueError` above 510 tokens with its instruction.
+- `.embed_query(text: str) -> numpy.ndarray` (768,), which raises `ValueError` when `QUERY_INSTRUCTION + text` has more than 510 tokens without special tokens (section 5).
 
 **`filings.db`:**
 
@@ -1768,11 +1770,11 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 **`filings.search`:**
 
 - `Scope(corpus: str, doc_id: str | None = None, company: str | None = None)`.
-- `Passage`: `doc_id`, `page`, `index`, `company`, `form`, `text`, and the properties `key` and `header`.
+- `Passage`: `doc_id`, `page`, `index`, `company`, `form`, `text` (the chunk text of section 4, without the header), and the properties `key`, `chunk_key(doc_id, page, index)`, and `header`, `header(company, form, doc_id, page)`.
 - `rrf_fuse(lists: list[list[str]], rrf_k: int = 60, top: int = 10) -> list[tuple[str, float]]`.
 - `fts_query_text(conn, query: str) -> str`, the tsquery of section 6 as PostgreSQL prints it (T6.1).
 - `vector_search(conn, qvec, scope: Scope, depth: int = 50) -> list[tuple[str, float]]`; `fts_search(conn, query: str, scope: Scope, depth: int = 50) -> list[tuple[str, float]]`.
-- `hybrid_search(conn, embedder, query: str, scope: Scope, k: int = 10) -> SearchResult`, with the fields `vector`, `fts`, `fused` and `passages: list[Passage]`, the last labelled P1 … Pn in order.
+- `hybrid_search(conn, embedder, query: str, scope: Scope, k: int = 10) -> SearchResult` calls `embedder.embed_query(query)` once, then `vector_search` and `fts_search` at depth 50. `SearchResult` has the fields `vector` and `fts`, those two lists; `fused`, `rrf_fuse([the keys of vector, the keys of fts], 60, top=k)`, so at most k entries; and `passages: list[Passage]`, the passage of each key of `fused`, in the same order. The label is the position, not a field: `passages[i]` is P(i + 1).
 
 **`filings.prompt`:** `render_passages(passages: list[Passage]) -> str`; `render_answer_prompt(question: str, passages: list[Passage]) -> str`; `render_grader_prompt(question: str, gold_answer: str, justification: str, candidate: str) -> str`; `nemotron_messages(prompt: str, reasoning: bool) -> list[dict]`.
 
@@ -1864,7 +1866,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.edgar`:** `user_agent_from_env(environ: Mapping[str, str] | None = None) -> str`, which raises `ValueError` if the variable is missing or empty; `check_window(now: datetime) -> None`, which raises `ValueError` inside the window of section 19; `decode_body(body: bytes, content_encoding: str | None) -> bytes`; `Fetched` (`url`, `body`, `size`, `sha256`, `content_encoding`, `fetched_utc`); `EdgarStopped`; `EdgarClient(user_agent: str, *, stop_file: Path, opener=urllib.request.urlopen, clock, now, sleep, rand)`, with `.get(url: str) -> Fetched` (section 19) and `.now`, the callable `now` it was given; `fetch_demo(client: EdgarClient, out_dir: Path, results: Path, *, gate: GateInfo | None = None) -> list[Fetched]`; `main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = None, opener=urllib.request.urlopen, clock, now, sleep, rand, gate: GateInfo | None = None) -> int`, where `environ` `None` is `os.environ` and `gate` `None` is the `GateInfo` of section 19; `split_html_pages(html: str) -> list[str]`, which raises `ValueError` for a document with no page break.
 
-**`filings.mcp_server`:** the `MCPServer` instance `mcp`; the tools `search_filings`, `get_page` and `list_documents` of section 8, as module-level functions that the tests also call directly, and that raise `ToolError` for the errors of section 8; `Deps`, `configure(deps: Deps) -> None` and `default_deps(model_dir: Path = Path("models/bge-base-en-v1.5")) -> Deps` (section 8); `main(argv: list[str] | None = None) -> int`; `citation_url(corpus: str, doc_id: str, page: int, source_url: str) -> str`.
+**`filings.mcp_server`:** the `MCPServer` instance `mcp`; the tools `search_filings`, `get_page` and `list_documents` of section 8, as module-level functions that return the `dict` of section 8, that the tests also call directly, and that raise `ToolError` for the errors of section 8; `Deps`, `configure(deps: Deps) -> None` and `default_deps(model_dir: Path = Path("models/bge-base-en-v1.5")) -> Deps` (section 8); `main(argv: list[str] | None = None) -> int`; `citation_url(corpus: str, doc_id: str, page: int, source_url: str) -> str`.
 
 ### 23.2 Database schema
 

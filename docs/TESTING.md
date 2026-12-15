@@ -167,11 +167,11 @@ T4.1, `window_bounds(n)` with size 384 and stride 320:
 | # | Check | Pass |
 |---|---|---|
 | T5.1 (model) | `embed_passages` on 3 texts | shape `(3, 768)`, float32, every row's L2 norm within 1e-5 of 1 |
-| T5.2 (model) | the same text embedded twice, and once alone and once in a batch of 32 longer texts | identical bits the first way; cosine ≥ 0.99999 the second |
+| T5.2 (model) | the same text embedded alone twice; then once alone and once as the first text of one batch of 32, whose other 31 texts are longer | identical bits the first way; cosine ≥ 0.99999 the second |
 | T5.3 (model) | `embed_query("x")` | equals `embed_passages(["Represent this sentence for searching relevant passages: x"])[0]` exactly |
 | T5.4 (model) | the ONNX Runtime session | providers exactly `["CPUExecutionProvider"]`; intra-op threads 4, inter-op 1 |
 | T5.5 (model) | a sanity check of meaning | cos(q("total revenue"), p("Net sales increased in the year")) > cos(q("total revenue"), p("The weather was mild in the spring")) |
-| T5.6 (model) | a query of more than 510 tokens with its instruction | raises |
+| T5.6 (model) | with n the number of tokens of `QUERY_INSTRUCTION`, encoded without special tokens by `tokenizers.Tokenizer.from_file` on the model's `tokenizer.json`: `embed_query(" ".join(["a"] * (510 - n)))`, then the same with one more `"a"` | a vector of shape (768,), the query and its instruction being exactly 510 tokens; then `ValueError` |
 
 ## 6. Full-text search (SPEC 6)
 
@@ -193,18 +193,26 @@ Keys in T7.1 to T7.3: A = `d:p1:c0`, B = `d:p2:c0`, C = `d:p3:c0`, D = `d:p4:c0`
 | T7.3 | a key at rank 50 of one list only | score 1/110 = 0.00909090909090909 |
 | T7.4 | `top=10` with 15 distinct keys; with 3 keys | 10; 3 |
 | T7.5 (db) | the scopes, with a development chunk and an EDGAR chunk whose text equals a FinanceBench chunk | `single` returns only its document; `shared` returns only corpus `financebench` |
-| T7.6 (db, model) | the vector list against a numpy brute-force cosine search over the same scope, for 5 queries on the development documents; the reference distances are computed in float64 from the stored vectors | the same keys in the same order, except among ties: at every rank i ≤ 50, the float64 distance of the database's key and the reference distance at rank i differ by at most 1e-6, and two keys may swap places only if their reference distances differ by at most 1e-6 |
+| T7.6 (db, model) | the vector list against a numpy brute-force cosine search over the same scope, for the five queries below, each over `Scope("dev")`; the reference distances are computed in float64 from the stored vectors | the same keys in the same order, except among ties: at every rank i ≤ 50, the float64 distance of the database's key and the reference distance at rank i differ by at most 1e-6, and two keys may swap places only if their reference distances differ by at most 1e-6 |
 | T7.7 (db) | two equal vectors in `PFIZER_x` and `Pfizer_x` | `PFIZER_x` first |
-| T7.8 (db, model, data) | `hybrid_search` on each development document | at most 10 passages, all from that document, labelled P1 … Pn |
+| T7.8 (db, model, data) | `hybrid_search(conn, embedder, q, Scope("dev", doc_id=D))` for each development document D and each of the five queries below | at most 10 passages, all from D; `fused` has as many entries, and the passages' keys are its keys in order, so that `passages[i]` is P(i + 1); for each passage, `header + "\n" + text` equals its chunk's stored `embed_text` |
+
+T7.6, T7.8 and T8.4 use these five queries, made up for the tests and the same for every document:
+
+1. `What was total revenue for the fiscal year?`
+2. `How much cash and cash equivalents did the company hold at the end of the period?`
+3. `What are the main risks the company describes?`
+4. `How many employees does the company have?`
+5. `What did the company spend on research and development?`
 
 ## 8. MCP server (SPEC 8)
 
 | # | Check | Pass |
 |---|---|---|
 | T8.1 | the tool list | exactly `search_filings`, `get_page` and `list_documents`; parameters and defaults as SPEC 8; read-only and not open-world |
-| T8.2 (db, model) | a `search_filings` result, after `configure(Deps(connect=<a read-only connection to the test database>, embedder=<the tests' shared Embedder>))`, on toy rows | the fields of SPEC 8; the citation label is the header; the URL is `citation_url` of the chunk's document and page |
+| T8.2 (db, model) | a `search_filings` result, after `configure(Deps(connect=<a read-only connection to the test database>, embedder=<the tests' shared Embedder>))`, on toy rows | a `dict` with the fields of SPEC 8; `rank` counts from 1; each result's `text` is its chunk's text, without the header; its `score` equals, as a float, the chunk's score in `fused` of `hybrid_search` with the same query and scope on the same database, unrounded; the citation label is the header; the URL is `citation_url` of the chunk's document and page |
 | T8.3 | after `configure(Deps(connect=<fake>, embedder=<fake>))`, whose fakes record their calls: `search_filings` with an empty query, a query of spaces, k = 0 and k = 21; `get_page` with page 0 | each raises `ToolError` whose message names the problem (the query, k, the page); neither fake is called, because the arguments are checked before any connection (SPEC 8) |
-| T8.4 (db, model, data) | `search_filings(q, doc_id=D, corpus="dev")` against `hybrid_search(conn, emb, q, Scope("dev", doc_id=D))` | the same chunk keys in the same order |
+| T8.4 (db, model, data) | `search_filings(q, doc_id=D, corpus="dev")` against `hybrid_search(conn, emb, q, Scope("dev", doc_id=D))`, for each development document D and each of the five queries below | the same chunk keys in the same order |
 | T8.5 (model) | the server as a stdio subprocess: `async with Client(stdio_client(StdioServerParameters(command=sys.executable, args=["-m", "filings.mcp_server"], cwd=<repository root>), errlog=err)) as client:` then `await client.list_tools()`, with `from mcp import Client, StdioServerParameters`, `from mcp.client.stdio import stdio_client`, and `err` a temporary file open for writing. No database is needed: connections open per call | the three tools of SPEC 8; stdout carries only protocol; `err` holds the line `filings-search ready`, which `main` logs at INFO once the model has loaded, and which reaches stderr through `main`'s `logging.basicConfig` (SPEC 8, 23) |
 | T8.6 (db) | a write through `default_deps().connect()`, the server's connection | rejected as read-only |
 | T8.7 | the database down: `configure(Deps(connect=<a function that raises psycopg.OperationalError>, embedder=<a fake that records its calls>))`, then each of the three tools with valid arguments | each raises `ToolError` whose message contains `scripts/db.sh start`; the embedder is not called |
