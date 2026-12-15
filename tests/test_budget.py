@@ -1,0 +1,160 @@
+"""TESTING 15: the bound, the ledger, the budget and the lock (SPEC 15, 23.1).
+
+The ledger, budget and lock are tested on temporary files (TESTING 15).
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+
+import pytest
+
+from filings.budget import Budget, api_lock, ledger_total, open_reservations, request_bound_usd
+
+
+def entry(key: str, kind: str, usd: float, time: str = "2026-12-15T00:00:00Z") -> dict:
+    """A ledger line in the format of SPEC 15."""
+    return {"time": time, "command": "filings.run_claude", "key": key, "kind": kind, "usd": usd}
+
+
+def write_ledger(path, entries: list[dict]) -> None:
+    path.write_text("".join(json.dumps(e) + "\n" for e in entries), encoding="utf-8")
+
+
+# --- T15.1 -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("args", "kwargs", "expected"),
+    [
+        (("claude-sonnet-5-5", 20000, 16384), {}, 0.20404),
+        (("claude-opus-5-5", 6000, 8192), {"batch": True}, 0.09412),
+        (("claude-haiku-5-5", 99900, 1000), {}, 0.0105),  # the lower rate card
+        (("claude-haiku-5-5", 99901, 1000), {}, 0.0525005),  # the higher rate card
+    ],
+)
+def test_t15_1_request_bound_usd(args, kwargs, expected):
+    assert abs(request_bound_usd(*args, **kwargs) - expected) <= 1e-12
+
+
+# --- T15.2 -------------------------------------------------------------------------------
+
+LEDGER_1 = [
+    entry("a#1", "reserve", 1.00),
+    entry("a#1", "settle", 1.00),
+    entry("b#1", "reserve", 2.50),
+    entry("b#1", "settle", 2.50),
+    entry("c#1", "reserve", 0.30),
+    entry("c#1", "settle", 0.20),
+    entry("d#1", "reserve", 0.40),
+]
+LEDGER_2 = [
+    entry("dev/haiku-1/dev-01#1", "reserve", 0.30),
+    entry("dev/haiku-1/dev-01#1", "settle", 0.10),
+    entry("dev/haiku-1/dev-01#1", "reserve", 0.20),
+    entry("dev/haiku-1/dev-01#1", "settle", 0.05),
+]
+LEDGER_3 = [  # a crash: the first command never settles its reservation
+    entry("k#1", "reserve", 0.30, time="2026-12-15T00:00:00Z"),
+    entry("k#1", "reserve", 0.20, time="2026-12-15T01:00:00Z"),
+    entry("k#1", "settle", 0.05, time="2026-12-15T01:00:01Z"),
+]
+
+
+@pytest.mark.parametrize(
+    ("entries", "total", "open_entries"),
+    [
+        (LEDGER_1, 4.10, [LEDGER_1[6]]),
+        (LEDGER_2, 0.15, []),
+        (LEDGER_3, 0.35, [LEDGER_3[0]]),
+    ],
+)
+def test_t15_2_ledger_total_and_open_reservations(tmp_path, entries, total, open_entries):
+    path = tmp_path / "spend.jsonl"
+    write_ledger(path, entries)
+    assert abs(ledger_total(path) - total) <= 1e-12
+    assert open_reservations(path) == open_entries
+
+
+def test_t15_2_budget_after_a_crash(tmp_path):
+    path = tmp_path / "spend.jsonl"
+    write_ledger(path, LEDGER_3[:1])
+    assert abs(ledger_total(path) - 0.30) <= 1e-12
+
+    budget = Budget(limit_usd=1, ledger=path)
+    # T0 is 0.30, so the limit is min(0.30 + 1, 100) = 1.30.
+    assert budget.fits(0.99) is True
+    assert budget.fits(1.01) is False
+    assert budget.reserve("k#1", 0.20) is True
+    budget.settle("k#1", 0.05)
+
+    assert abs(ledger_total(path) - 0.35) <= 1e-12
+    assert open_reservations(path) == [LEDGER_3[0]]
+
+
+# --- T15.3 -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("total", "allowed"), [(99.80, False), (99.79, True)])
+def test_t15_3_the_cap(tmp_path, total, allowed):
+    path = tmp_path / "spend.jsonl"
+    write_ledger(path, [entry("x#1", "reserve", total), entry("x#1", "settle", total)])
+    budget = Budget(limit_usd=10, ledger=path)
+    assert budget.reserve("k#1", 0.20404) is allowed  # 100.00404 > 100; 99.99404
+
+
+def test_t15_3_the_limit(tmp_path):
+    path = tmp_path / "spend.jsonl"
+    path.write_text("", encoding="utf-8")
+    budget = Budget(limit_usd=0.5, ledger=path)
+    assert budget.reserve("k1#1", 0.20404) is True
+    assert budget.reserve("k2#1", 0.20404) is True
+    assert budget.reserve("k3#1", 0.20404) is False  # 0.61212 > 0.5
+
+
+# --- T15.6 -------------------------------------------------------------------------------
+
+SECOND_COMMAND = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+from filings.budget import api_lock
+with api_lock(Path(sys.argv[2])):
+    print("request sent")
+"""
+
+
+def test_t15_6_a_second_api_command_exits_before_any_request(tmp_path, repo_root):
+    lock = tmp_path / "api.lock"
+    with api_lock(lock):
+        second = subprocess.run(
+            [sys.executable, "-I", "-c", SECOND_COMMAND, str(repo_root), str(lock)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    assert second.returncode != 0
+    assert "RuntimeError" in second.stderr
+    assert "request sent" not in second.stdout
+
+
+# --- T15.8 -------------------------------------------------------------------------------
+
+
+def test_t15_8_fits(tmp_path):
+    path = tmp_path / "spend.jsonl"
+    path.write_text("", encoding="utf-8")
+    budget = Budget(limit_usd=0.5, ledger=path)
+
+    assert budget.fits(0.3) is True
+    assert budget.reserve("k1", 0.3) is True
+    assert budget.fits(0.3) is False
+    assert budget.stopped is False
+    budget.settle("k1", 0.1)
+    assert budget.fits(0.3) is True  # 0.4 <= 0.5
+    assert budget.reserve("k2", 0.45) is False
+    assert budget.stopped is True
+    assert budget.fits(0.01) is False
