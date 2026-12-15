@@ -1,0 +1,24 @@
+# Secrets and personal files: never committed
+.env
+.env.*
+!.env.example
+private/
+
+# Downloaded data, models and local database files (docs/DATA.md says how to fetch them)
+data/
+models/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Editors and the OS
+.DS_Store
+.idea/
+.vscode/

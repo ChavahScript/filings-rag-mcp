@@ -1,0 +1,49 @@
+[project]
+name = "filings-rag-mcp"
+version = "0.1.0"
+description = "Question answering over SEC filings with page citations, served over MCP, and a measured comparison of answer engines on FinanceBench."
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "anthropic==2.21.0",
+    "mcp==2.3.0",
+    "numpy==2.5.5",
+    "onnxruntime==1.32.0",
+    "pandas==3.1.2",
+    "pgvector==0.5.1",
+    "psycopg==3.3.10",
+    "psycopg-binary==3.3.10",
+    "pydantic==2.14.4",
+    "pypdfium2==5.15.2",
+    "tokenizers==0.23.3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.7",
+]
+
+[tool.uv]
+package = false
+default-groups = ["dev"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error"]
+markers = [
+    "db: needs PostgreSQL at 127.0.0.1:5435 (SPEC 2)",
+    "model: needs the embedding model in models/ (docs/DATA.md)",
+    "data: needs the FinanceBench file and PDFs in data/ (docs/DATA.md)",
+    "gpu: runs on the GPU host (SPEC 10.1)",
+    "api: calls the Anthropic API; runs only with -m api",
+]
