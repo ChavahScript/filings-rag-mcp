@@ -159,7 +159,7 @@ Keys in T7.1 to T7.3: A = `d:p1:c0`, B = `d:p2:c0`, C = `d:p3:c0`, D = `d:p4:c0`
 | T8.2 (db, model) | a `search_filings` result | the fields of SPEC 8; the citation label is the header; the URL is the source URL + `#page=<page>` |
 | T8.3 | bad calls: empty query, k = 0, k = 21, an unknown `doc_id`, an unknown company, page 0, page = page count + 1 | each a tool error whose message names the problem |
 | T8.4 (db, model, data) | `search_filings(q, doc_id=D, corpus="dev")` against `hybrid_search(conn, emb, q, Scope("dev", doc_id=D))` | the same chunk keys in the same order |
-| T8.5 | the server started as a stdio subprocess by the SDK's `Client` | `list_tools` works; stdout carries only protocol; a log line goes to stderr |
+| T8.5 (model) | the server as a stdio subprocess: `async with Client(StdioServerParameters(command=sys.executable, args=["-m", "filings.mcp_server"], cwd=<repository root>)) as client:` then `await client.list_tools()`, with `from mcp import Client, StdioServerParameters` | the three tools of SPEC 8; stdout carries only protocol; a log line goes to stderr |
 | T8.6 (db) | a write through the server's connection | rejected as read-only |
 | T8.7 | the database down | a tool error that says `scripts/db.sh start` |
 
@@ -202,8 +202,8 @@ Question: What was revenue? {passages}
 | T10.9 | `final_answer` and `is_declined` | see below |
 | T10.10 | `citations` | `("See [P1] and [P3][P12].", 10)` → `([1, 3], 1)`; `("[P2, P5] and [P5]", 10)` → `([2, 5], 0)`; `("[P1;P3]", 3)` → `([1, 3], 0)`; `("[p1] [P 1] [1]", 5)` → `([], 0)` |
 | T10.11 | imports of `filings/__init__.py`, `filings/hostrun.py` and `filings/backoff.py` (AST) | only modules in `sys.stdlib_module_names`, apart from each other |
-| T10.12 | a preflight where one prompt's tokens + `max_tokens` exceed 32,768 (fake server) | the run stops; no completion request is sent |
-| T10.13 (gpu) | on the host with the server up: 2 development prompts per mode | both parse; reasoning on contains `</think>`; the start-up log reports a maximum concurrency of at least 8 at 32,768 tokens |
+| T10.12 | the preflight against the fake server below | see below |
+| T10.13 (gpu) | on the host with the server up: 2 development prompts per mode | `/tokenize` answers in the format of SPEC 10.1 for all 4; both modes parse; reasoning on contains `</think>`; the start-up log reports a maximum concurrency of at least 8 at 32,768 tokens |
 
 T10.7, `read_stream` (times are the arrival times of the lines):
 
@@ -221,6 +221,24 @@ T10.9, `final_answer` (and `is_declined` on its result):
 | `"No final line"` | `None` | no |
 | `"> Final Answer: cannot be determined from the passages"` | `"cannot be determined from the passages"` | yes |
 | ``"`Final answer:` `5.4%`"`` | `"5.4%"` | no |
+
+T10.12, the preflight of SPEC 10.1, through `preflight` and through `run_requests` (SPEC 23) with a fake server:
+
+- `get_json("/v1/models")` returns `{"object": "list", "data": [{"id": "nemotron-fp8", "object": "model"}]}`.
+- `post_json("/tokenize", body)` records the body and returns `{"count": c, "max_model_len": 32768, "tokens": [0] * c, "token_strs": None}`, with c given per prompt below.
+- The completion opener `open_stream` records every call.
+
+| Run, token counts of the prompts | Result |
+|---|---|
+| `nemotron-off`; 5000, 30720 | passes and returns `[5000, 30720]` (30,720 + 2,048 = 32,768) |
+| `nemotron-off`; 5000, 30721 | raises, naming the second prompt's id |
+| `nemotron-on`; 16384 | passes (16,384 + 16,384 = 32,768) |
+| `nemotron-on`; 16385 | raises |
+| `nemotron-off`; 5000, with `"max_model_len": 4096` in the answer | raises |
+| `nemotron-off`; `/v1/models` lists only `other-model` | raises before any `/tokenize` call |
+| `nemotron-off`; `post_json` raises `urllib.error.HTTPError` with code 400 | raises, after one attempt |
+
+Every recorded `/tokenize` body is exactly `{"model": "nemotron-fp8", "messages": nemotron_messages(prompt, reasoning), "add_generation_prompt": True}`. In every case that raises, `run_requests` sends no completion request: `open_stream` records no call.
 
 ## 11. Grading (SPEC 11)
 

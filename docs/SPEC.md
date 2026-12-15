@@ -257,13 +257,13 @@ The text that is embedded and indexed (`embed_text`) is the header, `"\n"`, then
 
 **Server.**
 
-- `mcp` 2.3.0 (`from mcp.server import MCPServer`), server name `filings-search`, transport stdio.
-- Started as `uv run --directory <repository> python -m filings.mcp_server`. CHECK: the call that runs an `MCPServer` over stdio in mcp 2.3.0.
+- `mcp` 2.3.0: `mcp = MCPServer(name="filings-search")`, with `from mcp.server import MCPServer`; transport stdio.
+- Started as `uv run --directory <repository> python -m filings.mcp_server`. The module ends with `if __name__ == "__main__": mcp.run(transport="stdio")`. In mcp 2.3.0 that call runs `anyio.run(mcp.run_stdio_async)` and returns when the client closes stdin (read in the installed package, `mcp/server/mcpserver/server.py`).
 - stdout carries only the protocol; logs go to stderr.
 - The database session is read-only (`SET default_transaction_read_only = on` at connect).
 - The embedding model is loaded once, at start.
 
-Three tools. Their type hints are the schemas, and all three are annotated read-only and not open-world.
+Three tools. Their type hints are the schemas. All three are registered with `@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))`, `ToolAnnotations` from `mcp.types`.
 
 **`search_filings(query: str, doc_id: str | None = None, company: str | None = None, corpus: Literal["financebench", "edgar", "dev"] = "financebench", k: int = 10)`**
 
@@ -399,9 +399,16 @@ With reasoning on, the system message is `/think`, with `"temperature": 0.6, "to
 **Client.** `filings/hostrun.py` imports only the standard library. It runs on the GPU host from `~/work/filings-rag-mcp`; the repository and `data/runs/<setting>/prompts.jsonl` are copied there with rsync.
 
 - It runs under `flock /tmp/gpu-timing.lock`, keeps 8 requests in flight, and submits in file order.
-- **Before the run:**
-  - `GET /v1/models` must list `nemotron-fp8`.
-  - `POST /tokenize` with the chat messages and `add_generation_prompt: true` gives every prompt's token count. Prompt tokens + `max_tokens` must not exceed 32,768 for any prompt; otherwise nothing runs. CHECK: the request format of `/tokenize` in vLLM 0.35.0.
+- **Before the run (preflight):**
+  - `GET http://127.0.0.1:8000/v1/models` must list `nemotron-fp8` in `data[].id`.
+  - `POST http://127.0.0.1:8000/tokenize` (at the server root, not under `/v1`), once per prompt, with the run's two chat messages:
+
+    ```json
+    {"model": "nemotron-fp8", "messages": [{"role": "system", "content": "/no_think"}, {"role": "user", "content": "<prompt>"}], "add_generation_prompt": true}
+    ```
+
+    (`/think` for reasoning on). In vLLM 0.35.0 a body with `messages` is a `TokenizeChatRequest`. It renders the prompt the chat route would build from the same messages and template; `add_special_tokens` is false by default, and `continue_final_message` must stay false. The answer is a `TokenizeResponse`, `{"count": <int>, "max_model_len": <int>, "tokens": [<int>, …], "token_strs": null}`, where `count` is the length of `tokens` and `max_model_len` is the server's. A failure is an error JSON with the error's HTTP status. Source: the v0.35.0 tag (commit `4cc0dd4cb95e7cbe783e2532778520cfda95b914`), `vllm/entrypoints/serve/tokenize/api_router.py`, `protocol.py` and `serving.py`.
+  - Nothing runs unless every answer has status 200, `max_model_len` is 32,768, and `count` + the run's `max_tokens` ≤ 32,768 for every prompt. The error names the first prompt that fails. T10.13 confirms the format on the host.
 - **During the run**, `nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,power.draw,clocks.sm --format=csv -lms 1000` writes to a file. It starts before the first request and stops after the last.
 - **Retries:** section 20, at most 3 attempts.
 - **Recorded per request:** the send time; the first token (the first streamed chunk with non-empty content); the first answer token (section 12.4); the end (monotonic seconds); the completion; `finish_reason`; `prompt_tokens` and `completion_tokens` from the final usage chunk; and the attempts.

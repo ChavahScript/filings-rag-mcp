@@ -51,8 +51,6 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
   3. Both Nemotron modes on the development set.
   4. T10.13.
 - **Every `CHECK:` in SPEC is settled:**
-  - the stdio call of `mcp`;
-  - vLLM's `/tokenize` format;
   - the full-text query text (T6.1);
   - the ONNX names and pooling;
   - the image digest;
