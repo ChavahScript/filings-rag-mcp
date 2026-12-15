@@ -225,3 +225,134 @@ In order:
 14. Write the home-path rule of H2 as a pattern that does not match its own text
 15. Escape the bar in the H2 pattern so the table keeps its columns
 16. Complete the list of commits in the log
+
+## 2026-12-15: Second review and fixes
+
+A second review of the specification found 21 of the 25 earlier findings resolved and 2 of the blocking ones only partly resolved. It found 8 new gaps that would leave a test writer guessing at M1 (B1 to B8), 7 other findings (N1 to N7) and 12 minor ones, and its two open questions were decided. This pass fixed all of them, in the commits listed at the end; none was waived.
+
+**Not run:** no retrieval, no model, no container, no GPU session, no ssh, no AWS command, no Anthropic API call, no SEC request and no other network call. No test question has been retrieved, answered or graded.
+
+### What changed
+
+The numbers in brackets are those of the commit list below.
+
+- **B1, with N7.** `config/freeze.json` has a defined layout (SPEC 14). Its hashes are split: the ten files of `mac_files` are checked on the Mac by the gate, and the Nemotron files and the vLLM environment on the GPU host, by `hostrun --verify-host` at the start of every session after the freeze. The new `pins/nemotron-nano-9b-v2-fp8.sha256` lists the model files, and `hostrun --record-host` records the environment for the freeze. [4]
+- **B2.** The row format of the question file, and the layouts of `dev/documents.json` and `dev/questions.jsonl`, with synthetic examples only (SPEC 1, 21). [1]
+- **B3.** The run dict, built by `filings.config.run_config` from `config/eval.toml`, where every run now has its own table. [2]
+- **B4.** The MCP tools get their database connection and embedder from an injected `Deps`; the model loads when the server starts, and the tool errors have an order (SPEC 8). [6]
+- **B5.** The files a GPU session leaves for `collect`, the answer rows, and the keys of every meta (SPEC 16). [5]
+- **B6.** The EDGAR opener, the order of each request's checks, and the fetch command (SPEC 19). [7]
+- **B7.** The layout of `results/summary.json` and the README block, which `filings.readme` writes between two markers. README holds the markers, with "No results yet." between them (SPEC 17). [9]
+- **B8.** `run_requests` takes `concurrency`, 8 by default; T15.7 uses 1. [3]
+- **Question (a), with N3.** `fails` is renamed `inferior`, worded "Nemotron is worse by more than 10 points". It is reported only if the imputation that favours Nemotron also gives it (SPEC 13). [8]
+- **N2.** The grader rule uses the Newcombe interval of the difference in agreement, not a fixed 10-point gap. [8, 14]
+- **Question (b), with N4.** The plan is checked by its worst case against $100, with a longer drop order, and the grading budget leaves room for one batch (SPEC 15). [10]
+- **N5 and N6.** The live grading fallback streams, and the ledger settles every attempt (SPEC 11.1, 15). [11]
+- **N1.** The clock fields that show a lock are named, and a lock left by earlier work on this host is cleared before the first session, outside this repository (SPEC 10.1, PLAN M5). [12]
+- **The minor findings:**
+  - `--setting dev` everywhere [4];
+  - cache tokens in the cost formula [11];
+  - the wording of PLAN's $58 [10];
+  - every CHECK in PLAN M5's list [12];
+  - `no verdict` is never provisional [8];
+  - which labels a repeat uses [8];
+  - a table for every run in `config/eval.toml` [2];
+  - H4's normalisation stated in TESTING [13];
+  - T8.5's ready line, now required by SPEC 8 [6];
+  - T14.3's wording [4];
+  - who calls `load_questions` [1];
+  - the packet's exact file list [4].
+
+### Sources read
+
+Everything was read on this Mac; nothing was fetched.
+
+- **The question file:** the names and types of its 15 fields and of the 4 fields of an evidence item, with their counts. The script ran under `python -I` and printed nothing else: 150 rows, 189 evidence items.
+- **Installed packages:**
+  - `mcp` 2.3.0: `stdio_client(server, errlog=sys.stderr)`. `Client` passes a transport such as `stdio_client(params, errlog=f)` through, which T8.5 uses to keep the server's stderr.
+  - `anthropic` 2.21.0, in `_base_client.py`: `_calculate_nonstreaming_timeout` raises `ValueError` ("Streaming is required…") for a call that is not streamed when `max_tokens` × 3,600 / 128,000 seconds exceeds 600, that is, above 21,333 tokens.
+  - Also in `anthropic` 2.21.0: `AsyncMessages.stream` returns a stream manager whose stream has `get_final_message()` (SPEC 11.1).
+- **The Message Batches API**, the basis for question (b). The second review read Anthropic's Message Batches documentation. It lists only `stream`, `speed`, `fallbacks` and `max_tokens: 0` as not allowed in a batch request, so live grading is not expected. This pass made no network call and did not read the documentation again. One real batch request at M5 confirms it (SPEC 11.1, CHECK).
+
+### Expected values
+
+Every new expected value was computed twice.
+
+- **T13.11.** The Newcombe intervals, once in floating point and once in 60-digit decimals. The two agree within 2e-14 points, and a third script read the table back from TESTING and matched it within 5e-14.
+- **T13.9.** Each row follows SPEC 13's rules in order, with the triples of T13.11.
+- **T15.5.** The ledger amounts, once as exact fractions and once in floating point: 0.0004, 0.0007, 0.0011, 0.0024, and the refused reservation (0.0104 > 0.0101).
+- **T17.1 to T17.3.**
+  - The block was rendered from the fixture by a reference renderer kept outside the repository, then checked by hand against SPEC 17's formats.
+  - Every formatted figure is at least a tenth of its last digit away from a rounding boundary.
+- **SPEC 15's figures for live grading,** once as exact fractions and once in floating point:
+  - the plan is $107.2425 and its worst case $127.305;
+  - the worst case is $97.3425 after the `shared` runs and `nemotron-off-2` are dropped, and $62.13 after all five drops;
+  - one batch of 100 at 32,768 tokens reserves $32.768 for its output at the batch price.
+- **SPEC 13's chance rates.** Exact sums over the binomial distributions, with 21 items a run and the same true agreement on both runs. The 10-point gap was the second review's estimate of 19 to 25 %.
+
+  | True agreement | Gap of more than 10 points | Interval excludes 0 |
+  |---|---|---|
+  | 90 % | 19.1 % | 1.9 % |
+  | 85 % | 27.4 % | 3.8 % |
+  | 75 % | 37.1 % | 5.3 % |
+
+- **`pins/nemotron-nano-9b-v2-fp8.sha256`** was written from DATA's table by a script, then checked against the table line by line. The table's range row for shards 4 to 10 covers seven lines.
+
+The scripts are kept outside the repository.
+
+### Checks
+
+- `uv run ruff check`: "All checks passed!".
+- `uv run ruff format --check`: "14 files already formatted".
+- `uv lock --check`: 60 packages resolved, the lock unchanged.
+- `committed_text.py` over `git ls-files`, this entry included:
+  - 150 questions and 26 files read;
+  - no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more.
+- **Hygiene:**
+  - no home path;
+  - no e-mail address other than `test@example.com`;
+  - no other project's name and no `Co-Authored-By` line;
+  - no wording about how the files were produced, outside the two exempt files.
+- **Document checks**, by scripts kept outside the repository:
+  - every Markdown table row has as many cells as its header;
+  - every relative link and anchor resolves;
+  - every test id the documents name is defined once;
+  - every JSON example in SPEC and TESTING parses, except the `GRADE_SCHEMA = …` block of SPEC 11.1, which names the schema it shows.
+
+### Decisions
+
+- **Verdicts.**
+  - The verdict values are `passes`, `inferior`, `inconclusive`, `inconclusive (grader)` and `no verdict`.
+  - `inferior`, and a sensitivity verdict of `inferior`, need the imputation that favours Nemotron as well.
+  - `no verdict` and `inconclusive (grader)` are never provisional, and nothing is disclosed with `no verdict`.
+- **The grader rule** is the Newcombe hybrid score interval (method 10). A check whose difference is more than 10 points while its interval includes 0 is disclosed next to the verdict.
+- **Host entries.** No amendment can change a `host` entry of `freeze.json`: a host that differs is put back, or the runs that need it are not made (SPEC 14).
+- **Grading budget.** Grading waits for the batches in flight before it gives up on a batch that does not fit (`Budget.fits`), so the one-batch room of N4 is enough. A batch that does not fit with none in flight stops grading.
+- **Spend ledger.**
+  - The ledger keys are `<request key>#<attempt>`.
+  - A retry that the budget refuses ends its request as `error` with reason `budget`.
+  - A request's cost is the sum of its attempts.
+- **Clocks.** Whoever starts the GPU host clears a lock left by earlier work on it, outside this repository, and records the fields before and after in this log. No command here changes clocks. `hostrun --clocks` exits with 3 when a lock shows.
+- **`config/eval.toml`.**
+  - It gains a `[sources]` table with the pins of SPEC 1.
+  - `[vllm]` gains the environment and model entries, so that `freeze --write` and `hostrun --record-host` read them from one file.
+
+### Commits
+
+In order:
+
+1. Define the row format of the question file and the layouts of the development files
+2. Define the run dict, build it from config/eval.toml, and give every run its own table
+3. Give run_requests a concurrency parameter and make the stop-line test deterministic
+4. Define the layout of freeze.json, split its checks between the Mac and the GPU host, and check the vLLM environment before GPU runs
+5. Define the files a GPU session leaves for collect, the answer rows, and the keys of every meta
+6. Inject the MCP server's database connection and embedder, load the model at start, and order the tool errors
+7. Define the EDGAR opener, the order of each request's checks, and the fetch command
+8. Rename fails to inferior, require it under the imputation that favours Nemotron, and decide the grader rule by a Newcombe interval
+9. Define the layout of results/summary.json and the README results block, and add the block's markers to README
+10. Check the plan by its worst case against $100, extend the drop order, and size the grading budget to hold one batch
+11. Stream the live grading fallback, settle every attempt in the spend ledger, and price cache tokens in the cost per request
+12. Name the fields that show a GPU clock lock, clear a leftover lock before the first session, and list every CHECK at M5
+13. State in TESTING how H4 normalises text before it compares
+14. Give the computed chance rates of the old grader gap and of the interval rule
+15. Add the log of the second review and its fixes (this entry)
