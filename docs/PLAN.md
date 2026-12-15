@@ -1,0 +1,144 @@
+# Plan
+
+The stages run in order. Each names the SPEC sections it covers and what must hold before the next one starts. The owner's to-dos come after the stages; none counts as done until the owner has done it.
+
+## M0. Specification: done on 2026-12-15
+
+- **Written:** SPEC, TESTING, DATA, this plan, README, CLAUDE.md, LOG, `pyproject.toml` with `uv.lock`, `.gitignore` and `.env.example`.
+- **Pinned:** the question file and the 84 PDFs (`pins/financebench.sha256`).
+- **Checked:** the data checks of DATA.md (page numbering, evidence text, PDF text characters, question profile, files against the tree).
+- **Not done here:** no code, no retrieval, no model run and no container.
+
+## M1. Tests first (TESTING)
+
+- The tests of TESTING are written separately, before the code is seen, from SPEC and TESTING alone.
+- They go with stubs of the interface of SPEC 23 that raise `NotImplementedError`, with `tests/conftest.py` (the network guard and the markers), and with `tests/test_hygiene.py`.
+- **Exit:** the tests are committed, and every test that needs code fails against the stubs.
+
+## M2. Implementation (SPEC 2 to 23)
+
+- **Writes:** the modules of SPEC 23, `scripts/db.sh`, `prompts/answer.txt`, `prompts/grader.txt`, `config/eval.toml` (not yet frozen) and the CI workflow (SPEC 22).
+- **Then:** the planted bugs of TESTING 23, as patches in `tests/planted/` with `scripts/planted.sh`.
+- **Exit:**
+  - `uv run pytest -q` is green, with skips only for a missing database, model, data or GPU;
+  - ruff is clean;
+  - `results/planted.txt` shows every planted bug caught.
+
+## M3. Data prep (SPEC 1 to 7, DATA)
+
+- **Needs:** the owner's to-do 3 (Docker Desktop running).
+- **Steps:**
+  1. Pull the pgvector image and pin its digest.
+  2. Download and check the development PDFs and the embedding model.
+  3. Start the database and ingest the 84 + 6 documents.
+  4. Repeat the evidence check on the clean text (188 of 189 expected).
+  5. Write the counts (pages, chunks, tokens, time) into LOG.
+- **Exit:** the `db`, `model` and `data` tests of TESTING 1 and 3 to 8 pass.
+
+## M4. Development set (SPEC 21)
+
+- 30 questions on the 6 development documents, written separately from those PDFs only, without the 150 test questions.
+- An independent second pass checks every quote and answer, and the items it disputes are dropped.
+- **Exit:** `dev/questions.jsonl` is committed, and T21 passes.
+
+## M5. Development runs (SPEC 15, step 3)
+
+- **Needs:** the owner's to-do 1 (Claude sign-in and budget).
+- **Claude:** Haiku, Sonnet and the grader on the development set, within `--budget-usd 10`.
+- **First GPU session** (at most 45 minutes):
+  1. The hash check of DATA.
+  2. The server with SPEC 10.1's flags, and its maximum-concurrency line.
+  3. Both Nemotron modes on the development set.
+  4. T10.13.
+- **Every `CHECK:` in SPEC is settled:**
+  - the stdio call of `mcp`;
+  - vLLM's `/tokenize` format;
+  - the full-text query text (T6.1);
+  - the ONNX names and pooling;
+  - the image digest;
+  - the EDGAR CIKs, which are settled at M13.
+- **Exit:** every change these runs cause is an amendment to SPEC, made before the freeze.
+
+## M6. Freeze (SPEC 14)
+
+`config/freeze.json` is committed, with a LOG entry. From here on, nothing it pins changes.
+
+## M7. Test runs on the Mac (SPEC 15, steps 5 and 6)
+
+1. Retrieval in both settings, which writes the prompts.
+2. Claude: `haiku-1`, `sonnet`, `haiku-2`, then `shared/haiku`, within the approved budget.
+
+## M8. Second GPU session (SPEC 15, step 7)
+
+- The runs: `nemotron-off`, `nemotron-on`, `shared/nemotron-off`, then the optional `nemotron-off-2`.
+- The stop line is 2 hours after the server starts.
+- Each run is collected and checked for identical prompt hashes.
+
+## M9. Grading (SPEC 11)
+
+1. The grader on every answer, then the numeric checker, then the grader repeat on the 60.
+2. The blind packet goes to `private/`, for the owner's to-do 4.
+
+## M10. Results (SPEC 12, 13, 16, 17)
+
+- **Written:** `results/summary.json`, the README table and the verdict, and the LOG entries.
+- README states what is not claimed (SPEC 0) and what the grader check rests on (SPEC 11.3).
+
+## M11. Review
+
+A separate session that did not write the code:
+
+- reruns the tests and the planted bugs;
+- recomputes every figure in README and `summary.json` from the raw results;
+- reads a sample of answers and grades for grading errors;
+- checks the wording and the hygiene rules.
+
+What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
+
+## M12. Website export (SPEC 18)
+
+- **Needs:** the owner's to-dos 5 and 6.
+- **Writes:** `site-export/` with `project.json`, `comparison.json` and the three traces.
+
+## M13. EDGAR and MCP demo (SPEC 8, 19)
+
+- **Needs:** the owner's to-do 2, and a date outside 2027-01-10 to 2027-01-18 (New York time).
+- **Steps:**
+  1. Make the 6 requests.
+  2. Ingest them as corpus `edgar`.
+  3. Run a short demo through an MCP client; the commands for adding the server go into README.
+
+## M14. Engineering workflow
+
+`docs/AGENT-WORKFLOW.md` is finished: roles, rules, what happened, the review's findings, and how to reproduce any number.
+
+## The owner's to-dos
+
+1. **Claude API sign-in and budget** (before M5).
+   - Sign in from your own terminal with `ant auth login` (a Claude Console account), or set `ANTHROPIC_API_KEY` in the shell. Nothing here reads either.
+   - Approve the API budget. The planning estimate is about $50 (SPEC 15), with a cap of $100.
+2. **`.env` for the EDGAR demo** (before M13). Copy `.env.example` to `.env` and fill `SEC_USER_AGENT` with your name and a contact e-mail address, as the SEC asks. `.env` is git-ignored and is read only through `uv run --env-file .env`.
+3. **Start Docker Desktop** (before M3). It is not started for you.
+4. **Blind labels** (after M9). Fill the `label` column (correct, incorrect or declined) of the 60 rows in `private/blind/packet.csv` without opening `private/blind/key.json`, then say so. If this is not done, README says the grader was checked against the numeric checker only (SPEC 11.3).
+5. **Display name** (before M12): the title the website shows for this project (`title` in `site-export/project.json`).
+6. **Publishing decision** (before anything leaves the Mac):
+   - whether the repository becomes public;
+   - whether answer texts and the passage quotations of the three traces are published;
+   - the license of the code.
+
+   FinanceBench is CC BY-NC 4.0, and the PDFs state no license (DATA).
+
+Outside this repository, the GPU host is started for M5 (at most 45 minutes) and for M8 (at most 2 hours), and stopped after each.
+
+## Not done
+
+These are cuts and limits, decided before any run:
+
+- **Open sample only.** FinanceBench's open sample of 150 questions; the full set is not public.
+- **One search per question.** No reranker, no query rewriting, no multi-step search (SPEC 0).
+- **Opus is only the grader.** Claude Opus 5.5 is not an answering engine, because it would grade itself.
+- **No batch run.** The Batch API is priced, not run.
+- **Latency from two places.** It is measured from the Mac (Claude) and on the GPU host (Nemotron), not from one network location (SPEC 0).
+- **Few repeats.** One run per configuration, except Haiku; the Nemotron repeat is optional.
+- **No OCR.** 79 pages that look like images have no text (DATA). None of them is a gold page.
+- **The grader check.** Until the blind labels exist, the check of the grader rests on the numeric checker alone, which covers the 52 single-number questions.
