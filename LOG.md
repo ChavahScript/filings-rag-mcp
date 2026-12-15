@@ -421,3 +421,85 @@ In order:
 4. Mark the GRADE_SCHEMA block as Python
 5. Format the GRADE_SCHEMA block as ruff format does
 6. Add the log of the clock captures and the third fix pass (this entry)
+
+## 2026-12-15: Third review and the fourth fix pass
+
+The third review, at 1e032b1, confirmed the earlier fixes and every new expected value. It found two items that block M1, seven more and seven nits. This pass fixes all of them and settles the open questions of the previous entry. Nothing was waived.
+
+**Not run:** no network, API, GPU, ssh or SEC call.
+
+The numbers in brackets are those of the commit list below.
+
+### Blocking
+
+- **The blind packet (T11.7).** SPEC 11.3 now defines the four keys of `answers[(run, id)]`, the header line and dialect of `packet.csv`, and `key.json` as one object from item number to (part, run, id). T11.7 builds `answers` from synthetic texts and reads item 1 back from both files. [1]
+- **The website export (T18).** Its tests move to M12. They are written first there, before the export code, once the page is designed from real results; TESTING and PLAN say so, and T14.9's check of `export_site` moves to T18.5. The format of the traces and the source of their passage texts are left to an amendment at M12, which also lists `filings/export_site.py`, since `filings/` is frozen. [3]
+- **The public results files.** SPEC 16 now gives the line layouts of `results/retrieval/<setting>.jsonl`, `results/grades/grader.jsonl` (and `grader-repeat.jsonl`) and `results/grades/numeric.jsonl`, each with a synthetic line. `GradeResult` points at the grade rows for its failures. [2, 19]
+
+### Non-blocking
+
+- **A batch that does not fit.** A grading batch that does not fit the budget with none in flight now shrinks to the largest prefix of its requests that fits. Only when not one request fits are the rest `ungraded` with the failure `budget`. SPEC 15 keeps its plan check and says that this rule is what keeps the size of a reservation from refusing grades that the plan allowed. New T11.12 and planted bug P32; T11.10's low limit is now below the bound of one request. [4]
+- **collect's inputs.** The n of `citations(text, n)` is the number of `[P<i>]` headers in the prompt. `collect` reads `prompts.jsonl` and checks it against the packet, and T16.2's fixture has one. [6]
+- **`gpu.csv`.** It is read as the clock file is: names without their ` [unit]`, `clocks.current.sm` as `clocks.sm`, and values without their units. `gpu_samples` covers the busy lines only (`utilization.gpu` above 0), counts the idle lines apart, and calls the reasons `clock_event_reasons`. T16.2's `gpu.csv` has the header in the captured form, and M5 checks the parts the captures did not show. [7, 20]
+- **The EDGAR meta.** It uses `dev_info` of the repository root, found from the package's path. T19.2 and T19.9 pass a `GateInfo`. [8]
+- **T15.4.** Its fake streams await `asyncio.sleep(0)` before their first event, as T11.11's fake does. [9]
+- **Repeated ledger keys.** A settlement pairs with the latest open reservation of its key. An open reservation from an earlier command stays counted, and every API command lists the open ones at its start (`open_reservations`). T15.2 gains a ledger with one key in two passes and one with a crash. [10]
+- **The vLLM stream.** SPEC 10.1 shows a content chunk, the usage chunk and `data: [DONE]`. Only the tokenize files of the v0.35.0 tag and its file list were saved from the pinned source, so the stream's form is a CHECK at M5 (T10.13), against the server and the installed files. T10.12's fake server now returns such a stream, and T15.7's complete streams have three lines. [11]
+
+### Nits
+
+- The Nemotron pins file can never be amended, like the host entries. [12]
+- The grading meta's `budget_stopped` is true when any grade has the failure `budget`. [5]
+- Every run's `label` is in its table of `config/eval.toml`. [13]
+- `by_doc_type` and `by_question_type` have one form in `summary.json` and `comparison.json`. [14]
+- T19.3, T19.5 and T19.9 fix `now` outside the EDGAR window. [15]
+- T21.1 names `dev/dropped.json`, which SPEC 21 defines. [16]
+- T14.12 comes before T14.13. [17]
+
+### The open questions of the previous entry
+
+1. **Reading `gpu.csv`:** as above. [7]
+2. **Busy lines only:** as above. [7]
+3. **The key `clock_event_reasons`:** as above. [7]
+4. **The full clock report.** Step 0 of M5 saves what `nvidia-smi -q -d CLOCK` prints, once per session, to `data/runs/clock-q-<YYYYMMDDTHHMMZ>.txt` on the host. LOG names the file and does not copy it. [18]
+5. **The third session** starts with step 0 too. PLAN already said so (previous entry, commit 1).
+
+### Checks
+
+- `uv run ruff check`: "All checks passed!".
+- `uv run ruff format --check`: "14 files already formatted".
+- `uv lock --check --offline`: 60 packages resolved, the lock unchanged.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 26 files read. It found no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more.
+- **The documents:** every table row has its header's number of cells, and every relative link and anchor resolves.
+- **The new expected values,** worked out apart from any code:
+  - T11.10 and T11.12, by a simulation of the batches under the shrink rule: two batches of two, then four batches of one;
+  - T15.2: 4.10, 0.15 and 0.35 under the pairing with the latest open reservation. Pairing with the earliest would give 0.25 for the crash ledger, so the row tells the two apart;
+  - T16.2's `gpu_samples`, from its five lines;
+  - T11.7's header line and second row, written by `csv.writer`;
+  - every new JSON example parses, and the `config/eval.toml` block parses with its seven labels.
+
+### Commits
+
+In order:
+
+1. Define the blind packet's answers, CSV columns and key file, and test them
+2. Give the line layouts of the retrieval, grade and numeric results files
+3. Move the website export tests to M12, where they are written before the export code
+4. Shrink a grading batch that does not fit the budget instead of stopping, and test it
+5. Set the grading meta's budget_stopped when any grade has the failure budget
+6. Count a prompt's passages from its headers, and give collect the prompts file
+7. Read gpu.csv as the clock file is read, count only busy lines, and rename the reasons key
+8. Give the EDGAR demo's meta the repository's development GateInfo, and inject one in its tests
+9. Make T15.4's fake streams yield before their first event, so the budget order is fixed
+10. Pair each ledger settlement with the latest open reservation of its key, and report open ones
+11. Show the vLLM stream lines the client reads, and check their form at M5
+12. Say that the Nemotron pins file can never be amended, like the host entries
+13. Define every run's label in its table of config/eval.toml
+14. Give by_doc_type and by_question_type one form in summary.json and comparison.json
+15. Fix now in T19.3, T19.5 and T19.9, so the EDGAR date window cannot fail them
+16. Record the dropped development items in dev/dropped.json, and name it in T21.1
+17. Put T14.12 before T14.13
+18. Save nvidia-smi's full clock report once per GPU session, to a file that LOG names
+19. Define a grade's failures once, in the grade rows, and point GradeResult at them
+20. Check at M5 that gpu.csv's header and units are as T16.2 assumes
+21. Add the log of the third review and the fourth fix pass (this entry)
