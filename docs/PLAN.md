@@ -41,7 +41,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 - 30 questions on the 6 development documents, written separately from those PDFs only, without the 150 test questions.
 - An independent second pass checks every quote and answer, and the items it disputes are dropped.
-- **Exit:** `dev/questions.jsonl` is committed, and T21 passes.
+- **Exit:** `dev/questions.jsonl` and `dev/dropped.json` (SPEC 21) are committed, and T21 passes.
 
 ## M5. Development runs (SPEC 15, step 3)
 

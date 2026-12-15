@@ -763,7 +763,7 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 
 | # | Check | Pass |
 |---|---|---|
-| T21.1 | `dev/questions.jsonl` | every item has the fields of SPEC 21; the `doc_id` values are the 6 documents; at most 5 per document; the number dropped is recorded |
+| T21.1 | `dev/questions.jsonl` and `dev/dropped.json` | every item has the fields of SPEC 21; the `doc_id` values are the 6 documents; at most 5 per document; `dev/dropped.json` has exactly the key `dropped`, a list of `dev_id`s in order, none of which is in `dev/questions.jsonl`; the items' ids and the dropped ids together are exactly `dev-01` to `dev-30` |
 | T21.2 (data) | the quotes | each found on its page (`alnum_stream` within `alnum_stream` of the page) |
 | T21.3 (data) | overlap with the test set | for every development question and every FinanceBench question, the 3-word shingle containment of either in the other is below 0.5. The test prints and writes ids and scores only (for each development question, the FinanceBench id with the highest containment, and that score), never the text of a question |
 

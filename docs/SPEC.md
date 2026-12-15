@@ -1642,7 +1642,7 @@ The source URL of each is its PDF's GitHub URL at the pinned commit (section 8).
 - every quote must be found on its page (`alnum_stream` match, section 3.3);
 - every answer is worked out again.
 
-An item the two passes disagree on is dropped, not edited until they agree; the number dropped is recorded.
+An item the two passes disagree on is dropped, not edited until they agree, and its `dev_id` is not reused. The dropped items are recorded in `dev/dropped.json`, committed with `dev/questions.jsonl`: `{"dropped": ["dev-07", …]}`, the `dev_id` of each dropped item in order (an empty list if none is dropped). The number dropped is the length of that list.
 
 **Use.**
 
