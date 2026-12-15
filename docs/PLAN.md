@@ -48,9 +48,17 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 - **Claude:** Haiku and Sonnet live, and the grader through the Batch API, on the development set; two passes within `--budget-usd 15` (SPEC 15).
 - **Measured, then fixed by amendment before the freeze:** the prompt tokens, the engines' output tokens, and the grader's output tokens, which set its `max_tokens` and the grading budget (SPEC 11.1, 15). The plan's worst case, with the reserve for repeating both main runs, must then be at most $100; if it is not, runs are dropped in the order of SPEC 15, and if it still is not, nothing more is spent.
 - **First GPU session** (at most 45 minutes):
-  0. Before anything of this repository runs on the host, whoever starts the host (outside this repository) reads the clock fields of SPEC 10.1 and `nvidia-smi -q -d CLOCK`. If a lock is still set, such as the 810 MHz lock left by earlier work on this host, they clear it (`nvidia-smi -rgc` and `nvidia-smi -rac`, as root) before step 2, and record the fields before and after in LOG. No command of this repository resets clocks.
+  0. Before anything of this repository runs on the host, whoever starts the host (outside this repository) resets the GPU clocks. This is done every time, whether a lock shows or not, because the clock fields cannot show a locked range (SPEC 10.1). On the host, under the GPU timing lock, they run these three commands in this order, and record in LOG the clock line before and after each:
+
+     ```sh
+     flock /tmp/gpu-timing.lock sudo -n nvidia-smi -rgc
+     flock /tmp/gpu-timing.lock sudo -n nvidia-smi -rmc
+     flock /tmp/gpu-timing.lock sudo -n nvidia-smi -rac
+     ```
+
+     The clock line is what `nvidia-smi --query-gpu=timestamp,clocks.current.sm,clocks.current.memory,clocks_event_reasons.active --format=csv,noheader` prints. Each command answers "All done." when nothing is locked, so running it is harmless. If `-rac` is refused as not supported on the L4, the refusal is recorded and the session goes on. The last session on this host ended with `-rgc` and `-rmc`, and the instance was stopped after it, which also clears a lock; so the first reset is expected to change nothing (LOG). No command of this repository resets clocks.
   1. The hash check of DATA ("Nemotron on the GPU host"), then `hostrun --record-host`, which records the vLLM environment for the freeze (SPEC 14). The record is copied to the Mac.
-  2. The GPU clocks recorded at stock (SPEC 10.1). If a clock lock is found, the session stops and reports it.
+  2. The GPU clocks recorded (SPEC 10.1). If `hostrun --clocks` finds an application-clock setting, the session stops and reports it.
   3. The server with SPEC 10.1's flags, and its maximum-concurrency line.
   4. Both Nemotron modes on the development set, which re-time step 7 of SPEC 15.
   5. T10.13, and the clocks recorded again after the server stops.
@@ -59,7 +67,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
   - the ONNX names and pooling;
   - the image digest;
   - the maximum concurrency at 32,768 tokens in the server's start-up log (SPEC 10.1);
-  - the clock field names on the host's driver, and whether a lock set with `nvidia-smi -lgc` shows in them (SPEC 10.1);
+  - that the host's driver still prints the clock fields as in the clock captures (SPEC 10.1);
   - that a batch request accepts the grader's `output_config.format` (SPEC 11.1);
   - the form of the `model` field in responses (SPEC 10.2);
   - the EDGAR CIKs, which are settled at M13 (SPEC conventions).
@@ -77,7 +85,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 ## M8. Second GPU session (SPEC 15, step 7)
 
-- Step 0 of M5 first. Then `hostrun --verify-host`, which checks the model files and the vLLM environment against `config/freeze.json` (SPEC 14), and the GPU clocks recorded at stock, as at M5. If a clock lock is found, the session stops and reports it.
+- Step 0 of M5 first. Then `hostrun --verify-host`, which checks the model files and the vLLM environment against `config/freeze.json` (SPEC 14), and the GPU clocks recorded, as at M5. If `hostrun --clocks` finds an application-clock setting, the session stops and reports it.
 - The runs: `nemotron-off`, `nemotron-on`, `shared/nemotron-off`, then the optional `nemotron-off-2`.
 - The stop line is 2 hours after the server starts. The clocks are recorded again after the server stops.
 - Each run is collected and checked for identical prompt hashes.
@@ -138,7 +146,7 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 
    FinanceBench is CC BY-NC 4.0, and the PDFs state no license (DATA, NOTICE).
 
-Outside this repository, the GPU host is started for M5 (at most 45 minutes) and for M8 (at most 2 hours), and stopped after each. A third session of at most 1 hour is needed only if `nemotron-off` fails in a way the M8 session cannot repeat (SPEC 13).
+Outside this repository, the GPU host is started for M5 (at most 45 minutes) and for M8 (at most 2 hours), and stopped after each. A third session of at most 1 hour is needed only if `nemotron-off` fails in a way the M8 session cannot repeat (SPEC 13). Every session starts with step 0 of M5.
 
 ## Not done
 
