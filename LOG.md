@@ -327,7 +327,7 @@ The scripts are kept outside the repository.
   - `no verdict` and `inconclusive (grader)` are never provisional, and nothing is disclosed with `no verdict`.
 - **The grader rule** is the Newcombe hybrid score interval (method 10). A check whose difference is more than 10 points while its interval includes 0 is disclosed next to the verdict.
 - **Host entries.** No amendment can change a `host` entry of `freeze.json`: a host that differs is put back, or the runs that need it are not made (SPEC 14).
-- **Grading budget.** Grading waits for the batches in flight before it gives up on a batch that does not fit (`Budget.fits`), so the one-batch room of N4 is enough. A batch that does not fit with none in flight stops grading.
+- **Grading budget.** Grading waits for the batches in flight before it gives up on a batch that does not fit (`Budget.fits`), so the one-batch room of N4 is enough. A batch that does not fit with none in flight stops grading: its rows and those of every later batch are `ungraded`, with the failure `budget`.
 - **Spend ledger.**
   - The ledger keys are `<request key>#<attempt>`.
   - A retry that the budget refuses ends its request as `error` with reason `budget`.
@@ -356,3 +356,4 @@ In order:
 13. State in TESTING how H4 normalises text before it compares
 14. Give the computed chance rates of the old grader gap and of the interval rule
 15. Add the log of the second review and its fixes (this entry)
+16. Say how grading records a budget stop, and name the budget keys of the grading meta (this entry's list updated in the same commit)
