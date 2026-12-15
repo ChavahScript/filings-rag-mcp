@@ -25,16 +25,15 @@ Those scripts are not part of the repository, so no reference implementation sit
 | `model` | the embedding model in `models/` |
 | `data` | the FinanceBench file and PDFs, or the development PDFs, in `data/` |
 | `gpu` | the GPU host with the vLLM server up; runs only there, with `-m gpu` |
-| `api` | the Anthropic API; runs only with `-m api`, never by default or in CI |
 
-A test whose needs are missing is **skipped**, with the reason, and never passed. `pyproject.toml` has `-m "not api and not gpu"` in `addopts`, so a plain run deselects those two markers; a `-m` given on the command line replaces it.
+A test whose needs are missing is **skipped**, with the reason, and never passed. `pyproject.toml` has `-m "not gpu"` in `addopts`, so a plain run deselects the `gpu` tests; a `-m` given on the command line replaces it. There is no `api` marker: no test calls the Anthropic API.
 
 **No network.** A guard in `tests/conftest.py` stops every test from reaching the network (T19.8):
 
 - `socket.getaddrinfo` and `socket.gethostbyname` raise the guard's error for any name other than `localhost`, `127.0.0.1` and `::1`;
 - `socket.socket.connect` and `connect_ex` raise it for any internet address other than 127.0.0.1 and ::1. Unix sockets and pipes are not affected.
 
-The guard is lifted for one kind of test only: a test marked `api`, in a run whose mark expression is exactly `api` (`request.config.option.markexpr == "api"`, as in `uv run pytest -m api`). `tests/conftest.py` imports only the standard library and pytest, so that it also loads on the GPU host. The vLLM client and the EDGAR client are tested with injected openers and handmade fixtures; the Claude client is tested with fake clients that record their arguments.
+The guard is never lifted, whatever the marks of a test or the `-m` of a run. `tests/conftest.py` imports only the standard library and pytest, so that it also loads on the GPU host. The vLLM client and the EDGAR client are tested with injected openers and handmade fixtures; the Claude client is tested with fake clients that record their arguments.
 
 **Messages.** A message for a person is a log record (SPEC 23), which a test reads with `caplog`, by logger, level and text. Under pytest, the `logging.basicConfig` of a `main` does nothing, because the root logger already has pytest's handlers: the record reaches `caplog`, not stderr. Only T8.5 reads stderr, that of the server's own process.
 
@@ -44,8 +43,7 @@ The guard is lifted for one kind of test only: a test marked `api`, in a run who
 
 Run:
 
-- on the Mac and in CI: `uv run pytest -q` (everything but `api` and `gpu`);
-- the API tests, on the Mac only, within the approved budget: `uv run pytest -q -m api`;
+- on the Mac and in CI: `uv run pytest -q` (everything but `gpu`);
 - the GPU tests, on the host with the server up: `cd ~/work/filings-rag-mcp && flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 --with pytest==9.2.0 python -m pytest -q -m gpu tests/test_gpu.py`. pytest still reads `pyproject.toml` from the repository root. `tests/test_gpu.py` imports only the standard library, pytest and `filings.hostrun`, like `hostrun` itself (SPEC 10.1).
 
 ## 1. Pins and data (SPEC 1, 3.1)
@@ -710,7 +708,7 @@ Times are taken where each engine runs: Nemotron's on the GPU host, Claude's fro
 | T19.5 | with `rand` returning 0.5, the clock of T19.3 and `now` fixed at 2027-02-01T12:00:00Z, a fake opener that raises `HTTPError` 429 with `Retry-After: 3`, then returns 200; one that raises 500, then returns 200; one that raises 404 | the 429: the sleeps are exactly `[3.0]`, the opener is called twice, and the body is returned; the 500: sleeps `[0.5]` (`retry_delay(0, 0.5)`), two calls; the 404: raises the `HTTPError` 404 after one call, with no sleep |
 | T19.6 | `check_window` (instants in UTC) | 2027-01-09T23:59:59Z allowed; 2027-01-10T00:00:00Z refused (10 January in UTC, 9 January in New York); 2027-01-10T04:59:59Z refused; 2027-01-19T00:00:00Z refused (19 January in UTC, 18 January in New York); 2027-01-19T04:59:59Z refused; 2027-01-19T05:00:00Z allowed |
 | T19.7 | `split_html_pages` on the fixture below | `["Page one text.", "Page two text.\na b", "Page three."]`; a document with no page break raises `ValueError` |
-| T19.8 | the network guard | `socket.create_connection(("example.com", 80))` and `socket.create_connection(("192.0.2.1", 80))` (a documentation address, RFC 5737) inside a test fail with the guard's error; a connection to a listening socket on 127.0.0.1 in the same test works; a test marked `api` in a run with `-m "api or db"` still has the guard |
+| T19.8 | the network guard | `socket.create_connection(("example.com", 80))` and `socket.create_connection(("192.0.2.1", 80))` (a documentation address, RFC 5737) inside a test fail with the guard's error; a connection to a listening socket on 127.0.0.1 in the same test works; the guard holds in every test, whatever its marks and the run's `-m` |
 | T19.9 | `get`, with `now` fixed at 2027-02-01T12:00:00Z, through a fake opener whose response has `Content-Encoding: gzip` and the body `gzip.compress(b"<html>a</html>")`; one with `deflate` and `zlib.compress` of the same bytes; one with `br`. Then `fetch_demo(client, out_dir, results, gate=GateInfo(None, "e" * 40, None, ()))`, in a temporary folder that is not a git repository, with the gzip one as the primary document | `Fetched.body` is `b"<html>a</html>"`, `size` 14, `sha256` that of the 14 decompressed bytes, `content_encoding` as received; `br` raises `ValueError`. The file `fetch_demo` stores holds the 14 bytes, and its entry in `results/edgar-demo.json` has that size, SHA-256 and encoding |
 
 T19.2, the submissions fixture, made up, with `<cik>` the company's CIK as a string:

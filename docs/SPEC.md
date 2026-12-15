@@ -1667,7 +1667,7 @@ GitHub Actions runs on push and pull request:
 - `uv run pytest -q`, with a pgvector service container (the image of section 1, by digest) on `127.0.0.1:5435` for the `db` tests;
 - `uv run python -m filings.readme --check README.md`.
 
-CI has no API credentials, no models, no PDFs and no GPU. The tests that need them are skipped, with the reason, and never passed.
+CI has no API credentials, no models, no PDFs and no GPU. No test calls the Anthropic API: the Claude client is always a fake (TESTING). The tests that need the others are skipped, with the reason, and never passed.
 
 **Test markers:**
 
@@ -1677,9 +1677,8 @@ CI has no API credentials, no models, no PDFs and no GPU. The tests that need th
 | `model` | the embedding model files |
 | `data` | the FinanceBench file and PDFs, or the development PDFs |
 | `gpu` | the GPU host; runs only there, with `-m gpu` |
-| `api` | the Anthropic API; never in CI or the default run, only with `-m api` |
 
-A plain `uv run pytest -q` deselects `api` and `gpu` (`addopts` in `pyproject.toml`), runs every other test whose needs are present, and skips the rest, with the reason. TESTING gives the commands for the `api` and `gpu` tests and the rules of the network guard.
+A plain `uv run pytest -q` deselects `gpu` (`addopts` in `pyproject.toml`, `-m "not gpu"`), runs every other test whose needs are present, and skips the rest, with the reason. There is no `api` marker. TESTING gives the command for the `gpu` tests and the rules of the network guard.
 
 ## 23. Published interface
 
