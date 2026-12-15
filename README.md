@@ -31,4 +31,4 @@ Question answering over SEC filings with page citations, served to MCP clients, 
 
 ## Data and licenses
 
-FinanceBench (Islam et al., *FinanceBench: A New Benchmark for Financial Question Answering*, arXiv:2311.11944, 2023) is licensed CC BY-NC 4.0. The source PDFs are public company filings; they are used locally and are not redistributed here. The details are in [DATA.md](docs/DATA.md#licenses).
+FinanceBench (Islam et al., *FinanceBench: A New Benchmark for Financial Question Answering*, arXiv:2311.11944, 2023) is licensed CC BY-NC 4.0. The source PDFs are public company filings; they are used locally and are not redistributed here. The details are in [DATA.md](docs/DATA.md#licenses). [NOTICE](NOTICE) gives the attribution and lists the files that hold material derived from FinanceBench.

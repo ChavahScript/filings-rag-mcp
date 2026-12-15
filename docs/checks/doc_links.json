@@ -1,0 +1,145 @@
+{
+ "meta": {
+  "command": "python -I docs/checks/doc_links.py data/financebench/financebench_merged.jsonl docs/checks/doc_links.json",
+  "date_utc": "2026-12-15T09:26:00Z"
+ },
+ "documents": 84,
+ "documents_with_one_link": 84,
+ "by_kind": {
+  "adobe_wrapper": 4,
+  "other": 17,
+  "pdf_path": 63
+ },
+ "hosts_by_document": {
+  "d18rn0p25nwr6d.cloudfront.net": 37,
+  "www.adobe.com": 4,
+  "portalvhds1fxb0jchzgjph.blob.core.windows.net": 4,
+  "johnsonandjohnson.gcs-web.com": 4,
+  "www.jpmorganchase.com": 4,
+  "pepsico.gcs-web.com": 4,
+  "investors.3m.com": 3,
+  "investors.coca-colacompany.com": 3,
+  "investors.lockheedmartin.com": 3,
+  "ir.amd.com": 2,
+  "investors.footlocker-inc.com": 2,
+  "microsoft.gcs-web.com": 2,
+  "www.verizon.com": 2,
+  "investor.activision.com": 1,
+  "assets.ctfassets.net": 1,
+  "s26.q4cdn.com": 1,
+  "s29.q4cdn.com": 1,
+  "ir.kraftheinzcompany.com": 1,
+  "s22.q4cdn.com": 1,
+  "s1.q4cdn.com": 1,
+  "investors.pepsico.com": 1,
+  "d1io3yog0oux5.cloudfront.net": 1,
+  "www.ulta.com": 1
+ },
+ "not_pdf_path": [
+  {
+   "doc_name": "ACTIVISIONBLIZZARD_2019_10K",
+   "host": "investor.activision.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "ADOBE_2015_10K",
+   "host": "www.adobe.com",
+   "kind": "adobe_wrapper"
+  },
+  {
+   "doc_name": "ADOBE_2016_10K",
+   "host": "www.adobe.com",
+   "kind": "adobe_wrapper"
+  },
+  {
+   "doc_name": "ADOBE_2017_10K",
+   "host": "www.adobe.com",
+   "kind": "adobe_wrapper"
+  },
+  {
+   "doc_name": "ADOBE_2022_10K",
+   "host": "www.adobe.com",
+   "kind": "adobe_wrapper"
+  },
+  {
+   "doc_name": "FOOTLOCKER_2022_8K_dated-2022-05-20",
+   "host": "investors.footlocker-inc.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "FOOTLOCKER_2022_8K_dated_2022-08-19",
+   "host": "investors.footlocker-inc.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "JOHNSON_JOHNSON_2022Q4_EARNINGS",
+   "host": "johnsonandjohnson.gcs-web.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "JOHNSON_JOHNSON_2022_10K",
+   "host": "johnsonandjohnson.gcs-web.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "JOHNSON_JOHNSON_2023Q2_EARNINGS",
+   "host": "johnsonandjohnson.gcs-web.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "JOHNSON_JOHNSON_2023_8K_dated-2023-08-30",
+   "host": "johnsonandjohnson.gcs-web.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "KRAFTHEINZ_2019_10K",
+   "host": "ir.kraftheinzcompany.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "LOCKHEEDMARTIN_2020_10K",
+   "host": "investors.lockheedmartin.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "LOCKHEEDMARTIN_2021_10K",
+   "host": "investors.lockheedmartin.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "LOCKHEEDMARTIN_2022_10K",
+   "host": "investors.lockheedmartin.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "MICROSOFT_2016_10K",
+   "host": "microsoft.gcs-web.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "MICROSOFT_2023_10K",
+   "host": "microsoft.gcs-web.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "PEPSICO_2021_10K",
+   "host": "pepsico.gcs-web.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "PEPSICO_2022_10K",
+   "host": "pepsico.gcs-web.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "PEPSICO_2023_8K_dated-2023-05-05",
+   "host": "pepsico.gcs-web.com",
+   "kind": "other"
+  },
+  {
+   "doc_name": "PEPSICO_2023_8K_dated-2023-05-30",
+   "host": "pepsico.gcs-web.com",
+   "kind": "other"
+  }
+ ]
+}

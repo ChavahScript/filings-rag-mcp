@@ -58,6 +58,7 @@ What is not claimed:
 
 - **Scope.** The results hold for these 150 questions. FinanceBench's full set is not public.
 - **Contamination.** FinanceBench (November 2023) and the filings are public, so any model may have seen them in training. Every engine gets the passages, and an answer from memory still has to match the analyst's answer. Even so, contamination cannot be ruled out, and it may differ between engines. The development set (section 21) is new.
+- **Test-set exposure.** The question profile (DATA), the scale phrases and the numeric checker (section 11.2), and the choice of the 52 single-number questions were written with the 150 test questions and their reference answers in view: their wording, units and number formats. The data checks in `docs/checks/` read them. No retrieval, engine or grader run has used a test question: none has run at all, and the gate of section 14 refuses one before the freeze. The prompts, the search settings and the engines' settings are set on the development set (section 21) only.
 - **GPU cost.** It assumes the GPU is busy the whole time (section 12.6).
 - **Latency.** The two are not measured head-to-head. Nemotron's latency is taken on the GPU host over the loopback address, with 8 requests in flight (section 10.1). Claude's is taken on the Mac, over the internet to the API, also with 8 in flight. Each figure describes its own setup, not which engine answers faster.
 - **GPU clocks.** The L4 runs at stock clocks: nothing locks or changes them, so it boosts, and it may slow down for power or heat. The clocks and the throttle reasons before and after each GPU session are in the run meta (section 10.1). Nemotron's latency and cost per question rest on that.
@@ -297,7 +298,7 @@ The hybrid search of section 7 over the corpus. `doc_id` narrows it to one docum
       "form": "Form 10-K",
       "page": 59,
       "text": "…",
-      "citation": {"label": "3M, Form 10-K, 3M_2018_10K, page 59", "url": "<source url>#page=59"}
+      "citation": {"label": "3M, Form 10-K, 3M_2018_10K, page 59", "url": "https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf89035950c2eb/pdfs/3M_2018_10K.pdf#page=59"}
     }
   ]
 }
@@ -307,7 +308,16 @@ The hybrid search of section 7 over the corpus. `doc_id` narrows it to one docum
 
 **`list_documents(corpus: Literal["financebench", "edgar", "dev"] = "financebench", company: str | None = None)`** returns `documents`: `doc_id`, `company`, `form`, `pages` and `source_url` for each, sorted by `doc_id` in code-point order.
 
-**Citations.** The citation URL of a FinanceBench or development document is its `doc_link` from FinanceBench followed by `#page=<page>`. The development documents have no FinanceBench row, so their link is the PDF's GitHub URL at the pinned commit. An EDGAR document's URL is the filing document's URL without a fragment; its label adds "(page of the HTML as split here)" (section 19).
+**Citations.** `citation_url(corpus, doc_id, page, source_url)` gives the link. For a FinanceBench or development document it is the PDF at the pinned commit on GitHub, followed by the page:
+
+```text
+https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf89035950c2eb/pdfs/<doc_id>.pdf#page=<page>
+```
+
+- `source_url` is FinanceBench's `doc_link` for a FinanceBench document, and the GitHub URL above without the fragment for a development document (section 21).
+- The page link is not built on `doc_link`: 21 of the 84 `doc_link` values do not point straight at a PDF file, and 4 of those are Adobe viewer pages (DATA, "Where `doc_link` points"), so a `#page=` fragment on them may lead nowhere.
+- A PDF viewer may ignore the fragment; the label names the page either way.
+- An EDGAR document's URL is the filing document's URL without a fragment; its label adds "(page of the HTML as split here)" (section 19).
 
 **Errors** come back as tool errors whose message says what to fix:
 
@@ -866,7 +876,7 @@ It returns what results record: F, HEAD, the SHA-256 of `freeze.json`, and the i
 Only these read the FinanceBench file outside the gate:
 
 - `filings.ingest`, which takes the document fields alone (`doc_name`, `company`, `doc_type`, `doc_link`) through `filings.questions.load_documents`;
-- the `data` tests of TESTING 1, 3 and 11, which check the data itself;
+- the `data` tests of TESTING 1, 3, 11, 21 and 22, which check the data itself; those of TESTING 21 and 22 read the question text only to compare it with other text, and print ids and scores only;
 - the data checks in `docs/checks/`, which were run before the code was written (section 0).
 
 **The run packet.** `python -m filings.packet --setting <setting>` writes `data/runs/<setting>/packet.json` next to `prompts.jsonl`, and a copy to `results/packets/<setting>.json`. `filings.retrieve` runs it at its end. For example:
@@ -980,9 +990,10 @@ Files:
 | `results/summary.json` | every reported figure, with its definition and n | yes |
 | `results/spend.jsonl` | the API spend ledger of section 15 | yes |
 | `results/planted.txt` | the planted-bug check (TESTING 23) | yes |
+| `site-export/` | the website export of section 18, which holds the questions and reference answers of the three traces | no (git-ignored) |
 | `data/runs/<setting>/prompts.jsonl` and `packet.json`, raw completions with reasoning, GPU samples, server logs | inputs and raw outputs | no (git-ignored) |
 
-The passage texts are not committed, because the PDFs' repository states no license. The prompt SHA-256 lets anyone with the pinned files rebuild the prompts and compare. `filings.collect` raises, naming the question or the run, unless:
+The passage texts are not committed, because the PDFs' repository states no license. No question text is committed either: the results files name each question by its id. Model answers and grader reasons are committed; they can quote the filings and the reference answers, which NOTICE covers. The prompt SHA-256 lets anyone with the pinned files rebuild the prompts and compare. `filings.collect` raises, naming the question or the run, unless:
 
 - every run of a setting has a row for each question of its packet, with the same prompt SHA-256 for each question;
 - a GPU run's meta holds the SHA-256 of the setting's packet in `results/packets/`.
@@ -1070,6 +1081,7 @@ There is one entry in `engines` per run of the `single` setting. `batch` is `nul
 {
   "schema": "filings-rag-mcp/site-export/1",
   "financebench_id": "financebench_id_10130",
+  "attribution": "Question and reference answer from FinanceBench (Islam et al., 2023), CC BY-NC 4.0, shown unchanged",
   "question": "…",
   "doc": {"doc_id": "CORNING_2020_10K", "company": "Corning", "form": "Form 10-K", "source_url": "…"},
   "gold": {"answer": "…", "evidence_pages": [70, 72]},
@@ -1094,6 +1106,8 @@ There is one entry in `engines` per run of the `single` setting. `batch` is `nul
 ```
 
 The passage texts in these three files are short quotations from public filings, with links to the source. Whether they are published is part of the owner's publishing decision.
+
+`site-export/` is git-ignored. The export carries FinanceBench's attribution and license: `dataset` in `project.json`, and `attribution` in each trace, as NOTICE does. Publishing it on the owner's own website is treated as non-commercial use under CC BY-NC 4.0; the owner confirms that before anything is published (PLAN, to-do 6).
 
 ## 19. EDGAR live path (demo, not evaluated)
 
@@ -1262,5 +1276,5 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 | `filings.freeze` | `question_list_sha256(ids: list[str]) -> str`; `verify_freeze(path: Path) -> dict`; `load_test_questions(...) -> list[Question]` |
 | `filings.backoff` | standard library only; `retry_delay(attempt: int, u: float, base: float = 1.0, cap: float = 60.0) -> float`; `parse_retry_after(value: str, now: datetime) -> float \| None`; `is_retryable_status(status: int) -> bool`; `call_with_backoff(fn, *, max_attempts, sleep, rand, now)`; `acall_with_backoff(...)` |
 | `filings.edgar` | `EdgarClient(user_agent: str, *, stop_file: Path, opener, clock, sleep, now)` with `.get(url: str) -> bytes`; `check_window(now: datetime) -> None`; `split_html_pages(html: str) -> list[str]` |
-| `filings.mcp_server` | the `MCPServer` instance `mcp` with the tools of section 8 |
+| `filings.mcp_server` | the `MCPServer` instance `mcp` with the tools of section 8; `citation_url(corpus: str, doc_id: str, page: int, source_url: str) -> str` |
 | `filings.blind` | `draw_sample(graded: dict[str, list[tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str]]` |

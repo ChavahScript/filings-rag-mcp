@@ -8,6 +8,9 @@ private/
 data/
 models/
 
+# The website export: it holds FinanceBench questions and reference answers (SPEC 18)
+site-export/
+
 # Python
 .venv/
 __pycache__/

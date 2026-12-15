@@ -129,9 +129,10 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 6. **Publishing decision** (before anything leaves the Mac):
    - whether the repository becomes public;
    - whether answer texts and the passage quotations of the three traces are published;
+   - whether publishing on your own website is non-commercial use under CC BY-NC 4.0, as SPEC 18 assumes;
    - the license of the code.
 
-   FinanceBench is CC BY-NC 4.0, and the PDFs state no license (DATA).
+   FinanceBench is CC BY-NC 4.0, and the PDFs state no license (DATA, NOTICE).
 
 Outside this repository, the GPU host is started for M5 (at most 45 minutes) and for M8 (at most 2 hours), and stopped after each. A third session of at most 1 hour is needed only if `nemotron-off` fails in a way the M8 session cannot repeat (SPEC 13).
 

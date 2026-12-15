@@ -1,0 +1,51 @@
+filings-rag-mcp: third-party material
+=====================================
+
+FinanceBench
+------------
+
+Islam, Kannappan, Kiela, Qian, Scherrer and Vidgen, "FinanceBench: A New
+Benchmark for Financial Question Answering", arXiv:2311.11944, 2023.
+Dataset by Patronus AI: https://huggingface.co/datasets/PatronusAI/financebench
+(revision e04404e3a97f69f79c14d42f24981a1c9c3bcd18, file financebench_merged.jsonl).
+
+License: Creative Commons Attribution-NonCommercial 4.0 International
+(CC BY-NC 4.0), https://creativecommons.org/licenses/by-nc/4.0/
+
+The FinanceBench file itself is not in this repository (docs/DATA.md says how
+to fetch it). These parts of the repository hold material derived from it,
+which is under CC BY-NC 4.0 with the attribution above:
+
+- docs/checks/questions_profile.json, docs/checks/evidence_pages.json and
+  docs/checks/doc_links.json: question ids, document names, the hosts of the
+  document links, counts, evidence page numbers and match scores.
+- docs/SPEC.md, docs/DATA.md and docs/TESTING.md: the question ids, document
+  names, counts and page numbers they give, and the expected values of the
+  data tests.
+- results/, once the runs exist: model answers and grader reasons, which can
+  quote the reference answers. The results name each question by its id; no
+  committed file holds the text of a question.
+- site-export/ (git-ignored, written for the owner's website): the questions
+  and reference answers of three example questions.
+
+Changes: the questions and reference answers are used unchanged. Evidence
+pages are counted from 1 here; FinanceBench counts them from 0.
+
+The numeric examples in docs/TESTING.md, such as the reference answers in
+T11.5 and T10.9, are synthetic. They were made up in the shapes that the
+reference answers take, and none is copied from FinanceBench.
+
+Use: non-commercial. Publishing the results on the owner's own website is
+treated as non-commercial use; the owner confirms this before anything is
+published (docs/PLAN.md, the owner's to-do 6).
+
+The FinanceBench PDFs
+---------------------
+
+The source PDFs (https://github.com/patronus-ai/financebench, commit
+cc39aeb4afdf33909ee1412188bf89035950c2eb, folder pdfs/) are public company
+filings and earnings releases. That repository states no license for them.
+They are used locally and are not in this repository. The page links in the
+results point to that commit. Committed model answers and grader reasons can
+quote short passages of the filings; the passage texts themselves are not
+committed (docs/SPEC.md, section 16).

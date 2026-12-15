@@ -192,12 +192,13 @@ Keys in T7.1 to T7.3: A = `d:p1:c0`, B = `d:p2:c0`, C = `d:p3:c0`, D = `d:p4:c0`
 | # | Check | Pass |
 |---|---|---|
 | T8.1 | the tool list | exactly `search_filings`, `get_page` and `list_documents`; parameters and defaults as SPEC 8; read-only and not open-world |
-| T8.2 (db, model) | a `search_filings` result | the fields of SPEC 8; the citation label is the header; the URL is the source URL + `#page=<page>` |
+| T8.2 (db, model) | a `search_filings` result | the fields of SPEC 8; the citation label is the header; the URL is `citation_url` of the chunk's document and page |
 | T8.3 | bad calls: empty query, k = 0, k = 21, an unknown `doc_id`, an unknown company, page 0, page = page count + 1 | each a tool error whose message names the problem |
 | T8.4 (db, model, data) | `search_filings(q, doc_id=D, corpus="dev")` against `hybrid_search(conn, emb, q, Scope("dev", doc_id=D))` | the same chunk keys in the same order |
 | T8.5 (model) | the server as a stdio subprocess: `async with Client(StdioServerParameters(command=sys.executable, args=["-m", "filings.mcp_server"], cwd=<repository root>)) as client:` then `await client.list_tools()`, with `from mcp import Client, StdioServerParameters` | the three tools of SPEC 8; stdout carries only protocol; a log line goes to stderr |
 | T8.6 (db) | a write through the server's connection | rejected as read-only |
 | T8.7 | the database down | a tool error that says `scripts/db.sh start` |
+| T8.8 | `citation_url` | `("financebench", "3M_2018_10K", 59, <its doc_link>)` → `https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf89035950c2eb/pdfs/3M_2018_10K.pdf#page=59`, whatever the `doc_link`; `("dev", "APPLE_2022_10K", 1, "https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf89035950c2eb/pdfs/APPLE_2022_10K.pdf")` → the same URL followed by `#page=1`; `("edgar", "D", 3, "https://www.sec.gov/Archives/x.htm")` → `"https://www.sec.gov/Archives/x.htm"` |
 
 ## 9. Prompts (SPEC 9, 11.1)
 
@@ -263,17 +264,17 @@ T10.7, `read_stream` (times are the arrival times of the lines):
 - **Reasoning off.** Content deltas `""` at 1.0, `" "` at 1.1, `"Fi"` at 1.2, `"nal"` at 1.3; finish reason `stop`; a usage chunk with empty choices (`prompt_tokens` 900, `completion_tokens` 4); `data: [DONE]` at 1.4. Expected: text `" Final"`, first token 1.1 (the first non-empty content), first answer token 1.2, end 1.4, usage 900 and 4.
 - **Reasoning on.** Deltas `"reason"` at 1.0, `"ing</th"` at 1.1, `"ink>"` at 1.2, `"\n"` at 1.3, `"Ans"` at 1.4; finish reason `stop`; `[DONE]` at 1.5. Expected: first answer token 1.4, because the closing tag is found across two deltas and only the `"Ans"` delta adds non-whitespace after it.
 
-T10.9, `final_answer` (and `is_declined` on its result):
+T10.9, `final_answer` (and `is_declined` on its result). The numbers are synthetic, as in T11.5:
 
 | Text | `final_answer` | Declined |
 |---|---|---|
-| `"Some text\nFinal answer: $1,577 million"` | `"$1,577 million"` | no |
-| `"**Final answer:** 24.26"` | `"24.26"` | no |
+| `"Some text\nFinal answer: $2,468 million"` | `"$2,468 million"` | no |
+| `"**Final answer:** 31.42"` | `"31.42"` | no |
 | `"final answer: Yes."` | `"Yes."` | no |
 | `"Final answer: 1\nmore\nFinal answer: 2"` | `"2"` | no |
 | `"No final line"` | `None` | no |
 | `"> Final Answer: cannot be determined from the passages"` | `"cannot be determined from the passages"` | yes |
-| ``"`Final answer:` `5.4%`"`` | `"5.4%"` | no |
+| ``"`Final answer:` `7.5%`"`` | `"7.5%"` | no |
 
 T10.12, the preflight of SPEC 10.1, through `preflight` and through `run_requests` (SPEC 23) with a fake server:
 
@@ -343,16 +344,18 @@ T11.7, the blind sample of SPEC 11.3. **Fixture:** ids `q000` … `q149`; the qu
 
 By question type that is 50 metrics-generated, 1 domain-relevant (`01319`) and 1 novel-generated (`00283`). By form it is 51 from 10-Ks and 1 from a 10-Q.
 
+The values in (b), (d) and (e) are synthetic: made up in the shapes the reference answers take, and not copied from FinanceBench.
+
 **T11.5 (b).** `parse_gold`:
 
 | Answer | Value | d | Percent | Negative |
 |---|---|---|---|---|
-| `"$1577.00"` | 1577.00 | 2 | no | no |
-| `"-0.02"` | −0.02 | 2 | no | yes |
-| `"65.4%"` | 65.4 | 1 | yes | no |
+| `"$2468.00"` | 2468.00 | 2 | no | no |
+| `"-0.04"` | −0.04 | 2 | no | yes |
+| `"58.3%"` | 58.3 | 1 | yes | no |
 | `"0"` | 0 | 0 | no | no |
 | `"1,234"` | 1234 | 0 | no | no |
-| `"(3.7)"` | −3.7 | 1 | no | yes |
+| `"(4.6)"` | −4.6 | 1 | no | yes |
 | `"Yes"` | `None` | | | |
 
 **T11.5 (c).** `question_scale`:
@@ -369,47 +372,47 @@ By question type that is 50 metrics-generated, 1 domain-relevant (`01319`) and 1
 
 | F | Candidate |
 |---|---|
-| `"$1,577 million"` | 1577 × 10^6, scale word |
-| `"In FY2022, the ratio was 24.26."` | 24.26 |
-| `"Q4 2022: 5.4%"` | 5.4, percent |
-| `"3M's capex was $1,577M"` | none (`unparsed`) |
-| `"(3.7)"` | −3.7 |
-| `"-$473 million"` | −473 × 10^6, scale word |
-| `"$8.7bn"` | 8.7 × 10^9, scale word |
-| `"5.4 %"` | 5.4, percent |
+| `"$2,468 million"` | 2468 × 10^6, scale word |
+| `"In FY2022, the ratio was 31.42."` | 31.42 |
+| `"Q4 2022: 7.5%"` | 7.5, percent |
+| `"9X's capex was $2,468M"` | none (`unparsed`) |
+| `"(4.6)"` | −4.6 |
+| `"-$582 million"` | −582 × 10^6, scale word |
+| `"$6.2bn"` | 6.2 × 10^9, scale word |
+| `"7.5 %"` | 7.5, percent |
 | `"2022"` | none (`unparsed`) |
 | `"$2022"` | 2022 |
 | `"1,900"` | 1900 |
-| `"**$1,616 million**"` | 1616 × 10^6, scale word |
-| `"a decrease of 0.02"` | 0.02 |
-| `"$-473"` | −473 |
-| `"12,645"` | 12645 |
-| `"1,57"` | none (`unparsed`) |
+| `"**$3,141 million**"` | 3141 × 10^6, scale word |
+| `"a decrease of 0.04"` | 0.04 |
+| `"$-582"` | −582 |
+| `"31,415"` | 31415 |
+| `"3,14"` | none (`unparsed`) |
 
 **T11.5 (e).** `check` labels. G and the tolerance are shown for reference.
 
 | Gold | Question scale | F | G | Tolerance | Label |
 |---|---|---|---|---|---|
-| `$1577.00` | 10^6 | `$1,577 million` | 1.577e9 | 1.577e7 | correct |
-| `$1577.00` | 10^6 | `1577` | 1.577e9 | 1.577e7 | correct |
-| `$1577.00` | 10^6 | `$1.58 billion` | 1.577e9 | 1.577e7 | correct |
-| `$1577.00` | 10^6 | `$1,600 million` | 1.577e9 | 1.577e7 | incorrect |
-| `65.4%` | 1 | `65.4%` | 65.4 | 0.654 | correct |
-| `65.4%` | 1 | `0.654` | 65.4 | 0.654 | correct |
-| `65.4%` | 1 | `64%` | 65.4 | 0.654 | incorrect |
-| `65.4%` | 1 | `65%` | 65.4 | 0.654 | correct |
-| `-0.02` | 1 | `-0.02` | −0.02 | 0.005 | correct |
-| `-0.02` | 1 | `0.02` | −0.02 | 0.005 | incorrect |
+| `$2468.00` | 10^6 | `$2,468 million` | 2.468e9 | 2.468e7 | correct |
+| `$2468.00` | 10^6 | `2468` | 2.468e9 | 2.468e7 | correct |
+| `$2468.00` | 10^6 | `$2.47 billion` | 2.468e9 | 2.468e7 | correct |
+| `$2468.00` | 10^6 | `$2,500 million` | 2.468e9 | 2.468e7 | incorrect |
+| `58.3%` | 1 | `58.3%` | 58.3 | 0.583 | correct |
+| `58.3%` | 1 | `0.583` | 58.3 | 0.583 | correct |
+| `58.3%` | 1 | `57%` | 58.3 | 0.583 | incorrect |
+| `58.3%` | 1 | `58%` | 58.3 | 0.583 | correct |
+| `-0.04` | 1 | `-0.04` | −0.04 | 0.005 | correct |
+| `-0.04` | 1 | `0.04` | −0.04 | 0.005 | incorrect |
 | `0` | 1 | `0.4` | 0 | 0.5 | correct |
 | `0` | 1 | `0.6` | 0 | 0.5 | incorrect |
-| `$8.70` | 10^9 | `$8,700 million` | 8.7e9 | 8.7e7 | correct |
-| `77.78` | 10^6 | `$77.8 million` | 7.778e7 | 7.778e5 | correct |
-| `$12645.00` | 10^6 | `12,645` | 1.2645e10 | 1.2645e8 | correct |
-| `24.26` | 1 | `24.2` | 24.26 | 0.2426 | correct |
-| `24.26` | 1 | `23.9` | 24.26 | 0.2426 | incorrect |
-| `24.26` | 1 | `cannot be determined from the passages` | | | declined |
-| `24.26` | 1 | `None` (no final line) | | | unparsed |
-| `24.26` | 1 | `N/A` | | | unparsed |
+| `$6.20` | 10^9 | `$6,200 million` | 6.2e9 | 6.2e7 | correct |
+| `43.21` | 10^6 | `$43.2 million` | 4.321e7 | 4.321e5 | correct |
+| `$31415.00` | 10^6 | `31,415` | 3.1415e10 | 3.1415e8 | correct |
+| `31.42` | 1 | `31.2` | 31.42 | 0.3142 | correct |
+| `31.42` | 1 | `30.9` | 31.42 | 0.3142 | incorrect |
+| `31.42` | 1 | `cannot be determined from the passages` | | | declined |
+| `31.42` | 1 | `None` (no final line) | | | unparsed |
+| `31.42` | 1 | `N/A` | | | unparsed |
 
 ## 12. Metrics (SPEC 12)
 
@@ -563,7 +566,7 @@ The ledger, budget and lock are tested on temporary files; the Claude client is 
 | # | Check | Pass |
 |---|---|---|
 | T18.1 | the three kinds of file | validate against pydantic models of SPEC 18; `schema` is `filings-rag-mcp/site-export/1`; every unmeasured figure is `null` |
-| T18.2 | the traces | exactly the three ids of T11.8; every passage has `citation_url` ending in `#page=<page>` and the right `on_gold_page` |
+| T18.2 | the traces | exactly the three ids of T11.8; `attribution` as SPEC 18; `doc.source_url` is the question's `doc_link`; every passage's `citation_url` is `citation_url` of its document and page (T8.8), and its `on_gold_page` is right |
 | T18.3 | no personal data | `title` is `null` until set; no e-mail address or home path in `site-export/` |
 | T18.4 | `comparison.json` | has no passage text |
 
@@ -630,7 +633,7 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 |---|---|---|
 | T21.1 | `dev/questions.jsonl` | every item has the fields of SPEC 21; the `doc_id` values are the 6 documents; at most 5 per document; the number dropped is recorded |
 | T21.2 (data) | the quotes | each found on its page (`alnum_stream` within `alnum_stream` of the page) |
-| T21.3 (data) | overlap with the test set | for every development question and every FinanceBench question, the 3-word shingle containment of either in the other is below 0.5 |
+| T21.3 (data) | overlap with the test set | for every development question and every FinanceBench question, the 3-word shingle containment of either in the other is below 0.5. The test prints and writes ids and scores only (for each development question, the FinanceBench id with the highest containment, and that score), never the text of a question |
 
 ## 22. Repository hygiene
 
@@ -639,6 +642,7 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | T22.1 | wording in tracked files (except `docs/AGENT-WORKFLOW.md` and the test's own pattern file) | none of the patterns in `tests/test_hygiene.py` match. They cover claims about how the code was produced, and are written with character classes, so the file does not contain the phrases. `git log` has no `Co-Authored-By` line |
 | T22.2 | personal data and secrets | no `/Users/` or other home path, no e-mail address except `test@example.com` in fixtures, no API-key pattern; `git ls-files` lists nothing under `data/`, `models/` or `private/`, and no `.env` |
 | T22.3 | lint | `ruff check` and `ruff format --check` are clean |
+| T22.4 (data) | FinanceBench text in the committed files outside `results/` (`git ls-files`), with the method of `docs/checks/committed_text.py` | no question's text, no 6-word run of a question or of a reference answer, and no whole reference answer of 8 or more characters. The test prints ids and paths only |
 
 ## 23. Planted bugs (mutation check)
 
@@ -671,3 +675,4 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | P23 | the EDGAR window checks only the New York date | T19.6 |
 | P24 | the development loader adds 1 to the pages | T1.6 |
 | P25 | a refusal keeps the text streamed before it | T10.15 |
+| P26 | the page link is built on `doc_link` | T8.8 |

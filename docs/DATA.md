@@ -50,6 +50,8 @@ On 2026-12-15 the file was taken from a copy downloaded earlier that day. Its gi
 - **Single-number answers.** 52 match SPEC 11.2's pattern: 50 metrics-generated, 1 domain-relevant and 1 novel-generated; 51 from 10-Ks and 1 from a 10-Q. 15 are percentages and 18 dollar amounts. The ids are in TESTING T11.5.
 - **Example traces.** The three questions of SPEC 18 are `financebench_id_01028`, `financebench_id_10130` and `financebench_id_00299`.
 
+**No question text in the repository.** On 2026-12-15, `uv run --no-project --python 3.13 python -I docs/checks/committed_text.py data/financebench/financebench_merged.jsonl $(git ls-files)`, run over every file of this review's commits as well, found in none of them a question's text, a 6-word run of a question or of a reference answer, or a whole reference answer of 8 or more characters. It prints ids and paths only. The numeric examples in TESTING are synthetic (NOTICE). TESTING T22.4 repeats the check on the committed files outside `results/`.
+
 ## FinanceBench PDFs
 
 | | |
@@ -59,7 +61,7 @@ On 2026-12-15 the file was taken from a copy downloaded earlier that day. Its gi
 | In the folder | 368 PDFs, 705,172,379 bytes, plain git blobs (no LFS) |
 | Used | the 84 files the questions name: 165,527,662 bytes, from 99,758 to 9,762,541 bytes each |
 | SHA-256 | `pins/financebench.sha256`, lines 2 to 85 |
-| License | the repository has no license file. These are public company filings and releases, used here locally: never committed, and not redistributed |
+| License | the repository has no license file. These are public company filings and releases, used here locally. The files are never committed or redistributed; committed model answers and grader reasons can quote short passages (Licenses) |
 | Local path | `data/financebench/pdfs/<doc_name>.pdf` |
 
 ```sh
@@ -77,6 +79,21 @@ The download of 2026-12-15 fetched the 84 files one after another in 38 s, then 
 - **Size and blob.** `uv run --no-project --python 3.13 python -I docs/checks/pdf_files.py <tree.json> data/financebench/financebench_merged.jsonl data/financebench/pdfs`, where `<tree.json>` is the GitHub API's tree listing of the commit (`https://api.github.com/repos/patronus-ai/financebench/git/trees/<commit>?recursive=1`, not truncated). Size, git blob SHA-1 and the `%PDF-` header match the tree for 84 of 84 files.
 - **SHA-256.** `pins/financebench.sha256` was written with `shasum -a 256`. Python's `hashlib` agreed on 85 of 85 files, and `shasum -a 256 -c pins/financebench.sha256` reports 85 OK.
 - **Encryption.** 39 of the 84 files are encrypted with an empty user password (the list is in `docs/checks/evidence_pages.json`, `summary.encrypted_docs`). PDFium opens them as they are. pypdf needs `cryptography` for AES, and the first run of the check below failed without it (`DependencyError: cryptography>=3.1 is required for AES algorithm`); it was run again with `cryptography` 51.0.1.
+
+## Where `doc_link` points (SPEC 8)
+
+Each FinanceBench row has a `doc_link`, the document's source on the web. The check of 2026-12-15 read the links only; none was fetched:
+
+```sh
+uv run --no-project --python 3.13 python -I docs/checks/doc_links.py \
+    data/financebench/financebench_merged.jsonl docs/checks/doc_links.json
+```
+
+- Each of the 84 documents has one `doc_link` across its questions.
+- By the form of the URL: 63 have a path ending in `.pdf`; 4 are Adobe viewer pages that wrap a PDF (`www.adobe.com`, with the file in a `pdfTarget` parameter); 17 are other pages, such as investor-relations links whose path does not end in `.pdf`.
+- The 21 that are not a `.pdf` path are listed in `docs/checks/doc_links.json`, with their hosts: the documents of Activision Blizzard, Adobe (4), Foot Locker (2), Johnson & Johnson (4), Kraft Heinz, Lockheed Martin (3), Microsoft (2) and PepsiCo (4).
+
+So a `#page=` fragment on `doc_link` may lead nowhere. SPEC 8 builds page links on the pinned GitHub copy of each PDF instead, and keeps `doc_link` as the source link.
 
 ## Page numbering
 
@@ -275,8 +292,8 @@ The URLs, sizes and SHA-256 go to `results/edgar-demo.json`. The documents stay 
 
 | What | License | How it is used |
 |---|---|---|
-| FinanceBench questions and answers | CC BY-NC 4.0 | non-commercial; attributed in README and in the website export; questions appear in committed results files, unchanged |
-| FinanceBench PDFs | none stated | locally only; short quotations appear only in the three example traces, if the owner decides to publish them |
+| FinanceBench questions and answers | CC BY-NC 4.0 | non-commercial; attributed in README, NOTICE and the website export. No committed file holds the questions: results name them by id (SPEC 16). Model answers and grader reasons are committed and can quote the reference answers. The website export (git-ignored) shows the questions and reference answers of three traces, unchanged. The ids, document names, counts and page numbers in these docs, and in `docs/checks/`, come from the dataset (NOTICE). The numeric examples in TESTING are synthetic |
+| FinanceBench PDFs | none stated | locally only. Committed model answers and grader reasons can quote short passages; the passage texts themselves are not committed; the three traces of the website export hold short quotations, if the owner decides to publish them |
 | bge-base-en-v1.5 | MIT | local embeddings |
 | Nemotron Nano 9B v2 FP8 | NVIDIA Open Model License | served on the GPU host |
 | vLLM | Apache-2.0 | GPU host |
