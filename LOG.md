@@ -633,3 +633,133 @@ In order:
 22. Add the tests of section 21: the development set
 23. Add the hygiene tests H1 to H6
 24. Add the log of M1 and the test writer's row (this entry)
+
+## 2026-12-15: The sixth fix pass
+
+Where SPEC was silent, the tests of M1 accept every reading, and their log lists those places ("Gaps", above). This pass settles each of them in SPEC and TESTING, with the points about SPEC 23 raised beside them, so that the tests can be made exact and M2 has one answer for each. Where the tests' choice was sound, it is kept. Two additions came during the pass: the owner's confirmation that the website is non-commercial, and the digest of the pgvector image pulled on the Mac.
+
+**Not run:** no API, GPU, ssh or SEC call, no container and no database. The one change to the lock was resolved offline. No figure of the spec changed: not the budgets, the cap, the sample sizes or the verdict rule.
+
+The numbers in brackets are those of the commit list below.
+
+### Errors
+
+- The package's exceptions, `FreezeError`, `PacketError`, `PreflightError`, `RetryAfterError` and `EdgarStopped`, subclass `RuntimeError`, and one raised because another was caught is raised `from` it (SPEC 23). This replaces the stubs' `Exception` base. [1]
+- The classes the rows expect: T2.2 `ValueError`; T3.7 `RuntimeError`, naming the file and the page; T4.4 `ValueError`, for `"10K"`, `"earnings"`, `"10-K"`, `"Form 10-K"`, `"20f"` and `""`; T4.6 `ValueError`; T10.12 `PreflightError`, naming `/v1/models` or the first prompt that fails; T11.2 `pydantic.ValidationError`, a `ValueError`, invalid JSON included; T14.1 `FreezeError` with rule `"1"`; T19.1 `ValueError` for a missing or an empty value; T19.7 `ValueError`. [1]
+
+### Time, sleep and jitter
+
+- One rule for SPEC 23: `clock`, `now`, `sleep` and `rand`, keyword-only, with the defaults `time.monotonic`, `filings.backoff.utc_now`, `time.sleep` (`asyncio.sleep` in `async` code) and `random.random`. A function takes those it uses or passes on, and the commands' `main` use the defaults. A function that only computes with a time takes the time. A UTC time written to a file is `YYYY-MM-DDTHH:MM:SSZ`, truncated to the second. [2]
+- Unlike the tests: `grade_all` and `grade_live` take no `clock`, since they read no monotonic time; `read_stream` takes `clock` by keyword; the four arguments of `filings.edgar.main` have the real defaults, not `None`. [2]
+- `run_setting(packet, repo, run_name, out_dir, …)` takes the repository, and nothing in it depends on the working folder (T14.10). [2]
+
+### The pgvector image
+
+- SPEC 1 and 2, DATA and PLAN pin `pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061`, the multi-arch index digest that `docker pull` printed on the Mac on 2026-12-15 and that `RepoDigests` holds. The image was created on 2026-12-08T10:08:51Z. It holds PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) and pgvector 1.0.0 (`vector--1.0.0.sql`). [3]
+- T2.3 checks the exact digest, and T2.4 the two versions. PLAN M3 step 1 now checks that the image on the Mac is the pinned one, and M3's exit names TESTING 1 to 8, section 2 included. [3]
+- SPEC needs of pgvector only the `vector(768)` type, the `<=>` operator and exact scans: no ivfflat or hnsw index, and no halfvec. That the client package `pgvector` 0.5.1 reads and writes the type of extension 1.0.0 is shown by the `db` tests at M3.
+
+### Non-commercial use
+
+The owner confirmed on 2026-12-15 that the website is non-commercial. NOTICE, DATA, SPEC 18 and PLAN's to-do 6 now say so, and it is no longer an open question. Publishing there is still to-do 6. The CC BY-NC 4.0 attribution is unchanged. [4]
+
+### Request bytes and settling
+
+- A request's bytes are `len(json.dumps(params).encode("utf-8"))`, with the defaults of `json.dumps`, where `params` is the body without `stream` (SPEC 15). `grader_request("Grader prompt a.")` is 432 bytes, so its bound at the batch price is $0.082984, which T11.3 checks to 1e-12. `grader_request("G")` is 417 bytes, with the bound $0.082954 (T11.10, T11.12). A Haiku body of T15.4 is 172 bytes, with the bound $0.0082192, and the limit of 3.5 bounds is $0.0287672. [5]
+- An attempt is priced at the requested model's prices, whatever `model` the response gives (SPEC 12.6). T11.3 checks that the wrong-model result f settles at $0.003, and keeps the group-2 request that the tests added. [5]
+
+### Messages
+
+- Messages for a person go through `logging`, to the module's logger: progress at INFO, problems at WARNING or ERROR. Each `main` calls `logging.basicConfig(level=logging.INFO, format="%(message)s")`, and stdout carries only the MCP protocol (SPEC 23). T10.19, T19.1 and T20.7 read `caplog`. [6]
+- The exact texts: `application-clock setting found: <fields>` (T10.19); `retry <k> of <n>: <cause>, waiting <delay> s`, the cause being `status <code>` or `network error` (T20.7); `Retry-After of <seconds> s is above 300 s` (T20.5, T20.6). A network failure is `Failure(None, None, True)` (T20.8). [6]
+
+### The api marker
+
+No row used it. SPEC 22 and TESTING drop it: a plain run deselects `gpu` only, and the network guard is never lifted (T19.8). The harness still has it, in files outside this pass: `pyproject.toml` (the marker and `addopts`), `tests/conftest.py` (its docstring and the guard's exception) and lines 37 and 63 of `CLAUDE.md`. [7]
+
+### Test databases
+
+The tests' rule is kept and written into TESTING. A toy-row test makes its own database, `filings_test_` and 12 hex digits, from the SQL of SPEC 23.2, and drops it `WITH (FORCE)` however it ends. The development-corpus tests (T7.6, T7.8, T8.4) connect read-only and skip unless the six development documents have chunks. [8]
+
+### Search, the MCP tools and token limits
+
+- `hybrid_search` embeds the query once, searches both lists at depth 50 and cuts `fused` at k. `Passage.text` is the chunk text, and the passage of `fused[i]` is P(i+1) (T7.8). [9]
+- The tools return the `dict` of SPEC 8, also when called directly. A result's `text` is the chunk text, and its `score` the fused score, unrounded (T8.2). [9]
+- `Chunk.n_tokens` counts the window's tokens. The query limit counts `QUERY_INSTRUCTION` and the query without the special tokens: up to 510, else `ValueError` (T5.6). T5.2 is read as the tests read it. [9]
+- T7.6, T7.8 and T8.4 use the five queries the tests made up, now listed in TESTING, over `Scope("dev")` and over each development document. [9]
+
+### The DSN guard and the model pins
+
+`check_dsn` checks host, port, hostaddr, then service, and raises at the first that fails, with the field at the start of its message (T2.1). The paths in the embedding model's pins file start at the repository root (T1.4, DATA). [10]
+
+### Streams, the host and the grader file
+
+- Stream lines are bytes with their line ending. `read_stream` reads the clock once per line; the end is the arrival of `data: [DONE]`; `finish_reason` comes from the chunk that sets it (SPEC 10.1, T10.7, T15.7). [11]
+- The concurrency CHECK reads the line `Maximum concurrency for 32,768 tokens per request: <x>x` in `data/runs/server.log`, the form of the 2026-12-14 log, and needs x ≥ 8 (T10.13). [11]
+- `prompts/grader.txt` ends with one `"\n"`, as `prompts/answer.txt` does (T9.4). [11]
+
+### Results, the lock and the run meta
+
+- `impute` counts the imputed rows by status, with `"ungraded"` for an answered row left ungraded; graded rows are not counted (T13.5). `imputed_rows` in the summary holds these counts. [12]
+- `run_claude` and `grade` take the API lock right after parsing their arguments, before the gate. `api_lock` makes its folder, and raises `RuntimeError` when the lock is held (T15.6). T14.9 runs `blind score` too. [12]
+- `check_prompt_hashes` names the id and the runs at fault (T16.1). The keys of `packages` are the names as `pyproject.toml` writes them, as the tests read it (T16.3). `run_cmd` returns bytes (T14.10, T14.11). [12]
+
+### EDGAR, costs and the rest
+
+- `sha256` is lowercase hex; `fetch_demo` makes its folders, and the client the folder of the stop file; an unknown `Content-Encoding` raises `ValueError` (T19.2, T19.4, T19.9). [13]
+- `nearest_rank` takes a percent, and the Batch API line is `0.5 * per_1000(costs)` (T12.4, T12.5). T21.3 prints, and writes no file. H2 allows `test@example.com` in any file, as the tests have it. [13]
+
+### Types and row keys
+
+- `GoldNumber.value` and `CandidateNumber.value` are floats, and `scale_word` a bool (T11.5 (d)). `StreamResult.models` is a tuple and `GradeResult.failures` a list, as in the stubs, and `GradeResult.usage` a `Usage` summed over the attempts. `FROZEN_PATHS` and `MAC_FILES` are tuples. `GateInfo.amendments` is a tuple of ids, written as a list. `reciprocal_rank` takes the types of `page_recall`. [14]
+- `run_requests` returns rows with exactly the keys of `rows.jsonl`, and `run_prompts` rows with exactly those of the answer rows. `collect` takes `reasoning` from the run's `meta.json`. [14]
+
+### httpx2
+
+The tests build the SDK's errors with `httpx2`, which reached the lock only through `anthropic`. It is now a `dev` dependency, pinned at the locked 2.18.1. `uv lock --offline` changed only the project's two `dev` lists in `uv.lock`. DATA lists its license, BSD-3-Clause. [15]
+
+### TESTING rows to update
+
+- **Expected behaviour changed or stricter:** T1.4, T2.1, T2.2, T2.3, T2.4, T3.7, T4.4, T4.6, T5.6, T7.8, T8.2 (and every direct call of a tool, which now returns a dict), T8.5, T9.4, T10.7, T10.12, T10.13, T10.19, T11.2, T11.3, T11.5 (d), T11.10, T11.12, T13.5, T14.1, T14.9, T14.10, T15.4, T15.6, T16.1, T19.1, T19.4, T19.7, T19.8, T19.9, T20.5 (and T20.6 through it), T20.7 and T20.8.
+- **Arguments only:** T11.3, T11.10, T11.11 and T11.12 give `grade_all` and `grade_live` a fake `now` instead of a `clock`; T10.7 and T10.13 give `read_stream` its `clock` by keyword; every test passes a fake `sleep` wherever a function takes one, `preflight` included (T10.12).
+- **Reworded, the tests unchanged:** T5.2, T6.1, T7.6, T8.4, T12.4, T12.5, T14.11, T15.7, T16.3, T19.2, T21.3 and H2. H1 is kept as it is.
+
+### Left open
+
+- The texts of the draft trace of SPEC 18, from the fifth fix pass: M12 settles them.
+- `filings.grade` is in SPEC 14's list of commands that take `--setting dev`, but SPEC 16 gives only its `--budget-usd`, and no section names the files of a development grading. M5 needs them.
+
+### Checks
+
+- `uv run ruff check .`: "All checks passed!". `uv run ruff format --check .`: "81 files already formatted".
+- The 3 `python` blocks of the Markdown files, each written to its own file: `ruff format --check` passes, and `ruff check` passes but for the names a fragment leaves undefined (F821) and a top-level `await` (F704).
+- `uv lock --check --offline`: 60 packages resolved.
+- `uv run pytest -q`: 492 failed, 36 passed, 25 skipped, 2 deselected, as at M1. 487 failures are `NotImplementedError` and 5 `FileNotFoundError`, for the files that M2 writes.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 93 files read. It found no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more.
+- **The documents:** every table row has its header's number of cells, and every relative link and anchor resolves. No tracked file holds a home path, an e-mail address other than `test@example.com`, or wording about how the files were made, and no commit of this pass has a co-author line.
+- **Worked out apart from any code:**
+  - the request bytes and bounds above, with `json.dumps` in two key orders;
+  - 2/61 = 0.03278688524590164, the fused score of a chunk first in both lists (SPEC 8);
+  - on the Mac, a second `fcntl.flock` of a file from another open in the same process fails with `BlockingIOError`, as T15.6 assumes;
+  - in the installed packages: `anthropic` 2.21.0 builds its errors from `httpx2.Request` and `httpx2.Response`; `mcp` 2.3.0's `@mcp.tool` returns the function unchanged; pydantic's `ValidationError` is a `ValueError`; `pypdfium2.PdfiumError` is a `RuntimeError`; httpx2's metadata gives `License-Expression: BSD-3-Clause`.
+
+### Commits
+
+In order:
+
+1. Name the exception of every refusal the tests check
+2. State one rule for time, sleep and jitter, and give run_setting its repository
+3. Pin the pgvector image by the digest pulled on 2026-12-15
+4. Record the owner's confirmation that the website is non-commercial
+5. Count request bytes one way, and price a wrong-model result as requested
+6. Send messages for a person through logging, with exact retry lines
+7. Remove the api marker from SPEC and TESTING
+8. Write the rule for the test databases into TESTING
+9. Settle the search, the MCP results and the token limits
+10. Order the DSN checks, and name the model's pinned files from the root
+11. Settle the stream lines and times, the concurrency line and the grader file's ending
+12. Settle the imputed-row counts, the API lock's place, the prompt-hash errors and run_cmd's bytes
+13. Settle the EDGAR folders and digests, the cost and percentile arguments, and T21.3 and H2
+14. State the types of the numbers, results and constants of SPEC 23.1, and the keys of the run rows
+15. Declare httpx2 as a dev dependency at the locked version, for the tests' SDK errors
+16. Add the log of the sixth fix pass (this entry)
