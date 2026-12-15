@@ -821,7 +821,7 @@ The number of rows imputed in each way is reported next to each verdict.
 - The failed run is repeated once, in full, as `nemotron-off-repeat` or `haiku-1-repeat`: the same packet (section 14), settings and grading. The main comparison then uses the repeat in place of the failed run, and the verdict says that it comes from a repeat. The failed run is kept and reported next to it.
 - If the repeat fails too, no verdict is reported.
 - **`haiku-1`** is repeated on the Mac at once, within the budget (section 15).
-- **`nemotron-off`**: a failure that is known when the run is collected (more than 5 rows `error` or `not_run`) is repeated in the same GPU session if the stop line leaves time, before any run not yet started, and `nemotron-off-2` is then dropped. Otherwise, and for a failure found only at grading, the repeat needs a third GPU session of at most 1 hour (PLAN): `hostrun --verify-model`, the same server command and the same packet.
+- **`nemotron-off`**: a failure that is known when the run is collected (more than 5 rows `error` or `not_run`) is repeated in the same GPU session if the stop line leaves time, before any run not yet started, and `nemotron-off-2` is then dropped. Otherwise, and for a failure found only at grading, the repeat needs a third GPU session of at most 1 hour (PLAN): `hostrun --verify-host`, the same server command and the same packet.
 
 **Verdict of the intervals**, with a margin of 10 points:
 
@@ -869,19 +869,79 @@ Cost and latency are reported with their definitions, and no test is run on them
 
 **The freeze commit.** Before any retrieval or answer run touches a FinanceBench question, one commit adds `config/freeze.json` and `docs/amendments.json` (an empty list). That commit is the freeze commit F. It is the only commit in `git log --format=%H -- config/freeze.json`: the file is never changed afterwards. LOG records F.
 
-`config/freeze.json` holds:
+**`config/freeze.json`** is written by `python -m filings.freeze --write --host-record data/host/host-record.json` (PLAN M6), with `json.dumps(obj, indent=2)` in the order below and a final `"\n"`, and is never changed afterwards. It is one JSON object with exactly these keys. Every SHA-256 is 64 lowercase hex characters, of a file's bytes:
 
-- the dataset repository, revision, file SHA-256 and question-list SHA-256 (section 1);
-- the PDF commit, and the SHA-256 of `pins/financebench.sha256` and `pins/dev.sha256`;
-- the embedding model id and revision, and the SHA-256 of `pins/bge-base-en-v1.5.sha256`, which lists every model file used;
-- **Nemotron:** the repository, the revision, and the SHA-256 of each model file as DATA lists them ("Nemotron on the GPU host");
-- **vLLM:** the version (0.35.0), the environment's path on the host, the SHA-256 of that environment's `uv pip freeze` output as recorded at the first GPU session (PLAN M5), and the serve command of section 10.1, exactly;
-- **the GPU clock policy:** `stock`. The clocks are never locked or changed (section 10.1);
-- the SHA-256 of `config/eval.toml`, `prompts/answer.txt`, `prompts/grader.txt`, `dev/questions.jsonl`, `uv.lock` and `pyproject.toml`;
-- the time of the freeze (UTC).
+| Key | Type | Value |
+|---|---|---|
+| `schema` | string | `"filings-rag-mcp/freeze/1"` |
+| `frozen_utc` | string | the time of the freeze, `YYYY-MM-DDTHH:MM:SSZ` |
+| `dataset` | object | `repo`, `revision`, `file` (its path from the repository root), `sha256` and `question_list_sha256`, as section 1 gives them |
+| `pdfs` | object | `repo` and `commit` of the FinanceBench PDFs |
+| `embedding` | object | `repo` and `revision` of the embedding model |
+| `mac_files` | object | path → SHA-256, for exactly these ten files (`filings.freeze.MAC_FILES`): `config/eval.toml`, `dev/questions.jsonl`, `pins/bge-base-en-v1.5.sha256`, `pins/dev.sha256`, `pins/financebench.sha256`, `pins/nemotron-nano-9b-v2-fp8.sha256`, `prompts/answer.txt`, `prompts/grader.txt`, `pyproject.toml` and `uv.lock` |
+| `host` | object | what only the GPU host can check. `model`: `repo`, `revision`, `dir` (the model folder; `~` is the host's home) and `pins` (the pins file that lists the SHA-256 of each model file, DATA "Nemotron on the GPU host"). `vllm`: `version`, `env` (the environment's folder) and `pip_freeze_sha256`, the SHA-256 of the bytes that `uv pip freeze --python <env>/bin/python` prints, as recorded at the first GPU session (PLAN M5) |
+
+The pins files list every file of the PDFs, the embedding model and Nemotron, so their hashes pin those files. The vLLM serve command of section 10.1, the GPU clock policy (`stock`: the clocks are never locked or changed) and every other setting are in `config/eval.toml`, which `mac_files` pins. An example, with made-up hashes:
+
+```json
+{
+  "schema": "filings-rag-mcp/freeze/1",
+  "frozen_utc": "2027-01-04T15:00:00Z",
+  "dataset": {
+    "repo": "PatronusAI/financebench",
+    "revision": "e04404e3a97f69f79c14d42f24981a1c9c3bcd18",
+    "file": "data/financebench/financebench_merged.jsonl",
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "question_list_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "pdfs": {
+    "repo": "patronus-ai/financebench",
+    "commit": "cc39aeb4afdf33909ee1412188bf89035950c2eb"
+  },
+  "embedding": {
+    "repo": "BAAI/bge-base-en-v1.5",
+    "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+  },
+  "mac_files": {
+    "config/eval.toml": "3333333333333333333333333333333333333333333333333333333333333333",
+    "dev/questions.jsonl": "4444444444444444444444444444444444444444444444444444444444444444",
+    "pins/bge-base-en-v1.5.sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+    "pins/dev.sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+    "pins/financebench.sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+    "pins/nemotron-nano-9b-v2-fp8.sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+    "prompts/answer.txt": "9999999999999999999999999999999999999999999999999999999999999999",
+    "prompts/grader.txt": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pyproject.toml": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "uv.lock": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "host": {
+    "model": {
+      "repo": "nvidia/NVIDIA-Nemotron-Nano-9B-v2-FP8",
+      "revision": "8bc5eece2eb5514c4bca7f2ec655b91eb554f4c0",
+      "dir": "~/work/models/nemotron-nano-9b-v2-fp8",
+      "pins": "pins/nemotron-nano-9b-v2-fp8.sha256"
+    },
+    "vllm": {
+      "version": "0.35.0",
+      "env": "~/work/llm-envs/vllm-0.35.0",
+      "pip_freeze_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+  }
+}
+```
+
+**Writing it.** `filings.freeze.build_freeze(repo, dataset, host_record, frozen_utc)` builds it from `config/eval.toml` (23.3), the files and the host record of the first GPU session (`data/host/host-record.json`, below):
+
+- `dataset`: `repo`, `revision` and `file` from `[sources]`; `sha256` and `question_list_sha256` computed from the file, which must equal `[sources]`'s;
+- `pdfs` from `[sources]`, and `embedding` from `[embed]` (`model`, `revision`);
+- `mac_files`: the ten files hashed;
+- `host.model` from `[vllm]` (`model_repo`, `model_revision`, `model_dir`, `model_pins`); `host.vllm.version` and `env` from `[vllm]`, and `pip_freeze_sha256` from the record.
+
+It raises `FreezeError`, naming the file, if one of the ten files or the dataset is missing, if a computed dataset hash differs from `[sources]`, if the record's `pins_sha256` differs from the SHA-256 of the pins file in the repository, or if the record's `vllm_version` differs from `[vllm].version` (T14.13).
 
 `config/eval.toml` holds every setting of sections 3 to 15, with the values this document gives:
 
+- the pins of the question file and the PDFs (section 1), and the repository, revision, folder and pins file of Nemotron and the folder of the vLLM environment on the GPU host;
 - the parser and its version;
 - chunk size and stride, and the header format;
 - the embedding model, query instruction, threads and batch size;
@@ -896,15 +956,27 @@ T14.4 checks that its values equal this document's.
 
 **Frozen paths:** `filings/`, `prompts/`, `config/`, `scripts/`, `uv.lock` and `pyproject.toml`.
 
-**The gate.** `filings.freeze.gate(repo)` raises `FreezeError`, naming the rule and the path, unless all of these hold:
+**The gate.** `filings.freeze.gate(repo)` raises `FreezeError` unless all of these hold. It checks them in order and raises at the first that fails. `FreezeError` has the attributes `rule` (`"1"` to `"5"`, or `"dataset"` below), `path` (the file concerned, or `None`), and a message that says how to fix it.
 
-1. `config/freeze.json` exists; F is an ancestor of HEAD; F is the only commit that touches the file.
-2. Every hash in `freeze.json` matches its file on disk. For a file that an amendment lists, the hash of the latest amendment that lists it is used instead.
+1. `config/freeze.json` exists and has the keys and types above; F is an ancestor of HEAD; F is the only commit that touches the file.
+2. **The hashes checked on the Mac.** Each file of `mac_files` hashes in the working tree as `mac_files` says. For a file that an amendment lists, the SHA-256 of the latest amendment that lists it is used instead (`null`: the file must not exist).
 3. Every path in `git diff --name-only F HEAD -- <frozen paths>` is listed in an amendment, with the SHA-256 the file has now (`null` for a deleted file).
 4. Each amendment's id appears in `docs/SPEC.md`, in the text of the amendment, and in `LOG.md`.
 5. `git status --porcelain -- <frozen paths>` prints nothing: no staged, changed or untracked file there.
 
 It returns what results record: F, HEAD, the SHA-256 of `freeze.json`, and the ids of the amendments in force.
+
+**Checked on the Mac, after the gate.** The dataset is not in the repository. `load_test_questions` hashes it after the gate passes and before it returns any question, then hashes the question list of its 150 ids; if either differs from `dataset`, it raises `FreezeError` with the rule `"dataset"`.
+
+**Checked on the GPU host.** The gate checks only that `host` has its keys and types: the model files and the vLLM environment exist only on the host. `python -m filings.hostrun --verify-host` checks them at the start of each GPU session after the freeze, before the server starts, and if it fails, nothing runs. It raises `PacketError`, naming the file or the vLLM environment, unless:
+
+1. the pins file of `host.model.pins` hashes as `mac_files` says;
+2. every file that the pins file lists, in `host.model.dir`, hashes as listed;
+3. the SHA-256 of what `uv pip freeze --python <host.vllm.env>/bin/python` prints equals `host.vllm.pip_freeze_sha256`.
+
+No amendment can change a `host` entry, since `freeze.json` never changes: a host that differs is put back as it was, or the runs that need it are not made, and README says so.
+
+**The host record.** At the first GPU session (PLAN M5), before the freeze, `python -m filings.hostrun --record-host` checks the model files against the pins file (check 2 above), and writes `data/host/host-record.json`: `{"recorded_utc": "<UTC>", "pins_sha256": "<SHA-256 of the pins file>", "vllm_version": "<the version on the vllm== line of the uv pip freeze output>", "pip_freeze_sha256": "<SHA-256 of that output>"}`. It is copied to the same path on the Mac with rsync, and `filings.freeze --write` reads it.
 
 **Amendments** are listed in `docs/amendments.json`, oldest first. Each entry is `{"id": "A1", "date": "<YYYY-MM-DD>", "sections": ["10.1"], "reason": "<one sentence>", "files": {"<path>": "<SHA-256 or null>"}}`. The text of an amendment is appended to the section it changes (conventions, above), and LOG gets an entry.
 
@@ -915,7 +987,7 @@ It returns what results record: F, HEAD, the SHA-256 of `freeze.json`, and the i
 - grading: `filings.grade`, `filings.numeric`, `filings.blind`;
 - statistics and export: `filings.summary`, `filings.export_site`.
 
-`filings.hostrun` reads no question file: it checks its run packet (below). With `--questions dev`, these commands read only the development set (section 21) and do not need the gate.
+`filings.hostrun` reads no question file: it checks its run packet (below). With `--setting dev`, these commands read only the development set (section 21) and do not need the gate. `dev` is the third value of `--setting`, next to `single` and `shared`: the 30 questions of `dev/questions.jsonl`, each searched in its own document (the `single` scope) in corpus `dev`, with files under `data/runs/dev/` and `results/…/dev/`.
 
 Only these read the FinanceBench file outside the gate:
 
@@ -923,7 +995,7 @@ Only these read the FinanceBench file outside the gate:
 - the `data` tests of TESTING 1, 3, 11, 21 and H, which check the data itself; T21.3 and H4 read the question text only to compare it with other text, and print ids and scores only;
 - the data checks in `docs/checks/`, which were run before the code was written (section 0).
 
-**The run packet.** `python -m filings.packet --setting <setting>` writes `data/runs/<setting>/packet.json` next to `prompts.jsonl`, and a copy to `results/packets/<setting>.json`. `filings.retrieve` runs it at its end. For example:
+**The run packet.** `python -m filings.packet --setting <setting>` writes `data/runs/<setting>/packet.json` next to `prompts.jsonl`, and a copy to `results/packets/<setting>.json`. `filings.retrieve` runs it at its end. A packet has exactly these keys, and its `files` exactly these seven paths, which are every file that `hostrun` imports or reads on the host apart from `prompts.jsonl`:
 
 ```json
 {
@@ -934,14 +1006,21 @@ Only these read the FinanceBench file outside the gate:
   "amendments": [],
   "prompts_sha256": "<SHA-256 of prompts.jsonl>",
   "n_prompts": 150,
-  "files": {"filings/__init__.py": "<SHA-256>", "filings/backoff.py": "<SHA-256>", "filings/hostrun.py": "<SHA-256>", "config/eval.toml": "<SHA-256>", "config/freeze.json": "<SHA-256>"}
+  "files": {
+    "config/eval.toml": "<SHA-256>",
+    "config/freeze.json": "<SHA-256>",
+    "filings/__init__.py": "<SHA-256>",
+    "filings/backoff.py": "<SHA-256>",
+    "filings/config.py": "<SHA-256>",
+    "filings/hostrun.py": "<SHA-256>",
+    "pins/nemotron-nano-9b-v2-fp8.sha256": "<SHA-256>"
+  }
 }
 ```
 
 - `filings.hostrun` stops before any request unless `prompts.jsonl` and every file listed hash as the packet says.
 - Its meta records the packet's SHA-256, and the packet's `commit` as the commit that ran.
-- `python -m filings.hostrun --verify-model` hashes the Nemotron files and compares them with `freeze.json`. It runs at the start of each GPU session after the freeze, before the server starts; if a file differs, nothing runs.
-- The packet of the development set (`--setting dev`, before the freeze) has `null` in the three freeze fields.
+- The packet of the development set (`--setting dev`, before the freeze) has `null` in `freeze_commit` and `freeze_sha256`, an empty `amendments`, and the same `files` without `config/freeze.json`, which does not exist yet: six paths.
 
 **Primary results and amendments.**
 
@@ -963,7 +1042,7 @@ The development runs (section 21) are the only runs before the freeze.
 4. **Freeze commit** (section 14).
 5. **Retrieval** of the 150 questions in both settings, which writes the prompts.
 6. **Claude, on the Mac:** `single/haiku-1`, `single/sonnet`, `single/haiku-2`, then `shared/haiku`.
-7. **Second GPU session.** `hostrun --verify-model` first; then the server, started once, and the runs `single/nemotron-off`, `single/nemotron-on`, `shared/nemotron-off`, then the optional `single/nemotron-off-2`.
+7. **Second GPU session.** `hostrun --verify-host` first (section 14); then the server, started once, and the runs `single/nemotron-off`, `single/nemotron-on`, `shared/nemotron-off`, then the optional `single/nemotron-off-2`.
 8. **Grading** (11.1, 11.2, 11.4), then results, the README table, the website export and the blind packet.
 9. **Review.**
 
@@ -1007,9 +1086,11 @@ Commands, run from the repository root:
 | Step | Command |
 |---|---|
 | ingest | `uv run python -m filings.ingest --corpus financebench` (also `dev`, `edgar`) |
-| retrieval | `uv run python -m filings.retrieve --setting single` (also `shared`; `--questions dev` for development) |
+| retrieval | `uv run python -m filings.retrieve --setting single` (also `shared`, and `dev` for the development set) |
 | run packet | `uv run python -m filings.packet --setting single` (run by `retrieve` at its end) |
-| model check (GPU host) | `uv run --no-project --python 3.13 python -m filings.hostrun --verify-model` |
+| host record (GPU host, first session only) | `uv run --no-project --python 3.13 python -m filings.hostrun --record-host` |
+| freeze (PLAN M6) | `uv run python -m filings.freeze --write --host-record data/host/host-record.json` |
+| host check (GPU host, every session after the freeze) | `uv run --no-project --python 3.13 python -m filings.hostrun --verify-host` |
 | Claude run | `uv run python -m filings.run_claude --setting single --run haiku-1 --budget-usd 1` (`--run sonnet --budget-usd 8`) |
 | Nemotron run (GPU host) | `flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 python -m filings.hostrun --setting single --run nemotron-off` |
 | collect a host run | `uv run python -m filings.collect --setting single --run nemotron-off` |
@@ -1411,7 +1492,8 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 - **The stop line in `run_requests`.** `stop_at` is a value of `clock`; `main` converts `--stop-at` (UTC) with one reading of each clock. `run_requests` compares `clock()` with `stop_at` before it sends each request and after each line it reads. Once `clock()` ≥ `stop_at`, it sends nothing more and closes the streams in flight; their rows, and the rows never sent, are `not_run` with the reason `stop_line` (T15.7).
 - The injected I/O: `get_json(path: str) -> dict` and `post_json(path: str, body: dict) -> dict` call `http://127.0.0.1:8000` and raise `urllib.error.HTTPError` for any status but 200; `open_stream(body: dict) -> Iterable[bytes]` gives the lines of a streamed `POST /v1/chat/completions`; `clock` is `time.monotonic`; `sleep` and `rand` are as in 23.4.
 - `verify_packet(packet: Path, repo: Path) -> dict` raises `PacketError`, naming the file, unless `prompts.jsonl` and every file the packet lists hash as it says. It returns the packet and its SHA-256.
-- `verify_model(model_dir: Path, freeze: Path) -> None` raises `PacketError`, naming the file, unless every Nemotron file hashes as `freeze.json` lists it (T14.11).
+- `verify_host(freeze: Path, repo: Path, *, home: Path, run_cmd) -> None` makes the three host checks of section 14 and raises `PacketError`, naming the file or the vLLM environment (T14.11). `home` replaces `~` in `host.model.dir` and `host.vllm.env`. `run_cmd(args: list[str]) -> bytes` returns the standard output of a command; the default is `subprocess.run(args, capture_output=True, check=True).stdout`. It is called once, with `["uv", "pip", "freeze", "--python", "<env>/bin/python"]`.
+- `record_host(repo: Path, *, home: Path, run_cmd, now) -> dict` makes host check 2 with the pins file and the model folder that `[vllm]` of `config/eval.toml` names (`model_pins`, `model_dir`), runs `uv pip freeze` for `[vllm].env` through `run_cmd`, and returns the host record of section 14; `--record-host` writes it to `data/host/host-record.json`.
 - `run_setting(packet: Path, run_name: str, out_dir: Path, *, get_json, post_json, open_stream, clock, sleep, rand, stop_at: float | None = None) -> dict` calls `verify_packet` before anything else, then `run_requests`; it writes the rows and returns the meta (T14.10).
 
 **`filings.grade`:**
@@ -1454,7 +1536,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 - `Budget(limit_usd: float, ledger: Path = Path("results/spend.jsonl"), command: str = "", cap_usd: float = 100.0)`, with `.reserve(key: str, usd: float) -> bool`, `.settle(key: str, usd: float) -> None` and `.stopped: bool`. `reserve` returns `False`, and does so from then on, once a reservation would take the total past min(T0 + `limit_usd`, `cap_usd`).
 - `api_lock(path: Path = Path("data/api.lock"))`, a context manager that raises `RuntimeError` when another process holds the lock.
 
-**`filings.freeze`:** `FROZEN_PATHS`; `FreezeError`; `question_list_sha256(ids: list[str]) -> str`; `GateInfo` (`freeze_commit`, `head`, `freeze_sha256`, `amendments`); `gate(repo: Path) -> GateInfo` (section 14); `verify_freeze(path: Path) -> dict`, the content of `freeze.json` once rule 2 holds; `load_test_questions(repo: Path, dataset: Path) -> tuple[list[Question], GateInfo]`, which calls `gate` before it opens `dataset`.
+**`filings.freeze`:** `FROZEN_PATHS`; `MAC_FILES` (the ten paths of `mac_files`); `FreezeError(rule: str, path: str | None, message: str)`, with those three attributes; `question_list_sha256(ids: list[str]) -> str`; `GateInfo` (`freeze_commit`, `head`, `freeze_sha256`, `amendments`); `gate(repo: Path) -> GateInfo` (section 14); `verify_freeze(path: Path) -> dict`, the content of `freeze.json` once rules 1 and 2 hold; `load_test_questions(repo: Path, dataset: Path) -> tuple[list[Question], GateInfo]`, which calls `gate` before it opens `dataset`, then checks the dataset's two hashes (rule `"dataset"`); `build_freeze(repo: Path, dataset: Path, host_record: dict, frozen_utc: str) -> dict` (section 14, T14.13); `main(argv)`, whose `--write --host-record <path>` writes `config/freeze.json` and refuses to overwrite one that exists.
 
 **`filings.packet`:** `write_packet(setting: str, repo: Path) -> dict` writes `data/runs/<setting>/packet.json` and `results/packets/<setting>.json` (section 14), and returns the packet.
 
@@ -1520,6 +1602,15 @@ CREATE INDEX IF NOT EXISTS chunks_scope ON chunks (corpus, doc_id, page, idx);
 The keys, with the values of this document. Prices are in USD per million tokens. Every run has its own table under `[runs]`: `nemotron-off-2` has the keys and values of `nemotron-off`, and `haiku-2` and `haiku` (the `shared` setting's Haiku run) those of `haiku-1`. The `shared` setting's Nemotron run is `nemotron-off`, with its table. A repeat of a failed main run, `<run>-repeat` (section 13), has no table: `run_config` gives it the table of `<run>` (23.1).
 
 ```toml
+[sources]  # section 1
+dataset_repo = "PatronusAI/financebench"
+dataset_revision = "e04404e3a97f69f79c14d42f24981a1c9c3bcd18"
+dataset_file = "data/financebench/financebench_merged.jsonl"
+dataset_sha256 = "7a1c81789e0fd2f1c37057a7ec0097756d726b05e7228e68e57db8e18c54fd0b"
+question_list_sha256 = "9c71ec1c9d45ac47ad626fc65c01cfe69ef995d44de380b252be72c389c17693"
+pdfs_repo = "patronus-ai/financebench"
+pdfs_commit = "cc39aeb4afdf33909ee1412188bf89035950c2eb"
+
 [parse]
 parser = "pypdfium2"
 version = "5.15.2"
@@ -1548,6 +1639,11 @@ rank_normalization = 1
 
 [vllm]
 version = "0.35.0"
+env = "~/work/llm-envs/vllm-0.35.0"
+model_dir = "~/work/models/nemotron-nano-9b-v2-fp8"
+model_repo = "nvidia/NVIDIA-Nemotron-Nano-9B-v2-FP8"
+model_revision = "8bc5eece2eb5514c4bca7f2ec655b91eb554f4c0"
+model_pins = "pins/nemotron-nano-9b-v2-fp8.sha256"
 serve = [  # the command of section 10.1, one argument per item; "~" is the host's home
   "~/work/llm-envs/vllm-0.35.0/bin/vllm", "serve", "~/work/models/nemotron-nano-9b-v2-fp8",
   "--served-model-name", "nemotron-fp8", "--dtype", "bfloat16",

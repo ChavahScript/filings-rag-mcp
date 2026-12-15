@@ -265,14 +265,16 @@ These SHA-256 values were recorded when the files were downloaded to the host on
 | `tokenizer.json` | `3277c00fe5fb3963b3cb7c07b7f183722d2af4d775a4aea7cfb3684d7cccbc2f` |
 | `tokenizer_config.json` (with the chat template) | `f424a7be664368d5f9d775e8f89cfb023a9a826ad4e1a8be5fb0421a32f4c679` |
 
+The same 16 lines are in `pins/nemotron-nano-9b-v2-fp8.sha256`, in the format `sha256sum` prints, with the file names relative to the model folder. It was written from this table on 2026-12-15 and is committed.
+
 At the first GPU session (PLAN M5), before the server starts:
 
 ```sh
-cd ~/work/models/nemotron-nano-9b-v2-fp8 && sha256sum config.json generation_config.json \
-  hf_quant_config.json model.safetensors.index.json model-000*.safetensors tokenizer.json tokenizer_config.json
+cd ~/work/models/nemotron-nano-9b-v2-fp8 && sha256sum -c ~/work/filings-rag-mcp/pins/nemotron-nano-9b-v2-fp8.sha256
+cd ~/work/filings-rag-mcp && uv run --no-project --python 3.13 python -m filings.hostrun --record-host
 ```
 
-The output must equal the table. If it does not, nothing runs. The freeze copies the table into `config/freeze.json` (SPEC 14). From then on, every GPU session starts with `uv run --no-project --python 3.13 python -m filings.hostrun --verify-model`, which checks the files against it.
+The first command must report 16 files OK. The second checks the same files and records the SHA-256 of the vLLM environment's `uv pip freeze` output in `data/host/host-record.json` (SPEC 14). If anything differs, nothing runs. The freeze pins the pins file and that record in `config/freeze.json`. From then on, every GPU session starts with `uv run --no-project --python 3.13 python -m filings.hostrun --verify-host`, which checks the model files and the vLLM environment against it.
 
 ## PostgreSQL image (SPEC 2)
 

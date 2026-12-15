@@ -48,7 +48,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 - **Claude:** Haiku and Sonnet live, and the grader through the Batch API, on the development set; two passes within `--budget-usd 15` (SPEC 15).
 - **Measured, then fixed by amendment before the freeze:** the prompt tokens, the engines' output tokens, and the grader's output tokens, which set its `max_tokens` and the grading budget (SPEC 11.1, 15).
 - **First GPU session** (at most 45 minutes):
-  1. The hash check of DATA.
+  1. The hash check of DATA ("Nemotron on the GPU host"), then `hostrun --record-host`, which records the vLLM environment for the freeze (SPEC 14). The record is copied to the Mac.
   2. The GPU clocks recorded at stock (SPEC 10.1). If a clock lock is found, the session stops and reports it.
   3. The server with SPEC 10.1's flags, and its maximum-concurrency line.
   4. Both Nemotron modes on the development set, which re-time step 7 of SPEC 15.
@@ -64,7 +64,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 ## M6. Freeze (SPEC 14)
 
-- One commit adds `config/freeze.json` and `docs/amendments.json` (an empty list). The LOG entry records its hash as the freeze commit.
+- `uv run python -m filings.freeze --write --host-record data/host/host-record.json` writes `config/freeze.json` (SPEC 14). One commit adds it and `docs/amendments.json` (an empty list). The LOG entry records its hash as the freeze commit.
 - From here on, a change to a frozen path needs an amendment (SPEC 14), and the gate checks it.
 
 ## M7. Test runs on the Mac (SPEC 15, steps 5 and 6)
@@ -74,7 +74,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 ## M8. Second GPU session (SPEC 15, step 7)
 
-- `hostrun --verify-model`, and the GPU clocks recorded at stock, as at M5. If a clock lock is found, the session stops and reports it.
+- `hostrun --verify-host`, which checks the model files and the vLLM environment against `config/freeze.json` (SPEC 14), and the GPU clocks recorded at stock, as at M5. If a clock lock is found, the session stops and reports it.
 - The runs: `nemotron-off`, `nemotron-on`, `shared/nemotron-off`, then the optional `nemotron-off-2`.
 - The stop line is 2 hours after the server starts. The clocks are recorded again after the server stops.
 - Each run is collected and checked for identical prompt hashes.
