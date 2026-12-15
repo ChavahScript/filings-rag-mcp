@@ -21,17 +21,26 @@ Those scripts are not part of the repository, so no reference implementation sit
 |---|---|
 | `db` | PostgreSQL at 127.0.0.1:5435 |
 | `model` | the embedding model in `models/` |
-| `data` | the FinanceBench file and PDFs in `data/` |
-| `gpu` | the GPU host |
-| `api` | the Anthropic API |
+| `data` | the FinanceBench file and PDFs, or the development PDFs, in `data/` |
+| `gpu` | the GPU host with the vLLM server up; runs only there, with `-m gpu` |
+| `api` | the Anthropic API; runs only with `-m api`, never by default or in CI |
 
-A test whose needs are missing is **skipped**, with the reason, and never passed. `api` tests run only with `-m api`, never by default or in CI.
+A test whose needs are missing is **skipped**, with the reason, and never passed. `pyproject.toml` has `-m "not api and not gpu"` in `addopts`, so a plain run deselects those two markers; a `-m` given on the command line replaces it.
 
-**No network.** A guard in `tests/conftest.py` makes every socket connection to an address other than 127.0.0.1 fail, in every test (T19.8). The vLLM client and the EDGAR client are tested with injected openers and handmade fixtures; the Claude client is tested with fake clients that record their arguments.
+**No network.** A guard in `tests/conftest.py` stops every test from reaching the network (T19.8):
+
+- `socket.getaddrinfo` and `socket.gethostbyname` raise the guard's error for any name other than `localhost`, `127.0.0.1` and `::1`;
+- `socket.socket.connect` and `connect_ex` raise it for any internet address other than 127.0.0.1 and ::1. Unix sockets and pipes are not affected.
+
+The guard is lifted for one kind of test only: a test marked `api`, in a run whose mark expression is exactly `api` (`request.config.option.markexpr == "api"`, as in `uv run pytest -m api`). `tests/conftest.py` imports only the standard library and pytest, so that it also loads on the GPU host. The vLLM client and the EDGAR client are tested with injected openers and handmade fixtures; the Claude client is tested with fake clients that record their arguments.
 
 **No test question before the freeze.** Tests that retrieve or answer use the development documents or toy data, never the 150 FinanceBench questions (SPEC 14). The `data` tests of sections 1, 3 and 11 read the question file only to check the data itself; SPEC 14 lists them among the only readers outside the gate.
 
-Run: `uv run pytest -q`.
+Run:
+
+- on the Mac and in CI: `uv run pytest -q` (everything but `api` and `gpu`);
+- the API tests, on the Mac only, within the approved budget: `uv run pytest -q -m api`;
+- the GPU tests, on the host with the server up: `cd ~/work/filings-rag-mcp && flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 --with pytest==9.2.0 python -m pytest -q -m gpu tests/test_gpu.py`. pytest still reads `pyproject.toml` from the repository root. `tests/test_gpu.py` imports only the standard library, pytest and `filings.hostrun`, like `hostrun` itself (SPEC 10.1).
 
 ## 1. Pins and data (SPEC 1, 3.1)
 
@@ -437,7 +446,7 @@ T13.4, `verdict`:
 | T19.5 | 429 with `Retry-After: 3`, then 200; 500 then 200; 404 | sleeps 3 and retries; retries with the jittered delay; 404 is not retried |
 | T19.6 | `check_window` (instants in UTC) | 2027-01-10T04:59:59Z allowed (9 January in New York); 2027-01-10T05:00:00Z refused; 2027-01-19T04:59:59Z refused; 2027-01-19T05:00:00Z allowed |
 | T19.7 | `split_html_pages` on the fixture below | `["Page one text.", "Page two text.\na b", "Page three."]`; a document with no page break raises |
-| T19.8 | the network guard | `socket.create_connection(("example.com", 80))` inside a test fails with the guard's error |
+| T19.8 | the network guard | `socket.create_connection(("example.com", 80))` and `socket.create_connection(("192.0.2.1", 80))` (a documentation address, RFC 5737) inside a test fail with the guard's error; a connection to a listening socket on 127.0.0.1 in the same test works; a test marked `api` in a run with `-m "api or db"` still has the guard |
 
 T19.7 fixture:
 

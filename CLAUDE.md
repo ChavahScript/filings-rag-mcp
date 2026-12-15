@@ -32,7 +32,7 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
 
   Nothing else: no scanning, no tunnels, no port published except on 127.0.0.1.
 - **Downloads are untrusted.** They stay in `data/` or `models/`, and nothing is run from there. Python that reads them runs from the repository root.
-- **Tests** never touch the network. A guard fails them if they try; EDGAR tests use fixtures.
+- **Tests** reach nothing but the loopback address. A guard in `tests/conftest.py` fails them if they try. It is lifted only for tests marked `api` in a run with `-m api` (TESTING). EDGAR tests use fixtures.
 
 ## 3. Services on the Mac
 
@@ -56,7 +56,8 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
 ```sh
 uv sync
 uv run ruff check && uv run ruff format --check
-uv run pytest -q                      # skips, with the reason, what needs the database, models, data or GPU
+uv run pytest -q                      # skips, with the reason, what needs the database, models or data
+uv run pytest -q -m api               # only with the owner's approved budget (TESTING)
 scripts/db.sh start                   # also: status, stop
 uv run python -m filings.readme --check README.md
 ```

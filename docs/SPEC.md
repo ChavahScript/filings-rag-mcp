@@ -1081,11 +1081,11 @@ CI has no API credentials, no models, no PDFs and no GPU. The tests that need th
 |---|---|
 | `db` | PostgreSQL at 127.0.0.1:5435 |
 | `model` | the embedding model files |
-| `data` | the FinanceBench file and PDFs |
-| `gpu` | the GPU host |
+| `data` | the FinanceBench file and PDFs, or the development PDFs |
+| `gpu` | the GPU host; runs only there, with `-m gpu` |
 | `api` | the Anthropic API; never in CI or the default run, only with `-m api` |
 
-A plain `uv run pytest -q` runs every test whose needs are present and skips the rest, with the reason.
+A plain `uv run pytest -q` deselects `api` and `gpu` (`addopts` in `pyproject.toml`), runs every other test whose needs are present, and skips the rest, with the reason. TESTING gives the commands for the `api` and `gpu` tests and the rules of the network guard.
 
 ## 23. Published interface
 
