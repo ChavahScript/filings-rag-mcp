@@ -589,8 +589,15 @@ The ledger, budget and lock are tested on temporary files; the Claude client is 
 | # | Check | Pass |
 |---|---|---|
 | T16.1 | `check_prompt_hashes` on three runs of a setting | equal hashes for every id: passes; one run with another hash for one id: raises, naming the id and the runs; one run missing an id: raises, naming it |
-| T16.2 | `collect("dev", "nemotron-off", repo)` (the development set needs no gate) in a temporary repository holding `results/packets/dev.json`, the session's `data/runs/clocks-before.csv` and `clocks-after.csv`, and `data/runs/dev/nemotron-off/` with `rows.jsonl`, `meta.json` and `gpu.csv` in the formats of SPEC 16; first with a `packet_sha256` in `meta.json` other than that of `results/packets/dev.json`, then with the right one | raises `ValueError` naming the run, and `results/answers/dev/` stays empty; then writes `nemotron-off.jsonl`, whose lines have exactly the keys of SPEC 16's answer rows, and `nemotron-off-meta.json`, which adds `gpu_clocks`, `gpu_samples` and `collected` to `meta.json` |
+| T16.2 | `collect("dev", "nemotron-off", repo)` (the development set needs no gate) on the fixture below: first with a `packet_sha256` in `meta.json` other than that of `results/packets/dev.json`, then with the right one | raises `ValueError` naming the run, and `results/answers/dev/` stays empty; then writes `nemotron-off.jsonl`, whose lines have exactly the keys of SPEC 16's answer rows, and `nemotron-off-meta.json`, which adds `gpu_clocks`, `gpu_samples` and `collected` to `meta.json`. The row of `dev-01` has `final_answer` `"1,234"`, `citations` `[1]` and `bad_citations` 1, since its prompt has two passage headers (SPEC 10.3); the row of `dev-02` has `declined` true |
 | T16.3 | `run_meta` as in T14.5, with `started` 2027-01-05 10:00:00 UTC and `ended` 10:20:00 UTC | exactly the keys of SPEC 16's first table; `command` `["filings.summary"]`; `started_utc` `"2027-01-05T10:00:00Z"` and `ended_utc` `"2027-01-05T10:20:00Z"`; `python` equal to `platform.python_version()`; `packages` with one entry for each dependency of `pyproject.toml`, equal to `importlib.metadata.version` of it; `machine` with exactly `system`, `release`, `machine` and `cpus`; no value contains `socket.gethostname()`, `getpass.getuser()` or `str(Path.home())` |
+
+T16.2, the fixture, in a temporary repository:
+
+- `data/runs/dev/prompts.jsonl`: two lines, `dev-01` and `dev-02`, each with the prompt `"[P1] Apple, Form 10-K, APPLE_2022_10K, page 3\nTotal 1,234\n\n[P2] Apple, Form 10-K, APPLE_2022_10K, page 4\nTotal 5,678\n\nQuestion: What is the total?"` and its SHA-256;
+- `results/packets/dev.json`: a packet of the development set (SPEC 14) with the SHA-256 of that `prompts.jsonl` and `n_prompts` 2;
+- `data/runs/clocks-before.csv` and `clocks-after.csv`: each the header H of T10.19 and the first line of T10.19;
+- in `data/runs/dev/nemotron-off/`: `rows.jsonl`, one `answered` row per prompt in the format of SPEC 16, with its prompt's SHA-256, `finish_reason` `stop`, and the completion `"Total [P1][P3].\nFinal answer: 1,234"` for `dev-01` and `"Final answer: cannot be determined from the passages"` for `dev-02`; `meta.json`, with the keys of SPEC 16's two tables; and `gpu.csv`, in the format of SPEC 16.
 
 ## 17. README numbers (SPEC 17)
 

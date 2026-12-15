@@ -562,6 +562,7 @@ Left out:
 
 **`citations(text, n)`:**
 
+- n is the number of passages in the answer's prompt: the lines of the prompt that start with `[P<i>] `, with i a number (the headers of section 9). Neither `rows.jsonl` nor the run packet holds it: `run_claude` counts it in each prompt it sends, and `collect` in the prompts of `prompts.jsonl` (section 16).
 - Every bracket group whose content is one or more `P<number>` separated by `,` or `;` (spaces allowed) cites those numbers. Examples: `[P2]`, `[P1, P4]`, `[P1;P3]`.
 - Numbers outside 1 … n are left out and counted as bad citations.
 - The result is the sorted set, with the bad count.
@@ -1255,9 +1256,10 @@ Files:
 | `site-export/` | the website export of section 18, which holds the questions and reference answers of the three traces | no (git-ignored) |
 | `data/runs/`: `<setting>/prompts.jsonl`, `<setting>/packet.json` and the files of a GPU session above; `data/host/host-record.json` | inputs, raw completions with reasoning, GPU samples, server logs | no (git-ignored) |
 
-The passage texts are not committed, because the PDFs' repository states no license. No question text is committed either: the results files name each question by its id. Model answers and grader reasons are committed; they can quote the filings and the reference answers, which NOTICE covers. The prompt SHA-256 lets anyone with the pinned files rebuild the prompts and compare. `filings.collect` raises, naming the question or the run, unless:
+The passage texts are not committed, because the PDFs' repository states no license. No question text is committed either: the results files name each question by its id. Model answers and grader reasons are committed; they can quote the filings and the reference answers, which NOTICE covers. The prompt SHA-256 lets anyone with the pinned files rebuild the prompts and compare. `filings.collect` reads the setting's packet in `results/packets/`, its `data/runs/<setting>/prompts.jsonl`, and the files of the GPU session. It raises, naming the question or the run, unless:
 
-- every run of a setting has a row for each question of its packet, with the same prompt SHA-256 for each question;
+- `prompts.jsonl` hashes as the packet's `prompts_sha256`;
+- every run of a setting has a row for each question of `prompts.jsonl`, with the same prompt SHA-256 for each question;
 - a GPU run's `meta.json` has as `packet_sha256` the SHA-256 of the setting's packet in `results/packets/`.
 
 A repeat of a failed run (section 13) is named `<run>-repeat`, for example `--run haiku-1-repeat`.
@@ -1798,7 +1800,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.meta`:** `run_meta(command: list[str], gate: GateInfo, started: datetime, ended: datetime, **extra) -> dict`, the `meta` object of section 16, with `extra` added as further keys. For the development set, `gate` is `filings.freeze.dev_info(repo)`: `GateInfo(None, <HEAD>, None, ())`.
 
-**`filings.collect`:** `check_prompt_hashes(runs: dict[str, dict[str, str]]) -> None`, where `runs` maps each run to its question ids and their prompt SHA-256; it raises `ValueError`, naming the id and the runs (T16.1). `collect(setting: str, run: str, repo: Path) -> None` reads the files of a GPU session (section 16) under `repo/data/runs/`, makes its checks, and only then writes `results/answers/<setting>/<run>.jsonl` and `<run>-meta.json`.
+**`filings.collect`:** `check_prompt_hashes(runs: dict[str, dict[str, str]]) -> None`, where `runs` maps each run to its question ids and their prompt SHA-256; it raises `ValueError`, naming the id and the runs (T16.1). `collect(setting: str, run: str, repo: Path) -> None` reads `repo/results/packets/<setting>.json`, `repo/data/runs/<setting>/prompts.jsonl` and the files of a GPU session (section 16) under `repo/data/runs/`, makes its checks, and only then writes `results/answers/<setting>/<run>.jsonl` and `<run>-meta.json`.
 
 **`filings.summary`:** `main(argv: list[str] | None = None) -> int` calls the gate, then writes `results/summary.json` (section 17) from the results files of section 16.
 
