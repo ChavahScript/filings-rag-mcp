@@ -1021,7 +1021,7 @@ It returns what results record: F, HEAD, the SHA-256 of `freeze.json`, and the i
 2. every file that the pins file lists, in `host.model.dir`, hashes as listed;
 3. the SHA-256 of what `uv pip freeze --python <host.vllm.env>/bin/python` prints equals `host.vllm.pip_freeze_sha256`.
 
-No amendment can change a `host` entry, since `freeze.json` never changes: a host that differs is put back as it was, or the runs that need it are not made, and README says so.
+No amendment can change a `host` entry, since `freeze.json` never changes: a host that differs is put back as it was, or the runs that need it are not made, and README says so. Nor can an amendment change the pins file `pins/nemotron-nano-9b-v2-fp8.sha256`. An amendment that lists it passes gate rule 2 on the Mac, but host check 1 compares the pins file with `mac_files`, which never changes, so `--verify-host` would fail at every later session. The pins file is therefore never amended.
 
 **The host record.** At the first GPU session (PLAN M5), before the freeze, `python -m filings.hostrun --record-host` checks the model files against the pins file (check 2 above), and writes `data/host/host-record.json`: `{"recorded_utc": "<UTC>", "pins_sha256": "<SHA-256 of the pins file>", "vllm_version": "<the version on the vllm== line of the uv pip freeze output>", "pip_freeze_sha256": "<SHA-256 of that output>"}`. It is copied to the same path on the Mac with rsync, and `filings.freeze --write` reads it.
 
