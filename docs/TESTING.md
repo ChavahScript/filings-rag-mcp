@@ -29,7 +29,7 @@ A test whose needs are missing is **skipped**, with the reason, and never passed
 
 **No network.** A guard in `tests/conftest.py` makes every socket connection to an address other than 127.0.0.1 fail, in every test (T19.8). The vLLM client and the EDGAR client are tested with injected openers and handmade fixtures; the Claude client is tested with fake clients that record their arguments.
 
-**No test question before the freeze.** Tests that retrieve or answer use the development documents or toy data, never the 150 FinanceBench questions (SPEC 14). The `data` tests below read the questions only to check the data itself.
+**No test question before the freeze.** Tests that retrieve or answer use the development documents or toy data, never the 150 FinanceBench questions (SPEC 14). The `data` tests of sections 1, 3 and 11 read the question file only to check the data itself; SPEC 14 lists them among the only readers outside the gate.
 
 Run: `uv run pytest -q`.
 
@@ -399,9 +399,16 @@ T13.4, `verdict`:
 |---|---|---|
 | T14.1 | `load_test_questions` with no `config/freeze.json` (in a temporary copy) | raises |
 | T14.2 | a hashed file changed by one byte | raises, naming the file |
-| T14.3 | an uncommitted change under `filings/`, `config/` or `prompts/` (temporary git repository) | raises |
+| T14.3 | in a temporary git repository with a freeze commit: for each of the six frozen paths in turn, an unstaged change, a staged change and an untracked file | each raises, naming the path |
 | T14.4 | `config/eval.toml` | every value equals SPEC: 384, 320, 510, the header format, the query instruction, 4 threads, batch 32, depth 50, RRF 60, 10 passages, `english`, normalisation 1, every model id and request setting of SPEC 10 and 11.1, the vLLM command, concurrency 8, the prices and dates of SPEC 1, $0.8048 and 2026-12-01, margin 10, z, B = 100,000, seeds 20261215, 20261216 and 20261217 |
-| T14.5 | the meta of a results file written by a toy run | has the commit and the SHA-256 of `freeze.json` |
+| T14.5 | the meta of a results file written by a toy run | has the freeze commit, HEAD, the SHA-256 of `freeze.json` and the amendment ids |
+| T14.6 | after the freeze commit F (temporary repository), a commit that changes `filings/x.py` | the gate raises, naming `filings/x.py`; it passes once `docs/amendments.json` lists the file with its new SHA-256 and the amendment id is in `docs/SPEC.md` and `LOG.md`; it raises again after a further commit changes the file; with the id missing from `LOG.md` it raises |
+| T14.7 | a second commit that changes `config/freeze.json` | raises |
+| T14.8 | commits after F that change only `docs/`, `results/` or `LOG.md` | the gate passes |
+| T14.9 | `main` of each command behind the gate (SPEC 14: `retrieve`, `packet`, `run_claude`, `collect`, `grade`, `numeric`, `blind`, `summary`, `export_site`), in a temporary repository without `config/freeze.json` and with a question file whose opening is recorded | each raises `FreezeError`; the question file is never opened |
+| T14.10 | `hostrun` with a packet whose `prompts_sha256` or one of whose file hashes differs from the files | stops before any request: the fake `get_json`, `post_json` and `open_stream` record no call; with matching hashes the run's meta holds the packet's SHA-256 and `commit` |
+| T14.11 | `hostrun --verify-model` on a temporary folder of fake model files and a `freeze.json` listing their hashes | passes; after one byte of one file changes, raises naming that file |
+| T14.12 | `load_documents` on a handmade question file | returns only `doc_name`, `company`, `doc_type` and `doc_link` for each document, once per document |
 
 ## 17. README numbers (SPEC 17)
 

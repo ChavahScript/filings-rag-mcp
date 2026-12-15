@@ -59,7 +59,8 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 ## M6. Freeze (SPEC 14)
 
-`config/freeze.json` is committed, with a LOG entry. From here on, nothing it pins changes.
+- One commit adds `config/freeze.json` and `docs/amendments.json` (an empty list). The LOG entry records its hash as the freeze commit.
+- From here on, a change to a frozen path needs an amendment (SPEC 14), and the gate checks it.
 
 ## M7. Test runs on the Mac (SPEC 15, steps 5 and 6)
 

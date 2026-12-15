@@ -7,7 +7,10 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
 - **What decides.** `docs/SPEC.md` says what every module and command must do. `docs/TESTING.md` says what is checked and what must come out. Cite the section in code and tests where it helps a reader.
 - **Disagreements.** If code and specification disagree, find out which is wrong. If it is the specification, change it in the same commit and say why. Section numbers never change.
 - **Tests.** Never change an expected value or a tolerance to make a test pass. Tests come from SPEC and TESTING, not from the code. The session that writes a module does not write its tests.
-- **The freeze (SPEC 14).** No retrieval or answer run may touch a FinanceBench question before `config/freeze.json` is committed. Before that, only the development set exists (SPEC 21). Nothing pinned by the freeze changes afterwards. A later fix is an amendment to SPEC, and its runs are repeated in full.
+- **The freeze (SPEC 14).**
+  - Every command that reads a FinanceBench question or reference answer goes through the gate of SPEC 14, which stays shut until `config/freeze.json` is committed. Before that, only the development set exists (SPEC 21).
+  - After the freeze, a change under `filings/`, `prompts/`, `config/`, `scripts/`, `uv.lock` or `pyproject.toml` needs an amendment: its text in SPEC, its entry in `docs/amendments.json` and a LOG entry. Without one the gate fails.
+  - Results of the frozen code stay the primary results. Runs repeated after an amendment are sensitivity results.
 - **Scope.** Cut scope before correctness, and write what was cut into `docs/PLAN.md`, "Not done".
 - **Numbers.**
   - An unmeasured number is `[X]`; a fact still to confirm on the machine is `CHECK:`.

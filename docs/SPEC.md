@@ -45,6 +45,8 @@ Headline (section 13):
 - `single/nemotron-off` against `single/haiku-1` on accuracy, paired by question, with a non-inferiority margin of 10 points.
 - The cost per 1,000 questions of each.
 
+**Primary results** come from the code and settings frozen in section 14 before any test question is retrieved. A run made again after a later amendment is reported next to them as a sensitivity result, never in their place.
+
 Also reported:
 
 - accuracy with 95 % intervals: overall, by document type, by question type, and for the 10-K subset (112 questions) on its own;
@@ -396,8 +398,9 @@ With reasoning on, the system message is `/think`, with `"temperature": 0.6, "to
 - If there is no `</think>` and reasoning is on, there is no answer: the row is `no_answer`, counts as not correct, and is not graded.
 - `finish_reason` `length` flags the row `truncated`; it is still graded if it has a visible answer.
 
-**Client.** `filings/hostrun.py` imports only the standard library. It runs on the GPU host from `~/work/filings-rag-mcp`; the repository and `data/runs/<setting>/prompts.jsonl` are copied there with rsync.
+**Client.** `filings/hostrun.py` imports only the standard library. It runs on the GPU host from `~/work/filings-rag-mcp`; the repository and `data/runs/<setting>/` (`prompts.jsonl` and `packet.json`) are copied there with rsync.
 
+- It first checks the run packet (section 14) and stops before any request if a hash differs.
 - It runs under `flock /tmp/gpu-timing.lock`, keeps 8 requests in flight, and submits in file order.
 - **Before the run (preflight):**
   - `GET http://127.0.0.1:8000/v1/models` must list `nemotron-fp8` in `data[].id`.
@@ -693,15 +696,20 @@ Cost and latency are reported with their definitions, and no test is run on them
 
 ## 14. Freeze
 
-Before any retrieval or answer run touches a FinanceBench question, a commit adds `config/freeze.json`, and nothing it pins changes afterwards. It holds:
+**The freeze commit.** Before any retrieval or answer run touches a FinanceBench question, one commit adds `config/freeze.json` and `docs/amendments.json` (an empty list). That commit is the freeze commit F. It is the only commit in `git log --format=%H -- config/freeze.json`: the file is never changed afterwards. LOG records F.
+
+`config/freeze.json` holds:
 
 - the dataset repository, revision, file SHA-256 and question-list SHA-256 (section 1);
-- the PDF commit, and the SHA-256 of `pins/financebench.sha256`;
-- the embedding model id and revision, and the SHA-256 of every model file used;
-- the SHA-256 of `config/eval.toml`, `prompts/answer.txt` and `prompts/grader.txt`;
+- the PDF commit, and the SHA-256 of `pins/financebench.sha256` and `pins/dev.sha256`;
+- the embedding model id and revision, and the SHA-256 of `pins/bge-base-en-v1.5.sha256`, which lists every model file used;
+- **Nemotron:** the repository, the revision, and the SHA-256 of each model file as DATA lists them ("Nemotron on the GPU host");
+- **vLLM:** the version (0.35.0), the environment's path on the host, the SHA-256 of that environment's `uv pip freeze` output as recorded at the first GPU session (PLAN M5), and the serve command of section 10.1, exactly;
+- **the GPU clock policy:** `stock`. The clocks are never locked or changed (section 10.1);
+- the SHA-256 of `config/eval.toml`, `prompts/answer.txt`, `prompts/grader.txt`, `dev/questions.jsonl`, `uv.lock` and `pyproject.toml`;
 - the time of the freeze (UTC).
 
-`config/eval.toml` holds every setting of sections 3 to 13, with the values this document gives:
+`config/eval.toml` holds every setting of sections 3 to 15, with the values this document gives:
 
 - the parser and its version;
 - chunk size and stride, and the header format;
@@ -715,15 +723,60 @@ Before any retrieval or answer run touches a FinanceBench question, a commit add
 
 T14.4 checks that its values equal this document's.
 
-**The gate.** `filings.freeze.load_test_questions` is the only way the retrieval and answer commands load FinanceBench questions. It raises unless:
+**Frozen paths:** `filings/`, `prompts/`, `config/`, `scripts/`, `uv.lock` and `pyproject.toml`.
 
-- `config/freeze.json` exists;
-- every hash in it matches the file on disk;
-- the working tree has no uncommitted change under `filings/`, `config/` or `prompts/`.
+**The gate.** `filings.freeze.gate(repo)` raises `FreezeError`, naming the rule and the path, unless all of these hold:
 
-Every results file records the commit and the SHA-256 of `freeze.json`.
+1. `config/freeze.json` exists; F is an ancestor of HEAD; F is the only commit that touches the file.
+2. Every hash in `freeze.json` matches its file on disk. For a file that an amendment lists, the hash of the latest amendment that lists it is used instead.
+3. Every path in `git diff --name-only F HEAD -- <frozen paths>` is listed in an amendment, with the SHA-256 the file has now (`null` for a deleted file).
+4. Each amendment's id appears in `docs/SPEC.md`, in the text of the amendment, and in `LOG.md`.
+5. `git status --porcelain -- <frozen paths>` prints nothing: no staged, changed or untracked file there.
 
-**After the freeze**, a bug in the code may still be fixed. The fix and its reason go into this document as an amendment and into `LOG.md`, and every run it affects is rerun in full. Both versions are kept.
+It returns what results record: F, HEAD, the SHA-256 of `freeze.json`, and the ids of the amendments in force.
+
+**Amendments** are listed in `docs/amendments.json`, oldest first. Each entry is `{"id": "A1", "date": "<YYYY-MM-DD>", "sections": ["10.1"], "reason": "<one sentence>", "files": {"<path>": "<SHA-256 or null>"}}`. The text of an amendment is appended to the section it changes (conventions, above), and LOG gets an entry.
+
+**Commands behind the gate.** Every command that reads a FinanceBench question or reference answer calls the gate first, and loads the questions only through `filings.freeze.load_test_questions(repo, dataset)`:
+
+- retrieval and the run packet: `filings.retrieve`, `filings.packet`;
+- answers: `filings.run_claude`, `filings.collect`;
+- grading: `filings.grade`, `filings.numeric`, `filings.blind`;
+- statistics and export: `filings.summary`, `filings.export_site`.
+
+`filings.hostrun` reads no question file: it checks its run packet (below). With `--questions dev`, these commands read only the development set (section 21) and do not need the gate.
+
+Only these read the FinanceBench file outside the gate:
+
+- `filings.ingest`, which takes the document fields alone (`doc_name`, `company`, `doc_type`, `doc_link`) through `filings.questions.load_documents`;
+- the `data` tests of TESTING 1, 3 and 11, which check the data itself;
+- the data checks in `docs/checks/`, which were run before the code was written (section 0).
+
+**The run packet.** `python -m filings.packet --setting <setting>` writes `data/runs/<setting>/packet.json` next to `prompts.jsonl`, and a copy to `results/packets/<setting>.json`. `filings.retrieve` runs it at its end. For example:
+
+```json
+{
+  "setting": "single",
+  "commit": "<HEAD when written>",
+  "freeze_commit": "<F>",
+  "freeze_sha256": "<SHA-256 of config/freeze.json>",
+  "amendments": [],
+  "prompts_sha256": "<SHA-256 of prompts.jsonl>",
+  "n_prompts": 150,
+  "files": {"filings/__init__.py": "<SHA-256>", "filings/backoff.py": "<SHA-256>", "filings/hostrun.py": "<SHA-256>", "config/eval.toml": "<SHA-256>", "config/freeze.json": "<SHA-256>"}
+}
+```
+
+- `filings.hostrun` stops before any request unless `prompts.jsonl` and every file listed hash as the packet says.
+- Its meta records the packet's SHA-256, and the packet's `commit` as the commit that ran.
+- `python -m filings.hostrun --verify-model` hashes the Nemotron files and compares them with `freeze.json`. It runs at the start of each GPU session after the freeze, before the server starts; if a file differs, nothing runs.
+- The packet of the development set (`--setting dev`, before the freeze) has `null` in the three freeze fields.
+
+**Primary results and amendments.**
+
+- The primary results are those of the frozen code: F with no amendment.
+- A bug found after the freeze may still be fixed, as an amendment. The runs it affects are then made again in full with the amended code. Those reruns are reported next to the primary results as **sensitivity results**, and never replace them.
+- A run that the frozen code could not finish has no primary result, and README says so.
 
 The development runs (section 21) are the only runs before the freeze.
 
@@ -739,7 +792,7 @@ The development runs (section 21) are the only runs before the freeze.
 4. **Freeze commit** (section 14).
 5. **Retrieval** of the 150 questions in both settings, which writes the prompts.
 6. **Claude, on the Mac:** `single/haiku-1`, `single/sonnet`, `single/haiku-2`, then `shared/haiku`.
-7. **Second GPU session**, with the server started once: `single/nemotron-off`, `single/nemotron-on`, `shared/nemotron-off`, then the optional `single/nemotron-off-2`.
+7. **Second GPU session.** `hostrun --verify-model` first; then the server, started once, and the runs `single/nemotron-off`, `single/nemotron-on`, `shared/nemotron-off`, then the optional `single/nemotron-off-2`.
 8. **Grading** (11.1, 11.2, 11.4), then results, the README table, the website export and the blind packet.
 9. **Review.**
 
@@ -764,7 +817,7 @@ Failed runs are kept and reported.
 
 Every results file has a `meta` object with:
 
-- the command, the git commit and the SHA-256 of `freeze.json`;
+- the command, and what the gate returned: the freeze commit, HEAD, the SHA-256 of `freeze.json` and the amendments in force (section 14). A GPU run records its packet's SHA-256 and commit instead of HEAD;
 - the UTC start and end;
 - the versions: Python, the packages, and vLLM and the driver for GPU runs;
 - the machine.
@@ -775,6 +828,8 @@ Commands, run from the repository root:
 |---|---|
 | ingest | `uv run python -m filings.ingest --corpus financebench` (also `dev`, `edgar`) |
 | retrieval | `uv run python -m filings.retrieve --setting single` (also `shared`; `--questions dev` for development) |
+| run packet | `uv run python -m filings.packet --setting single` (run by `retrieve` at its end) |
+| model check (GPU host) | `uv run --no-project --python 3.13 python -m filings.hostrun --verify-model` |
 | Claude run | `uv run python -m filings.run_claude --setting single --run haiku-1 --budget-usd 5` |
 | Nemotron run (GPU host) | `flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 python -m filings.hostrun --setting single --run nemotron-off` |
 | collect a host run | `uv run python -m filings.collect --setting single --run nemotron-off` |
@@ -792,12 +847,13 @@ Files:
 |---|---|---|
 | `results/retrieval/<setting>.jsonl` | per question: id, gold pages, vector and full-text lists (50 each), fused 10 with scores, prompt SHA-256 | yes |
 | `results/retrieval/<setting>-summary.json` | recall@k and MRR, overall and by type | yes |
+| `results/packets/<setting>.json` | the run packet of section 14 (hashes only) | yes |
 | `results/answers/<setting>/<run>.jsonl` | per question: id, prompt SHA-256, visible answer, final answer, citations, flags, usage, times, stop reason, attempts | yes |
 | `results/answers/<setting>/<run>-meta.json` | settings; for Nemotron also the server command, start-up lines, package freeze and GPU samples summary | yes |
 | `results/grades/grader.jsonl`, `grader-repeat.jsonl`, `numeric.jsonl` | labels and reasons | yes |
 | `results/summary.json` | every reported figure, with its definition and n | yes |
 | `results/planted.txt` | the planted-bug check (TESTING 23) | yes |
-| `data/runs/<setting>/prompts.jsonl`, raw completions with reasoning, GPU samples, server logs | inputs and raw outputs | no (git-ignored) |
+| `data/runs/<setting>/prompts.jsonl` and `packet.json`, raw completions with reasoning, GPU samples, server logs | inputs and raw outputs | no (git-ignored) |
 
 The passage texts are not committed, because the PDFs' repository states no license. The prompt SHA-256 lets anyone with the pinned files rebuild the prompts and compare. `filings.collect` checks that all runs of a setting have the same prompt SHA-256 for each question.
 

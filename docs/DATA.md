@@ -248,14 +248,14 @@ These SHA-256 values were recorded when the files were downloaded to the host on
 | `tokenizer.json` | `3277c00fe5fb3963b3cb7c07b7f183722d2af4d775a4aea7cfb3684d7cccbc2f` |
 | `tokenizer_config.json` (with the chat template) | `f424a7be664368d5f9d775e8f89cfb023a9a826ad4e1a8be5fb0421a32f4c679` |
 
-At the first GPU session, before the server starts:
+At the first GPU session (PLAN M5), before the server starts:
 
 ```sh
 cd ~/work/models/nemotron-nano-9b-v2-fp8 && sha256sum config.json generation_config.json \
   hf_quant_config.json model.safetensors.index.json model-000*.safetensors tokenizer.json tokenizer_config.json
 ```
 
-The output must equal the table. If it does not, nothing runs.
+The output must equal the table. If it does not, nothing runs. The freeze copies the table into `config/freeze.json` (SPEC 14). From then on, every GPU session starts with `uv run --no-project --python 3.13 python -m filings.hostrun --verify-model`, which checks the files against it.
 
 ## PostgreSQL image (SPEC 2)
 

@@ -32,7 +32,7 @@ The problem this workflow addresses: an agent can produce a pipeline, its tests 
 |---|---|---|
 | Specification first | SPEC fixes the parser, chunks, search, prompts, engines, grading, metrics and the decision rule before any code exists | held so far |
 | Data checked, not assumed | the page numbering and the evidence text were measured on the PDFs before SPEC fixed them | held: the gold page is the 0-based number + 1 (DATA) |
-| Freeze before the test set | no retrieval or answer run touches a test question before `config/freeze.json` (SPEC 14) | [to be recorded] |
+| Freeze before the test set | every command that reads a test question or answer goes through a gate that stays shut until `config/freeze.json` is committed; after that, a change to the code, prompts or settings needs a logged amendment, and its reruns are sensitivity results (SPEC 14) | [to be recorded] |
 | Tests independent of the code | expected values come from SPEC and TESTING; tests are written in a separate session, before the code | [to be recorded] |
 | Expected values computed twice | every value in TESTING by two methods, with scripts kept outside the repository | done for TESTING on 2026-12-15 |
 | Held-out development set | written from 6 other documents without the test questions, and checked by a second pass (SPEC 21) | [to be recorded] |
