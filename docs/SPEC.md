@@ -1340,7 +1340,7 @@ A repeat of a failed run (section 13) is named `<run>-repeat`, for example `--ru
 | `questions` | int | 150 |
 | `runs` | list of objects | one per run made, in this order: `single/nemotron-off`, `single/nemotron-on`, `single/nemotron-off-2`, `single/haiku-1`, `single/haiku-2`, `single/sonnet`, `shared/nemotron-off`, `shared/haiku`. A repeat (section 13) comes right after its run. A run not made is left out; a failed or stopped run is kept |
 | `setting`, `run` | string | as in `results/answers/<setting>/<run>.jsonl` |
-| `label` | string | the configuration, named as in `comparison.json` (section 18) |
+| `label` | string | the run's `label` in `config/eval.toml` (section 23.3); a repeat has the label of its run |
 | `status_counts` | object | each status of section 10.3 → its number of rows |
 | `label_counts` | object | `correct`, `incorrect`, `declined` and `ungraded` → number of rows |
 | `accuracy`, and each value of `by_doc_type` (`10k`, `10q`, `8k`, `Earnings`) and of `by_question_type` | object | `value`, which is `correct` / `n` as a fraction; `ci95`, its Wilson interval (section 13) as fractions; `correct` and `n`, ints (section 12.1) |
@@ -1684,7 +1684,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 **`filings.config`** (standard library only, with `tomllib`):
 
 - `load_eval(path: Path = Path("config/eval.toml")) -> dict`, the parsed file (23.3).
-- `run_config(eval_cfg: dict, run_name: str) -> dict` builds the **run dict** that `request_body`, `preflight`, `run_requests`, `run_setting` and `run_prompts` take, from the table `[runs.<run_name>]` and its engine's table. A name ending in `-repeat` (section 13) takes the table of the name without the suffix, and `name` keeps the suffix. An unknown name raises `KeyError`, naming it. A run dict has exactly these keys:
+- `run_config(eval_cfg: dict, run_name: str) -> dict` builds the **run dict** that `request_body`, `preflight`, `run_requests`, `run_setting` and `run_prompts` take, from the table `[runs.<run_name>]` and its engine's table. A name ending in `-repeat` (section 13) takes the table of the name without the suffix, and `name` keeps the suffix. An unknown name raises `KeyError`, naming it. The table's `label` is left out. A run dict has exactly these keys:
 
   | Key | Type | vLLM run (`engine = "vllm"`) | Claude run (`engine = "claude"`) |
   |---|---|---|---|
@@ -1888,7 +1888,7 @@ CREATE INDEX IF NOT EXISTS chunks_scope ON chunks (corpus, doc_id, page, idx);
 
 ### 23.3 `config/eval.toml`
 
-The keys, with the values of this document. Prices are in USD per million tokens. Every run has its own table under `[runs]`: `nemotron-off-2` has the keys and values of `nemotron-off`, and `haiku-2` and `haiku` (the `shared` setting's Haiku run) those of `haiku-1`. The `shared` setting's Nemotron run is `nemotron-off`, with its table. A repeat of a failed main run, `<run>-repeat` (section 13), has no table: `run_config` gives it the table of `<run>` (23.1).
+The keys, with the values of this document. Prices are in USD per million tokens. Every run has its own table under `[runs]`: `nemotron-off-2` has the keys and values of `nemotron-off`, and `haiku-2` and `haiku` (the `shared` setting's Haiku run) those of `haiku-1`. The `shared` setting's Nemotron run is `nemotron-off`, with its table. A repeat of a failed main run, `<run>-repeat` (section 13), has no table: `run_config` gives it the table of `<run>` (23.1). Each run's `label` names its configuration in the results (sections 17 and 18); it is not part of the run dict.
 
 ```toml
 [sources]  # section 1
@@ -1954,6 +1954,7 @@ max_attempts = 6
 
 [runs.nemotron-off]
 engine = "vllm"
+label = "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens, one L4"
 system = "/no_think"
 temperature = 0
 max_tokens = 2048
@@ -1961,6 +1962,7 @@ seed = 0
 
 [runs.nemotron-on]
 engine = "vllm"
+label = "Nemotron Nano 9B v2 FP8, reasoning on, at most 16,384 output tokens, one L4"
 system = "/think"
 temperature = 0.6
 top_p = 0.95
@@ -1969,6 +1971,7 @@ seed = 0
 
 [runs.nemotron-off-2]  # the optional repeat of nemotron-off (section 15)
 engine = "vllm"
+label = "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens, one L4"
 system = "/no_think"
 temperature = 0
 max_tokens = 2048
@@ -1976,24 +1979,28 @@ seed = 0
 
 [runs.haiku-1]
 engine = "claude"
+label = "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens"
 model = "claude-haiku-5-5"
 effort = "medium"
 max_tokens = 16384
 
 [runs.haiku-2]  # the second, identical Haiku run
 engine = "claude"
+label = "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens"
 model = "claude-haiku-5-5"
 effort = "medium"
 max_tokens = 16384
 
 [runs.haiku]  # the shared setting's Haiku run
 engine = "claude"
+label = "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens"
 model = "claude-haiku-5-5"
 effort = "medium"
 max_tokens = 16384
 
 [runs.sonnet]
 engine = "claude"
+label = "Claude Sonnet 5.5, adaptive thinking at effort medium, at most 16,384 output tokens"
 model = "claude-sonnet-5-5"
 effort = "medium"
 max_tokens = 16384
