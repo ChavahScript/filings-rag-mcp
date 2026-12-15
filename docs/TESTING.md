@@ -404,7 +404,7 @@ The values in (b), (d) and (e) are synthetic: made up in the shapes the referenc
 | "in usd thousands" | 10^3 |
 | no such phrase | 1 |
 
-**T11.5 (d).** The candidate number read from F (value, percent, scale word):
+**T11.5 (d).** The candidate number read from F: its `value`, a float equal (`==`) to the number shown; `percent`, `True` where the table says "percent", else `False`; and `scale_word`, `True` where it says "scale word", else `False` (SPEC 23.1):
 
 | F | Candidate |
 |---|---|
