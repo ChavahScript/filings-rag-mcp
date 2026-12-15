@@ -19,7 +19,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 ## M2. Implementation (SPEC 2 to 23)
 
 - **Writes:** the modules of SPEC 23, `scripts/db.sh`, `prompts/answer.txt`, `prompts/grader.txt`, `config/eval.toml` (not yet frozen) and the CI workflow (SPEC 22).
-- **Then:** the planted bugs of TESTING 23, as patches in `tests/planted/` with `scripts/planted.sh`.
+- **Then:** the planted bugs of TESTING P, as patches in `tests/planted/` with `scripts/planted.sh`.
 - **Exit:**
   - `uv run pytest -q` is green, with skips only for a missing database, model, data or GPU;
   - ruff is clean;

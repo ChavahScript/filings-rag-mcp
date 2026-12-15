@@ -4,7 +4,7 @@ A check of the data, not part of the pipeline. For each of the 150 questions it 
 file given for the question's text, any 6-word run of the question, any 6-word run of its
 reference answer, and the whole reference answer when it has at least 8 characters. Texts are
 compared in lower case with runs of whitespace made one space. It prints ids, paths and counts
-only, never a question or an answer. TESTING T22.4 runs the same check on the committed files
+only, never a question or an answer. TESTING H4 runs the same check on the committed files
 outside `results/`.
 
 Run from the repository root (the question file is untrusted input, so Python runs isolated):

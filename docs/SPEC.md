@@ -91,7 +91,7 @@ Prices:
 | `claude-sonnet-5-5` | input $2, output $10, cache read $0.10 (0.05 ×), 5-minute cache write $2.50, 1-hour cache write $4 | the same reference (model table and Sonnet 5.5 notes) |
 | `claude-opus-5-5` | input $4, output $20, cache read $0.20 (0.05 ×), 5-minute cache write $5, 1-hour cache write $8 | the same reference (model table and Opus 5.5 notes) |
 | Message Batches API | 50 % of every price above | the same reference |
-| g6.xlarge (1 × L4 24 GB, 4 vCPUs, 16 GB), us-east-1, Linux, on-demand | $0.8048 per hour | AWS on-demand price, recorded on 2026-12-01 |
+| g6.xlarge (1 × L4 24 GB, 4 vCPUs, 16 GB), us-east-1, Linux, on-demand | $0.8048 per hour | AWS's public on-demand price list for EC2, US East (N. Virginia), Linux, the file behind the EC2 on-demand price page: publication date 2026-12-14T21:59:58Z, read on 2026-12-15; entry `g6.xlarge`, rate code `TPKUC6XYSUQ3VFK2.JRTCKXETXF.6YS6EN2CT7`, price 0.8048000000 USD per hour (LOG, 2026-12-15) |
 
 No cache tokens are expected: no request sets `cache_control` (section 10.2). A response that reports some is flagged and priced by this table.
 
@@ -99,7 +99,7 @@ The freeze (section 14) records these prices with their dates. Prices change, an
 
 ## 2. Machines, services and ports
 
-**The Mac** (Apple M5, 10 cores, 16 GB, shared with other work) does:
+**The Mac** (Apple M5, 10 cores, 16 GB, shared with other work; `sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize` printed `Apple M5`, `10` and `17179869184` on 2026-12-15) does:
 
 - parsing, chunking and embeddings;
 - PostgreSQL and retrieval;
@@ -389,10 +389,10 @@ There is no `--trust-remote-code` (vLLM 0.35.0 implements the architecture) and 
 
 Why these values:
 
-- **`--max-model-len 32768`** covers the longest prompt plus 16,384 output tokens with reasoning on. The prompts are about 5,000 tokens, and the preflight below checks every one.
+- **`--max-model-len 32768`** covers the longest prompt plus 16,384 output tokens with reasoning on. The prompts are about 5,000 tokens [X]: a planning assumption until the development runs measure them. The preflight below checks every prompt.
 - **`--max-num-seqs 8`** is the fixed concurrency.
 - **The other flags** keep the configuration this checkpoint was already served with on this host: FP8 weights with bf16 activations, a float32 Mamba state, no prefix caching, and sampling settings taken only from the request.
-- **Memory.** In vLLM's block accounting for this hybrid model on this host, a request of 32,768 tokens takes 7 Mamba-group blocks plus ⌈32,768 / 1,344⌉ = 25 attention blocks, so 32 blocks. 8 requests take 256. The FP8 server committed 424 blocks at `--gpu-memory-utilization 0.90`.
+- **Memory** [X], until the start-up log of this command (PLAN M5). The figures come from a start-up log of this checkpoint on this host on 2026-12-14, under vLLM 0.35.0, with the flags above except `--max-model-len 4096` and `--max-num-seqs 64` (LOG, 2026-12-15). It reports an attention block size of 1,344 tokens, KV-cache group sizes of 4,096 seven times and 1,344 once, and 424 blocks committed at `--gpu-memory-utilization 0.90`, with a maximum concurrency of 38.55 at 4,096 tokens per request. That is 424 / (7 + ⌈4,096 / 1,344⌉) = 424 / 11: a request takes one block in each of the 7 groups, plus one block per 1,344 tokens. By the same accounting, a request of 32,768 tokens takes 7 + ⌈32,768 / 1,344⌉ = 7 + 25 = 32 blocks, and 8 requests take 256 of the 424.
 - CHECK: the start-up log reports a maximum concurrency of at least 8 at 32,768 tokens. If it does not, no run starts, and this section is amended before any test question.
 
 **Requests.** `POST http://127.0.0.1:8000/v1/chat/completions`. With reasoning off:
@@ -876,7 +876,7 @@ It returns what results record: F, HEAD, the SHA-256 of `freeze.json`, and the i
 Only these read the FinanceBench file outside the gate:
 
 - `filings.ingest`, which takes the document fields alone (`doc_name`, `company`, `doc_type`, `doc_link`) through `filings.questions.load_documents`;
-- the `data` tests of TESTING 1, 3, 11, 21 and 22, which check the data itself; those of TESTING 21 and 22 read the question text only to compare it with other text, and print ids and scores only;
+- the `data` tests of TESTING 1, 3, 11, 21 and H, which check the data itself; T21.3 and H4 read the question text only to compare it with other text, and print ids and scores only;
 - the data checks in `docs/checks/`, which were run before the code was written (section 0).
 
 **The run packet.** `python -m filings.packet --setting <setting>` writes `data/runs/<setting>/packet.json` next to `prompts.jsonl`, and a copy to `results/packets/<setting>.json`. `filings.retrieve` runs it at its end. For example:
@@ -989,7 +989,7 @@ Files:
 | `results/grades/grader.jsonl`, `grader-repeat.jsonl`, `numeric.jsonl` | labels and reasons | yes |
 | `results/summary.json` | every reported figure, with its definition and n | yes |
 | `results/spend.jsonl` | the API spend ledger of section 15 | yes |
-| `results/planted.txt` | the planted-bug check (TESTING 23) | yes |
+| `results/planted.txt` | the planted-bug check (TESTING P) | yes |
 | `site-export/` | the website export of section 18, which holds the questions and reference answers of the three traces | no (git-ignored) |
 | `data/runs/<setting>/prompts.jsonl` and `packet.json`, raw completions with reasoning, GPU samples, server logs | inputs and raw outputs | no (git-ignored) |
 
@@ -1051,7 +1051,7 @@ README's results table is written from `results/summary.json` by `python -m fili
       "citation_correct": {"value": null, "n": null},
       "latency_s": {"ttfa_p50": null, "ttfa_p90": null, "total_p50": null, "total_p90": null, "n": null},
       "tokens_mean": {"input": null, "output": null},
-      "cost_per_1000_usd": {"list": null, "batch": null, "basis": "GPU wall-clock hours × $0.8048 per hour (2026-12-01), GPU assumed busy the whole time, at stock clocks"},
+      "cost_per_1000_usd": {"list": null, "batch": null, "basis": "GPU wall-clock hours × $0.8048 per hour (AWS price list, read 2026-12-15), GPU assumed busy the whole time, at stock clocks"},
       "latency_where": "on the GPU host over the loopback address, 8 requests in flight",
       "gpu_clocks": "stock, never locked; the clocks and throttle reasons before and after the session are in the run meta"
     }

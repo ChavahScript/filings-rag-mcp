@@ -17,7 +17,7 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
   - Never invent, round up or tune a number after seeing it. Failed runs are kept and said.
   - README's numbers come only from `python -m filings.readme`.
 - **Code.** Clear code beats clever code. Warnings are errors, and ruff is clean.
-- **Wording.** No tracked file claims how or by what the code was produced. The exceptions are `docs/AGENT-WORKFLOW.md`, which describes the workflow, and this file, which is addressed to coding agents. Elsewhere use neutral wording, such as "written separately, before the code was seen" (TESTING T22.1).
+- **Wording.** No tracked file claims how or by what the code was produced. The exceptions are `docs/AGENT-WORKFLOW.md`, which describes the workflow, and this file, which is addressed to coding agents. Elsewhere use neutral wording, such as "written separately, before the code was seen" (TESTING H1).
 
 ## 2. Secrets, personal data and the network
 

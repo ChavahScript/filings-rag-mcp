@@ -36,7 +36,7 @@ The problem this workflow addresses: an agent can produce a pipeline, its tests 
 | Tests independent of the code | expected values come from SPEC and TESTING; tests are written in a separate session, before the code | [to be recorded] |
 | Expected values computed twice | every value in TESTING by two methods, with scripts kept outside the repository | done for TESTING on 2026-12-15 |
 | Held-out development set | written from 6 other documents without the test questions, and checked by a second pass (SPEC 21) | [to be recorded] |
-| Mutation checks | the planted bugs of TESTING 23 must each be caught | [to be recorded] |
+| Mutation checks | the planted bugs of TESTING P must each be caught | [to be recorded] |
 | Same input for every engine | one prompt file per setting; prompt hashes compared across runs (SPEC 16) | [to be recorded] |
 | Grader checked | a deterministic numeric checker (SPEC 11.2); blind labels by the owner (SPEC 11.3), unclaimed until done; a grader repeat (SPEC 11.4) | [to be recorded] |
 | Numbers from commands | README's table is generated from `results/` and checked in CI; unmeasured is `[X]` | [to be recorded] |

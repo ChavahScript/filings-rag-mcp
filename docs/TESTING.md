@@ -2,6 +2,8 @@
 
 Every test has a number and cites the [SPEC](SPEC.md) section it checks. Its expected values come from SPEC and this file, never from a run of the code.
 
+Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the question and has no test; SPEC 22 (CI) runs the tests below; SPEC 23 is the interface the tests call. Two sections have letters, so that they do not collide with SPEC 22 and 23: H (repository hygiene, H1 to H4) and P (planted bugs, P1 to P26).
+
 - Changing an expected value or a tolerance needs a derivation from SPEC, in its own commit, with the reason.
 - Seeds are fixed below and are never drawn again after a failure.
 - The tests are written separately, before the code is seen, and committed first, failing against stubs ([AGENT-WORKFLOW](AGENT-WORKFLOW.md)).
@@ -34,7 +36,7 @@ A test whose needs are missing is **skipped**, with the reason, and never passed
 
 The guard is lifted for one kind of test only: a test marked `api`, in a run whose mark expression is exactly `api` (`request.config.option.markexpr == "api"`, as in `uv run pytest -m api`). `tests/conftest.py` imports only the standard library and pytest, so that it also loads on the GPU host. The vLLM client and the EDGAR client are tested with injected openers and handmade fixtures; the Claude client is tested with fake clients that record their arguments.
 
-**No test question before the freeze.** Tests that retrieve or answer use the development documents or toy data, never the 150 FinanceBench questions (SPEC 14). The `data` tests of sections 1, 3 and 11 read the question file only to check the data itself; SPEC 14 lists them among the only readers outside the gate.
+**No test question before the freeze.** Tests that retrieve or answer use the development documents or toy data, never the 150 FinanceBench questions (SPEC 14). The `data` tests of sections 1, 3, 11, 21 and H read the question file only to check the data itself, and T21.3 and H4 print ids and scores only; SPEC 14 lists them among the only readers outside the gate.
 
 Run:
 
@@ -81,34 +83,34 @@ T2.1, `check_dsn` (with an empty environment unless one is given):
 
 ## 3. Parsing and text (SPEC 3)
 
-T3.1, `clean_page_text` (inputs as Python literals):
+T3.1, `clean_page_text`. Inputs are Python literals; every character outside ASCII is written as a `\u` escape, in T3.2 and T3.3 as well:
 
 | Input | Output |
 |---|---|
 | `"a\r\nb\rc\n"` | `"a\nb\nc"` |
 | `"forward\x02looking"` | `"forward-looking"` |
-| `"1 000\tx y"` | `"1 000 x y"` |
-| `"x\n item"` | `"x\n  item"` |
-| `"a­b​c﻿d"` | `"abcd"` |
+| `"1\u00a0000\tx\u202fy"` | `"1 000 x y"` |
+| `"x\n\uf0b7 item"` | `"x\n  item"` |
+| `"a\u00adb\u200bc\ufeffd"` | `"abcd"` |
 | `"end   \nnext  \n\n"` | `"end\nnext"` |
 | `"\x00a\x07b\x1bc"` | `"abc"` |
 | `"  \n  lead"` | `"lead"` |
 | `""` | `""` |
 | `"\x9f"` | `""` |
-| `"Total revenue"` | `"Total revenue"` |
+| `"Total\u2003revenue"` | `"Total revenue"` |
 | `"a \r\nb"` | `"a\nb"` |
-| `"p1 p2"` | `"p1\np2"` |
+| `"p1\u2028p2"` | `"p1\np2"` |
 
 T3.2, `norm_text`:
 
 | Input | Output |
 |---|---|
-| `"  The ‘Company’—“Net” Sales  2022  "` | `"the 'company'-\"net\" sales 2022"` |
-| `"Straße"` | `"strasse"` |
-| `"ﬁnance"` | `"finance"` |
-| `"１２３"` | `"123"` |
-| `"−5–6"` | `"-5-6"` |
-| `"co­operate"` | `"cooperate"` |
+| `"  The \u2018Company\u2019\u2014\u201cNet\u201d Sales\u00a0 2022  "` | `"the 'company'-\"net\" sales 2022"` |
+| `"Stra\u00dfe"` | `"strasse"` |
+| `"\ufb01nance"` | `"finance"` |
+| `"\uff11\uff12\uff13"` | `"123"` |
+| `"\u22125\u20136"` | `"-5-6"` |
+| `"co\u00adoperate"` | `"cooperate"` |
 | `"Line1\r\n\tLine2"` | `"line1 line2"` |
 | `""` | `""` |
 
@@ -117,7 +119,7 @@ T3.3, `alnum_stream`:
 | Input | Output |
 |---|---|
 | `"Net sales: $1,234.5 (2022)"` | `"netsales123452022"` |
-| `"‘Q4’ – 10-K"` | `"q410k"` |
+| `"\u2018Q4\u2019 \u2013 10-K"` | `"q410k"` |
 | `"  "` | `""` |
 
 | # | Check | Pass |
@@ -183,7 +185,7 @@ Keys in T7.1 to T7.3: A = `d:p1:c0`, B = `d:p2:c0`, C = `d:p3:c0`, D = `d:p4:c0`
 | T7.3 | a key at rank 50 of one list only | score 1/110 = 0.00909090909090909 |
 | T7.4 | `top=10` with 15 distinct keys; with 3 keys | 10; 3 |
 | T7.5 (db) | the scopes, with a development chunk and an EDGAR chunk whose text equals a FinanceBench chunk | `single` returns only its document; `shared` returns only corpus `financebench` |
-| T7.6 (db, model) | the vector list against a numpy brute-force cosine search over the same scope, for 5 queries on the development documents | the same keys in the same order |
+| T7.6 (db, model) | the vector list against a numpy brute-force cosine search over the same scope, for 5 queries on the development documents; the reference distances are computed in float64 from the stored vectors | the same keys in the same order, except among ties: at every rank i ≤ 50, the float64 distance of the database's key and the reference distance at rank i differ by at most 1e-6, and two keys may swap places only if their reference distances differ by at most 1e-6 |
 | T7.7 (db) | two equal vectors in `PFIZER_x` and `Pfizer_x` | `PFIZER_x` first |
 | T7.8 (db, model, data) | `hybrid_search` on each development document | at most 10 passages, all from that document, labelled P1 … Pn |
 
@@ -522,7 +524,7 @@ The gaps above are `agreement_gap(45, 50, 50, 51)` = |90 − 98.0392…| = 8.039
 | T14.1 | `load_test_questions` with no `config/freeze.json` (in a temporary copy) | raises |
 | T14.2 | a hashed file changed by one byte | raises, naming the file |
 | T14.3 | in a temporary git repository with a freeze commit: for each of the six frozen paths in turn, an unstaged change, a staged change and an untracked file | each raises, naming the path |
-| T14.4 | `config/eval.toml` | every value equals SPEC: 384, 320, 510, the header format, the query instruction, 4 threads, batch 32, depth 50, RRF 60, 10 passages, `english`, normalisation 1, every model id and request setting of SPEC 10 and 11.1, the vLLM command, concurrency 8, the prices and dates of SPEC 1, $0.8048 and 2026-12-01, margin 10, z, B = 100,000, seeds 20261215, 20261216 and 20261217 |
+| T14.4 | `config/eval.toml` | every value equals SPEC: 384, 320, 510, the header format, the query instruction, 4 threads, batch 32, depth 50, RRF 60, 10 passages, `english`, normalisation 1, every model id and request setting of SPEC 10 and 11.1, the vLLM command, concurrency 8, the prices and dates of SPEC 1, $0.8048 and 2026-12-15, margin 10, z, B = 100,000, seeds 20261215, 20261216 and 20261217 |
 | T14.5 | the meta of a results file written by a toy run | has the freeze commit, HEAD, the SHA-256 of `freeze.json` and the amendment ids |
 | T14.6 | after the freeze commit F (temporary repository), a commit that changes `filings/x.py` | the gate raises, naming `filings/x.py`; it passes once `docs/amendments.json` lists the file with its new SHA-256 and the amendment id is in `docs/SPEC.md` and `LOG.md`; it raises again after a further commit changes the file; with the id missing from `LOG.md` it raises |
 | T14.7 | a second commit that changes `config/freeze.json` | raises |
@@ -635,16 +637,16 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | T21.2 (data) | the quotes | each found on its page (`alnum_stream` within `alnum_stream` of the page) |
 | T21.3 (data) | overlap with the test set | for every development question and every FinanceBench question, the 3-word shingle containment of either in the other is below 0.5. The test prints and writes ids and scores only (for each development question, the FinanceBench id with the highest containment, and that score), never the text of a question |
 
-## 22. Repository hygiene
+## H. Repository hygiene
 
 | # | Check | Pass |
 |---|---|---|
-| T22.1 | wording in tracked files (except `docs/AGENT-WORKFLOW.md`, `CLAUDE.md`, which is addressed to coding agents, and the test's own pattern file) | none of the patterns in `tests/test_hygiene.py` match. They cover claims about how the code was produced, and are written with character classes, so the file does not contain the phrases. `git log` has no `Co-Authored-By` line |
-| T22.2 | personal data and secrets | no `/Users/` or other home path, no e-mail address except `test@example.com` in fixtures, no API-key pattern; `git ls-files` lists nothing under `data/`, `models/` or `private/`, and no `.env` |
-| T22.3 | lint | `ruff check` and `ruff format --check` are clean |
-| T22.4 (data) | FinanceBench text in the committed files outside `results/` (`git ls-files`), with the method of `docs/checks/committed_text.py` | no question's text, no 6-word run of a question or of a reference answer, and no whole reference answer of 8 or more characters. The test prints ids and paths only |
+| H1 | wording in tracked files (except `docs/AGENT-WORKFLOW.md`, `CLAUDE.md`, which is addressed to coding agents, and the test's own pattern file) | none of the patterns in `tests/test_hygiene.py` match. They cover claims about how the code was produced, and are written with character classes, so the file does not contain the phrases. `git log` has no `Co-Authored-By` line |
+| H2 | personal data and secrets | no `/Users/` or other home path, no e-mail address except `test@example.com` in fixtures, no API-key pattern; `git ls-files` lists nothing under `data/`, `models/` or `private/`, and no `.env` |
+| H3 | lint | `ruff check` and `ruff format --check` are clean |
+| H4 (data) | FinanceBench text in the committed files outside `results/` (`git ls-files`), with the method of `docs/checks/committed_text.py` | no question's text, no 6-word run of a question or of a reference answer, and no whole reference answer of 8 or more characters. The test prints ids and paths only |
 
-## 23. Planted bugs (mutation check)
+## P. Planted bugs (mutation check)
 
 `scripts/planted.sh` applies each patch in `tests/planted/`, runs the tests named for it, expects at least one of them to fail, and restores the tree. It writes `results/planted.txt`. Every planted bug must be caught. A bug that is not caught means a test is too weak: the test is fixed, not the patch.
 
