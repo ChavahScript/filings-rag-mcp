@@ -466,7 +466,7 @@ With reasoning on, the system message is `/think`, with `"temperature": 0.6, "to
 - `finish_reason` `length` flags the row `truncated`; it is still graded if it has a visible answer.
 - The `model` of every streamed chunk must be `nemotron-fp8`. Otherwise the row is `error`, with the reason `model_mismatch`, and it is not retried.
 
-**Client.** `filings/hostrun.py` imports only the standard library. It runs on the GPU host from `~/work/filings-rag-mcp`; the repository and `data/runs/<setting>/` (`prompts.jsonl` and `packet.json`) are copied there with rsync.
+**Client.** `filings/hostrun.py` imports only the standard library, `filings.backoff` and `filings.config` (section 23). It runs on the GPU host from `~/work/filings-rag-mcp`; the repository and `data/runs/<setting>/` (`prompts.jsonl` and `packet.json`) are copied there with rsync.
 
 - It first checks the run packet (section 14) and stops before any request if a hash differs.
 - It runs under `flock /tmp/gpu-timing.lock`, keeps 8 requests in flight, and submits in file order.
@@ -1315,9 +1315,34 @@ A plain `uv run pytest -q` deselects `api` and `gpu` (`addopts` in `pyproject.to
 
 The package `filings/` sits at the repository root and runs as `python -m filings.<module>` from the root. The tests call the names below; anything not listed is internal. Dataclasses are frozen. Every command module of section 16 has `main(argv: list[str] | None = None) -> int`, which `python -m` runs.
 
-`filings/__init__.py`, `filings/hostrun.py` and `filings/backoff.py` import only the standard library and each other (T10.11), so that they run on the GPU host without the project's environment.
+`filings/__init__.py`, `filings/hostrun.py`, `filings/backoff.py` and `filings/config.py` import only the standard library and each other (T10.11), so that they run on the GPU host without the project's environment.
 
 ### 23.1 Modules
+
+**`filings.config`** (standard library only, with `tomllib`):
+
+- `load_eval(path: Path = Path("config/eval.toml")) -> dict`, the parsed file (23.3).
+- `run_config(eval_cfg: dict, run_name: str) -> dict` builds the **run dict** that `request_body`, `preflight`, `run_requests`, `run_setting` and `run_prompts` take, from the table `[runs.<run_name>]` and its engine's table. A name ending in `-repeat` (section 13) takes the table of the name without the suffix, and `name` keeps the suffix. An unknown name raises `KeyError`, naming it. A run dict has exactly these keys:
+
+  | Key | Type | vLLM run (`engine = "vllm"`) | Claude run (`engine = "claude"`) |
+  |---|---|---|---|
+  | `name` | str | the name given | the name given |
+  | `engine` | str | `"vllm"` | `"claude"` |
+  | `model` | str | `[vllm].served_model`, that is `"nemotron-fp8"` | the run's `model` |
+  | `max_tokens` | int | the run's | the run's |
+  | `concurrency` | int | `[vllm].concurrency` | `[claude].concurrency` |
+  | `max_attempts` | int | `[vllm].max_attempts` | `[claude].max_attempts` |
+  | `system` | str | the run's: `"/no_think"` or `"/think"` | absent |
+  | `reasoning` | bool | true if `system` is `"/think"` | absent |
+  | `temperature` | float | the run's, as a float | absent |
+  | `top_p` | float or None | the run's, or `None` if its table has none | absent |
+  | `seed` | int | the run's | absent |
+  | `max_model_len` | int | `[vllm].max_model_len` | absent |
+  | `base_url` | str | `[vllm].base_url` | absent |
+  | `effort` | str | absent | the run's |
+
+  With the values of 23.3, `run_config(cfg, "nemotron-off")` is `{"name": "nemotron-off", "engine": "vllm", "model": "nemotron-fp8", "max_tokens": 2048, "concurrency": 8, "max_attempts": 3, "system": "/no_think", "reasoning": False, "temperature": 0.0, "top_p": None, "seed": 0, "max_model_len": 32768, "base_url": "http://127.0.0.1:8000"}`, and `run_config(cfg, "haiku-1-repeat")` is `{"name": "haiku-1-repeat", "engine": "claude", "model": "claude-haiku-5-5", "max_tokens": 16384, "concurrency": 8, "max_attempts": 6, "effort": "medium"}` (T10.18).
+- The commands pass the run dict's `concurrency` and `max_attempts` to the functions that take them.
 
 **`filings.textnorm`:** `clean_page_text(raw: str) -> str`; `norm_text(s: str) -> str`; `alnum_stream(s: str) -> str`; `shingles(s: str) -> set[tuple[str, ...]]` (3 words); `containment(part: set, whole: set) -> float`.
 
@@ -1375,14 +1400,14 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 - `async answer_one(client, body: dict, *, clock: Callable[[], float], sleep: Callable[[float], Awaitable[None]], rand: Callable[[], float], max_attempts: int = 6) -> ClaudeResult` awaits `client.messages.create(**body, stream=True)`, collects the events and calls `consume_stream`, all through `acall_with_backoff` with `classify=claude_failure` (23.4). The events of a failed attempt are thrown away. After the last attempt the result is `error`, and keeps the usage the stream reported before it failed (section 15). `client` is `AsyncAnthropic(max_retries=0)`, or a fake whose `messages.create` returns an async iterable of events.
 - `claude_failure(exc: BaseException) -> Failure`, the classifier of 23.4.
 
-**`filings.run_claude`:** `async run_prompts(prompts: list[tuple[str, str]], run: dict, client, budget: Budget, *, clock, sleep, rand, concurrency: int = 8) -> tuple[list[dict], dict]` returns one row per (id, prompt), in order, and the flags for the run's meta (`budget_stopped`). Each request is reserved with `budget` before it is sent and settled when it ends. A request the budget refuses, and every later one, is `not_run` (T15.4).
+**`filings.run_claude`:** `async run_prompts(prompts: list[tuple[str, str]], run: dict, client, budget: Budget, *, clock, sleep, rand, concurrency: int = 8) -> tuple[list[dict], dict]` takes a Claude run dict (`filings.config`). It returns one row per (id, prompt), in order, and the flags for the run's meta (`budget_stopped`). Each body is `answer_request(run["model"], run["effort"], prompt, run["max_tokens"])`, sent by `answer_one` with `max_attempts=run["max_attempts"]`. The requests are reserved and started in prompt order, with at most `concurrency` in flight. Each request is reserved with `budget` before it is sent and settled when it ends. A request the budget refuses, and every later one, is `not_run` (T15.4).
 
-**`filings.hostrun`** (standard library only):
+**`filings.hostrun`** (standard library, `filings.backoff` and `filings.config` only):
 
-- `request_body(run: dict, prompt: str) -> dict`: the bodies of section 10.1.
+- `request_body(run: dict, prompt: str) -> dict`: the bodies of section 10.1, from a vLLM run dict: `model`, the messages `[{"role": "system", "content": run["system"]}, {"role": "user", "content": prompt}]`, `temperature`, `top_p` only when it is not `None`, `max_tokens`, `seed`, `"stream": true` and `"stream_options": {"include_usage": true}`.
 - `StreamResult`: `text`, `finish_reason`, `prompt_tokens`, `completion_tokens`, `t_first_token`, `t_first_answer`, `t_end`, and `models` (the distinct `model` values of the chunks, in order). `read_stream(lines: Iterable[bytes], clock: Callable[[], float], reasoning: bool) -> StreamResult` reads the SSE lines of one completion and calls `clock()` once as each line arrives (T10.7).
 - `preflight(prompts: list[tuple[str, str]], run: dict, *, get_json, post_json) -> list[int]` makes the checks of section 10.1 and returns each prompt's token count. It raises `PreflightError`, naming the first prompt that fails.
-- `run_requests(prompts: list[tuple[str, str]], run: dict, *, get_json, post_json, open_stream, clock, sleep, rand, stop_at: float | None = None) -> list[dict]` calls `preflight`, then sends the completions, 8 at a time, each through `call_with_backoff` with `classify=http_failure` and at most 3 attempts. It returns one row per prompt, in order: the record of section 10.1, a `status` (`answered`, `error` or `not_run`) and a `reason`. `filings.collect` makes an `answered` row whose visible answer is empty `no_answer` (section 10.1).
+- `run_requests(prompts: list[tuple[str, str]], run: dict, *, get_json, post_json, open_stream, clock, sleep, rand, stop_at: float | None = None) -> list[dict]` calls `preflight`, then sends the completions, 8 at a time, each through `call_with_backoff` with `classify=http_failure` and at most `run["max_attempts"]` attempts (3). It returns one row per prompt, in order: the record of section 10.1, a `status` (`answered`, `error` or `not_run`) and a `reason`. `filings.collect` makes an `answered` row whose visible answer is empty `no_answer` (section 10.1).
 - The injected I/O: `get_json(path: str) -> dict` and `post_json(path: str, body: dict) -> dict` call `http://127.0.0.1:8000` and raise `urllib.error.HTTPError` for any status but 200; `open_stream(body: dict) -> Iterable[bytes]` gives the lines of a streamed `POST /v1/chat/completions`; `clock` is `time.monotonic`; `sleep` and `rand` are as in 23.4.
 - `verify_packet(packet: Path, repo: Path) -> dict` raises `PacketError`, naming the file, unless `prompts.jsonl` and every file the packet lists hash as it says. It returns the packet and its SHA-256.
 - `verify_model(model_dir: Path, freeze: Path) -> None` raises `PacketError`, naming the file, unless every Nemotron file hashes as `freeze.json` lists it (T14.11).
@@ -1491,7 +1516,7 @@ CREATE INDEX IF NOT EXISTS chunks_scope ON chunks (corpus, doc_id, page, idx);
 
 ### 23.3 `config/eval.toml`
 
-The keys, with the values of this document. Prices are in USD per million tokens. `nemotron-off-2` has the keys of `nemotron-off`; `haiku-2`, and `haiku` of the `shared` setting, have those of `haiku-1`.
+The keys, with the values of this document. Prices are in USD per million tokens. Every run has its own table under `[runs]`: `nemotron-off-2` has the keys and values of `nemotron-off`, and `haiku-2` and `haiku` (the `shared` setting's Haiku run) those of `haiku-1`. The `shared` setting's Nemotron run is `nemotron-off`, with its table. A repeat of a failed main run, `<run>-repeat` (section 13), has no table: `run_config` gives it the table of `<run>` (23.1).
 
 ```toml
 [parse]
@@ -1556,7 +1581,26 @@ top_p = 0.95
 max_tokens = 16384
 seed = 0
 
+[runs.nemotron-off-2]  # the optional repeat of nemotron-off (section 15)
+engine = "vllm"
+system = "/no_think"
+temperature = 0
+max_tokens = 2048
+seed = 0
+
 [runs.haiku-1]
+engine = "claude"
+model = "claude-haiku-5-5"
+effort = "medium"
+max_tokens = 16384
+
+[runs.haiku-2]  # the second, identical Haiku run
+engine = "claude"
+model = "claude-haiku-5-5"
+effort = "medium"
+max_tokens = 16384
+
+[runs.haiku]  # the shared setting's Haiku run
 engine = "claude"
 model = "claude-haiku-5-5"
 effort = "medium"

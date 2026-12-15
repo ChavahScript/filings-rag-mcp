@@ -236,18 +236,19 @@ Question: What was revenue? {passages}
 | T10.3 | stop reason `refusal` with a `stop_details` category | status `refused` with the category; not queued for grading |
 | T10.4 | stop reason `max_tokens` | flag `truncated`; queued for grading |
 | T10.5 | `answer_one` with a fake client: a stream that raises a 529 `APIStatusError` after one text delta, then succeeds; a stream that raises, after one text delta, an `APIStatusError` with status 200 and `type` `"overloaded_error"` (an `error` event in the stream, SPEC 23.4), then succeeds; and a create call that raises a 400 | the first two: attempts 2, and the partial text is not in the answer; the 400: attempts 1, outcome `error` |
-| T10.6 | `request_body` for `nemotron-off` and `nemotron-on` | exactly the two bodies of SPEC 10.1 |
+| T10.6 | `request_body(run_config(load_eval(), "nemotron-off"), "P")`, and the same for `nemotron-on`; `load_eval()` reads the committed `config/eval.toml`, which T14.4 checks | exactly the two bodies of SPEC 10.1 with `"P"` as the prompt; the `nemotron-off` body has no `top_p` |
 | T10.7 | `read_stream` on handmade SSE lines | see below |
 | T10.8 | `visible_answer` | `("abc</think>\n\nAnswer", True)` → `"Answer"`; `("x</think>y</think> z", True)` → `"z"`; `("no tag", True)` → `None`; `("plain answer ", False)` → `"plain answer"`; `("a</think>b", False)` → `"b"`; `("abc</think>  \n", True)` → `None`; `("   ", False)` → `None` |
 | T10.9 | `final_answer` and `is_declined` | see below |
 | T10.10 | `citations` | `("See [P1] and [P3][P12].", 10)` → `([1, 3], 1)`; `("[P2, P5] and [P5]", 10)` → `([2, 5], 0)`; `("[P1;P3]", 3)` → `([1, 3], 0)`; `("[p1] [P 1] [1]", 5)` → `([], 0)` |
-| T10.11 | imports of `filings/__init__.py`, `filings/hostrun.py` and `filings/backoff.py` (AST) | only modules in `sys.stdlib_module_names`, apart from each other |
+| T10.11 | imports of `filings/__init__.py`, `filings/hostrun.py`, `filings/backoff.py` and `filings/config.py` (AST) | only modules in `sys.stdlib_module_names`, apart from each other |
 | T10.12 | the preflight against the fake server below | see below |
 | T10.13 (gpu) | on the host with the server up: 2 development prompts per mode | `/tokenize` answers in the format of SPEC 10.1 for all 4; both modes parse; reasoning on contains `</think>`; the start-up log reports a maximum concurrency of at least 8 at 32,768 tokens |
 | T10.14 | `consume_stream`, framed as T10.2, with text block 0 (deltas `"  The total"`, `" is 5. "`), a thinking block 1, and text block 2 (deltas `"Final answer: 5"`, `"\n"`) | visible answer `"The total is 5. Final answer: 5"`: the texts joined with `""`, then stripped |
 | T10.15 | `consume_stream`, framed as T10.2, with a refusal in the middle of the stream: a `text_delta` `"Partial answer"` in a text block at 1.0, then a `message_delta` with `stop_reason` `"refusal"` and `stop_details` `SimpleNamespace(type="refusal", category="cyber", explanation=None)`; the same with `stop_details` `None`; and with a `category` of `None` | status `refused`, no visible answer (`None`), not queued for grading; the category is `"cyber"`, then `None`, then `None` |
-| T10.16 | `answer_one` for `claude-haiku-5-5` with a fake client whose stream starts with a `message.model` of `"claude-sonnet-5-5"`; of `"claude-haiku-5-5-20261001"`; of `"claude-haiku-5-5-latest"`. And `run_requests` with a fake stream whose second chunk has `"model": "other"` | `error` with the reason `model_mismatch`, after 1 attempt; `answered`; `error`, `model_mismatch`. The `run_requests` row is `error`, `model_mismatch`, after 1 attempt |
+| T10.16 | `answer_one` for `claude-haiku-5-5` with a fake client whose stream starts with a `message.model` of `"claude-sonnet-5-5"`; of `"claude-haiku-5-5-20261001"`; of `"claude-haiku-5-5-latest"`. And `run_requests` with `run_config(load_eval(), "nemotron-off")`, the fake server of T10.12, and a fake stream whose second chunk has `"model": "other"` | `error` with the reason `model_mismatch`, after 1 attempt; `answered`; `error`, `model_mismatch`. The `run_requests` row is `error`, `model_mismatch`, after 1 attempt |
 | T10.17 | `consume_stream`, framed as T10.2, with a thinking block only, then `stop_reason` `"max_tokens"` | status `no_answer`, flagged `truncated`, not queued for grading |
+| T10.18 | `run_config(load_eval(), name)` for the seven runs of SPEC 23.3, and for `nemotron-off-repeat` and `haiku-1-repeat` | each dict has exactly the keys of SPEC 23.1 for its engine, with the values of its table; `nemotron-off` and `haiku-1-repeat` give the two dicts that SPEC 23.1 shows; `nemotron-on` has `reasoning` true, `temperature` 0.6 and `top_p` 0.95; `run_config(load_eval(), "haiku-3")` raises `KeyError` naming it |
 
 T10.2, the fake raw events, each a (time, event) pair. The events are `types.SimpleNamespace` objects with the SDK's attribute names (SPEC 10.2):
 
@@ -279,7 +280,7 @@ T10.9, `final_answer` (and `is_declined` on its result). The numbers are synthet
 | `"> Final Answer: cannot be determined from the passages"` | `"cannot be determined from the passages"` | yes |
 | ``"`Final answer:` `7.5%`"`` | `"7.5%"` | no |
 
-T10.12, the preflight of SPEC 10.1, through `preflight` and through `run_requests` (SPEC 23) with a fake server:
+T10.12, the preflight of SPEC 10.1, through `preflight` and through `run_requests` (SPEC 23), with `run = run_config(load_eval(), <run>)` for the run named in each row, and a fake server:
 
 - `get_json("/v1/models")` returns `{"object": "list", "data": [{"id": "nemotron-fp8", "object": "model"}]}`.
 - `post_json("/tokenize", body)` records the body and returns `{"count": c, "max_model_len": 32768, "tokens": [0] * c, "token_strs": None}`, with c given per prompt below.
@@ -525,7 +526,7 @@ The gaps above are `agreement_gap(45, 50, 50, 51)` = |90 − 98.0392…| = 8.039
 | T14.1 | `load_test_questions` with no `config/freeze.json` (in a temporary copy) | raises |
 | T14.2 | a hashed file changed by one byte | raises, naming the file |
 | T14.3 | in a temporary git repository with a freeze commit: for each of the six frozen paths in turn, an unstaged change, a staged change and an untracked file | each raises, naming the path |
-| T14.4 | `config/eval.toml` | its tables and keys are those of SPEC 23.3, and every value equals SPEC: 384, 320, 510, the header format, the query instruction, 4 threads, batch 32, depth 50, RRF 60, 10 passages, `english`, normalisation 1, every model id and request setting of SPEC 10 and 11.1, the vLLM command, concurrency 8, the prices and dates of SPEC 1, $0.8048 and 2026-12-15, margin 10, z, B = 100,000, seeds 20261215, 20261216 and 20261217 |
+| T14.4 | `config/eval.toml` | its tables and keys are those of SPEC 23.3, with one table under `[runs]` for each of `nemotron-off`, `nemotron-on`, `nemotron-off-2`, `haiku-1`, `haiku-2`, `haiku` and `sonnet` and no other, and every value equals SPEC: 384, 320, 510, the header format, the query instruction, 4 threads, batch 32, depth 50, RRF 60, 10 passages, `english`, normalisation 1, every model id and request setting of SPEC 10 and 11.1, the vLLM command, concurrency 8, the prices and dates of SPEC 1, $0.8048 and 2026-12-15, margin 10, z, B = 100,000, seeds 20261215, 20261216 and 20261217 |
 | T14.5 | the meta of a results file written by a toy run | has the freeze commit, HEAD, the SHA-256 of `freeze.json` and the amendment ids |
 | T14.6 | after the freeze commit F (temporary repository), a commit that changes `filings/x.py` | the gate raises, naming `filings/x.py`; it passes once `docs/amendments.json` lists the file with its new SHA-256 and the amendment id is in `docs/SPEC.md` and `LOG.md`; it raises again after a further commit changes the file; with the id missing from `LOG.md` it raises |
 | T14.7 | a second commit that changes `config/freeze.json` | raises |
@@ -544,7 +545,7 @@ The ledger, budget and lock are tested on temporary files; the Claude client is 
 | T15.1 | `request_bound_usd` (tolerance 1e-12) | `("claude-sonnet-5-5", 20000, 16384)` → 0.20404; `("claude-opus-5-5", 6000, 8192, batch=True)` → 0.09412; `("claude-haiku-5-5", 99900, 1000)` → 0.0105 (lower rate card); `("claude-haiku-5-5", 99901, 1000)` → 0.0525005 (higher rate card) |
 | T15.2 | `ledger_total` of a ledger with settled lines 1.00 and 2.50, a reservation of 0.30 settled at 0.20, and a reservation of 0.40 never settled | 4.10 (tolerance 1e-12) |
 | T15.3 | `Budget(limit_usd=10)` on a ledger whose total is 99.80, reserving 0.20404 | refused (the cap: 100.00404 > 100); with a total of 99.79, allowed (99.99404). With a total of 0 and `limit_usd=0.5`: two reservations of 0.20404 allowed, a third refused (0.61212 > 0.5) |
-| T15.4 | `run_claude` on 5 development prompts with a budget that admits 3 bounds | 3 requests sent; rows 4 and 5 `not_run`; the meta says the budget stopped the run; the ledger has 3 reservations and 3 settlements, and no reservation for rows 4 and 5 |
+| T15.4 | `run_prompts` with `run_config(load_eval(), "haiku-1")`, 5 synthetic prompts `"P1"` … `"P5"`, a fake client, and a budget that admits 3 bounds | 3 requests sent; rows 4 and 5 `not_run`; the meta says the budget stopped the run; the ledger has 3 reservations and 3 settlements, and no reservation for rows 4 and 5 |
 | T15.5 | a fake stream that fails after a `message_start` with input 100 and a `message_delta` with output 20 (Sonnet) | the request settles at 100 × $2 + 20 × $10 per million = 0.0004 |
 | T15.6 | a second API command while the first holds `data/api.lock` | exits with an error before any request |
 | T15.7 | `run_requests` with `stop_at` 10 s after the start and a fake clock: 4 prompts, the third still in flight at 10 s | the first two rows are `answered`; the third (cancelled) and the fourth (never sent) are `not_run`; nothing is sent after 10 s |
