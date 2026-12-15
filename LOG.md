@@ -223,3 +223,5 @@ In order:
 12. Complete the published interface: every name the tests call, the schema, the eval.toml layout and the retry classifiers
 13. Add the log of the review and its fixes (this entry)
 14. Write the home-path rule of H2 as a pattern that does not match its own text
+15. Escape the bar in the H2 pattern so the table keeps its columns
+16. Complete the list of commits in the log
