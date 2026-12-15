@@ -500,7 +500,7 @@ With reasoning on, the system message is `/think`, with `"temperature": 0.6, "to
 - Nothing in this repository locks, sets or resets the GPU's clocks or power limit, or reconfigures the host.
 - Before the server starts and after it stops, the session records `nvidia-smi --query-gpu=<[gpu].clock_fields> --format=csv` with `hostrun --clocks data/runs/clocks-before.csv` and `--clocks data/runs/clocks-after.csv`; `collect` puts both into the meta of each of the session's runs (section 16). The fields are `timestamp`, `clocks.sm`, `clocks.max.sm`, `clocks.applications.graphics`, `clocks.default_applications.graphics`, `clocks.applications.memory`, `clocks.default_applications.memory`, `clocks_event_reasons.active` and `clocks_event_reasons.applications_clocks_setting`.
 - **A secondary check, for application clocks** (`nvidia-smi -ac`): such a setting is active if, in that file, `clocks.applications.graphics` differs from `clocks.default_applications.graphics`, `clocks.applications.memory` differs from `clocks.default_applications.memory`, or `clocks_event_reasons.applications_clocks_setting` is `Active`. `hostrun --clocks` writes the file, then exits with status 3, naming those fields, if one is (`clock_lock`, section 23.1). A session that finds one stops before the server starts, and reports it. This check cannot see an `-lgc` or `-lmc` lock on this driver; only the reset rules those out.
-- **The clocks reported** are those sampled while the runs are busy: `clocks.sm` and `clocks_event_reasons.active` in `gpu.csv` (above, and `gpu_samples` in section 16).
+- **The clocks reported** are those sampled while the runs are busy: `clocks.sm` and `clocks_event_reasons.active` on the lines of `gpu.csv` whose `utilization.gpu` is above 0 (above, and `gpu_samples` in section 16).
 - CHECK: that the host's driver still prints these fields as in the clock captures (LOG): the `clocks_event_reasons.*` names, each name with its ` [unit]`, and clock values with ` MHz` (T10.19). The first `hostrun --clocks` at M5 shows it.
 
 ### 10.2 Claude
@@ -1145,7 +1145,15 @@ A Claude run's meta adds `setting`, `run`, `run_config` (the run dict, 23.1), `b
 | `server_command` | list of strings | `[vllm].serve` |
 | `server_lines` | list of strings | the lines of `data/runs/server.log` that contain `KV cache` or `Maximum concurrency` |
 
-`collect` writes that meta to `results/answers/<setting>/<run>-meta.json` and adds three keys: `gpu_clocks`, `{"before": {…}, "after": {…}}`, each mapping the fields of the session's clock file to their values as nvidia-smi printed them; `gpu_samples`, with `n`, `utilization_gpu_mean`, `power_draw_mean_w`, `memory_used_max_mib`, `clocks_sm_min_mhz`, `clocks_sm_max_mhz` and `throttle_reasons` (every distinct value seen), from `gpu.csv`; and `collected`, the `run_meta` of the collect command.
+`collect` writes that meta to `results/answers/<setting>/<run>-meta.json` and adds three keys: `gpu_clocks`, `{"before": {…}, "after": {…}}`, each mapping the fields of the session's clock file to their values as nvidia-smi printed them; `gpu_samples`, from `gpu.csv` (below); and `collected`, the `run_meta` of the collect command.
+
+**Reading `gpu.csv`.** It is read as `clock_lock` reads a clock file (section 23.1): each name without its ` [unit]` ending, with `clocks.current.sm` read as `clocks.sm`, and each value without its unit (` %`, ` MiB`, ` W` or ` MHz`). A line is busy when its `utilization.gpu` is above 0. `gpu_samples` is computed over the busy lines only:
+
+- `n`, their number, and `idle_lines`, the number of the other lines;
+- `utilization_gpu_mean` and `power_draw_mean_w`, means; `memory_used_max_mib`; `clocks_sm_min_mhz` and `clocks_sm_max_mhz`;
+- `clock_event_reasons`: every distinct value of `clocks_event_reasons.active`, in the order first seen.
+
+With no busy line, every figure but `n` and `idle_lines` is `null`, and the list is empty.
 
 **Files of a GPU session**, on the host under `~/work/filings-rag-mcp/data/runs/`. They are copied to the same paths on the Mac with rsync, and collected before the next session starts:
 
@@ -1155,7 +1163,7 @@ A Claude run's meta adds `setting`, `run`, `run_config` (the run dict, 23.1), `b
 | `clocks-before.csv`, `clocks-after.csv` | `hostrun --clocks <path>`, before the server starts and after it stops (section 10.1) | the CSV that nvidia-smi prints for the clock query: a header line, then one line for the L4 |
 | `<setting>/<run>/rows.jsonl` | `hostrun --setting <setting> --run <run>` | one object per prompt, in packet order (below) |
 | `<setting>/<run>/meta.json` | the same | the meta above |
-| `<setting>/<run>/gpu.csv` | the same, through `nvidia-smi --query-gpu=<[vllm].sample_fields> --format=csv -lms 1000` | nvidia-smi's CSV: a header line, then one line a second |
+| `<setting>/<run>/gpu.csv` | the same, through `nvidia-smi --query-gpu=<[vllm].sample_fields> --format=csv -lms 1000` | nvidia-smi's CSV: a header line, then one line a second, read as above |
 
 Each line of `rows.jsonl` has exactly these keys: `id` and `prompt_sha256` (strings, from `prompts.jsonl`); `status` (`answered`, `error` or `not_run`); `reason` (`null`, `model_mismatch`, `stop_line`, or the error's type and status, such as `"HTTPError 500"`); `attempts` (int, 0 if never sent); `sent`, `t_first_token`, `t_first_answer` and `t_end` (clock seconds as floats, or `null`); `completion` (the whole text, reasoning included, or `null`); `finish_reason` (string or `null`); `prompt_tokens` and `completion_tokens` (int or `null`); `models` (list of strings, 23.1).
 
