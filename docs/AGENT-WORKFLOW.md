@@ -19,7 +19,7 @@ The problem this workflow addresses: an agent can produce a pipeline, its tests 
 | Role | Reads | Writes | What happened |
 |---|---|---|---|
 | Specification | the brief, the data, the documentation of the SDKs and models used | `docs/`, `docs/checks/`, `pins/`, README, CLAUDE.md, LOG, `pyproject.toml`, `uv.lock` | done on 2026-12-15, with no code and no model run. Commits in LOG |
-| Test writer | SPEC, TESTING, the interface of SPEC 23; not the code | `tests/`, stubs | planned (M1) |
+| Test writer | SPEC, TESTING, the interface of SPEC 23; not the code | `tests/`, stubs | done on 2026-12-15 (M1), with no code: 232 test functions for TESTING 1 to 17, 19 to 21 and H, against stubs that raise `NotImplementedError`. The sections were split among seven sub-agents of the test writer, each with the same rules, and the test writer checked and committed their files. Gaps and commits in LOG |
 | Implementer | SPEC, TESTING, the tests | `filings/`, `scripts/`, `prompts/`, `config/`, CI | planned (M2) |
 | Development-set writer | the 6 development PDFs and SPEC 21; not the 150 test questions | `dev/questions.jsonl` | planned (M4) |
 | Development-set checker | the PDFs and the items; not the writer's notes | the list of dropped items | planned (M4) |

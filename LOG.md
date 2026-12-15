@@ -554,3 +554,82 @@ In order:
 3. Read the clock files and gpu.csv by one rule, stated in SPEC 10.1
 4. Count n only from full passage headers, numbered 1 to n in order
 5. Add the log of the fifth fix pass (this entry)
+
+## 2026-12-15: Tests against stubs (PLAN M1)
+
+The tests of TESTING were written separately, before the code was seen, from SPEC, TESTING, DATA and the interface of SPEC 23. They run against stubs of that interface. Section 18 waits for M12, and the planted bugs P for M2.
+
+**Not run:** no network, API, GPU, ssh or SEC call. No container or database was started: nothing listens on 127.0.0.1:5435, so the `db` tests skip. The embedding model is not downloaded, so the `model` tests skip.
+
+### What was written
+
+- `tests/conftest.py`, in the first commit with its test T19.8 and nothing else: the skips of the markers, each with its reason, and the network guard. It imports only the standard library and pytest.
+- `filings/`: a stub of every module of SPEC 23.1 but the website export. Dataclasses (frozen), exceptions and constants are as SPEC states them, and every function and method raises `NotImplementedError`. `filings.mcp_server` registers its three tools as SPEC 8 states; their bodies raise.
+- `tests/testsupport.py` (expected errors, exit status, SPEC's blocks, one shared `Embedder`) and `tests/pgutil.py` (temporary databases on 127.0.0.1:5435 for the `db` tests).
+- 232 test functions, 555 items, covering every test of TESTING 1 to 17, 19 to 21 and H. The hygiene tests are in `tests/test_hygiene.py`.
+
+### Checks
+
+- `uv run pytest -q` and `uv run python -I -m pytest -q`: 492 failed, 36 passed, 25 skipped, 2 deselected.
+  - 487 failures are `NotImplementedError` from a stub.
+  - 5 are `FileNotFoundError` for files that M2 writes: `scripts/db.sh` (T2.3), `config/eval.toml` (T14.4, H5), `prompts/answer.txt` (T9.1) and `prompts/grader.txt` (T9.4).
+  - None fails for another reason.
+- The 36 that pass need no code: T1.1 and T1.2 (the data), `DEFAULT_DSN` (T2.1), T8.1 (the tools as registered), T10.11 (4 files), the schema of T11.1, T11.8 (SPEC 18's trace selection applied to the data, since the export comes at M12), numpy's stream in T13.3, T19.8 (6 tests), and H1 to H4 and H6 (19 tests).
+- Skipped: 13 `db` tests (no PostgreSQL at 127.0.0.1:5435), 9 `model` tests (no model files), and T21.1 to T21.3 until `dev/questions.jsonl` exists (M4), so that M2 can be green.
+- Deselected: the 2 `gpu` tests of T10.13. With `-m gpu` they skip: `nvidia-smi` is not on PATH.
+- `uv run ruff check .`: "All checks passed!". `uv run ruff format --check .`: "81 files already formatted".
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 93 files read. It found no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more.
+
+### Gaps
+
+Where SPEC, TESTING or PLAN leaves a test open, the determined part is written, and the open part is listed here.
+
+- **The test database** (T2.4, T6.1 to T6.4, T7.5 to T7.8, T8.2, T8.4, T8.6, T8.9) is not defined. Tests on toy rows each create and drop a temporary database on 127.0.0.1:5435, with the tables of SPEC 23.2's SQL. Tests on the development corpus read `FILINGS_DSN`, or else the default DSN, read-only, and skip unless the six documents have chunks. M3's exit names sections 1 and 3 to 8, not section 2.
+- **Request bytes** (T11.3, T11.10, T11.12, T15.4): SPEC 15 does not say how a request is serialized when its bytes are counted. T11.3 checks each reservation within ±0.001 USD of the batch bound of `json.dumps(params)`; the others set their limits as multiples of a bound, so their outcomes hold for any serialization. T11.3 adds a group-2 request, and does not check the price at which a result from the wrong model (f) is settled.
+- **Error types not given**, so any exception but `NotImplementedError` passes: T2.2, T3.7, T4.4 (whose inputs are chosen too), T10.12 (two rows), T11.2, T14.1, T19.1 (an empty value) and T19.7.
+- **T1.4:** whether the paths in `pins/bge-base-en-v1.5.sha256` start at the repository or at the model folder. Both are accepted.
+- **T2.1:** for DSNs with several faults, SPEC does not order the checks; the field TESTING names is expected. T2.3: the image digest is not in SPEC 1 yet, so only its form is checked.
+- **T5.2:** read as the text and 31 longer ones in one batch of 32. **T5.6:** whether the 510 tokens count `[CLS]` and `[SEP]`; only queries over the limit either way are tested.
+- **T7.6, T7.8, T8.4:** no queries are given (five made-up queries are used), nor T7.6's scope (`Scope("dev")`). **T7.8:** `Passage` has no label, so the keys must equal the first n fused keys in order.
+- **T8.2:** whether a result's `text` is the chunk text or the embedded text, and whether `score` is rounded; both get a type check only. The tools' return type when called directly is not stated; a dict or JSON text of one is accepted.
+- **T9.4:** whether `prompts/grader.txt` ends with a newline. Both are accepted.
+- **T10.7, T15.7:** whether stream lines end with `\n` (they do in the fakes), the time of the usage chunk (1.4 s) and which delta carries `finish_reason` (the last).
+- **T10.13:** the form of vLLM's "Maximum concurrency" start-up line is not given, so that check is not written. The two development prompts are the first two lines of `data/runs/dev/prompts.jsonl`.
+- **T10.19, T19.1, T20.7:** stdout, stderr or a log record is not stated; each is accepted. T20.7's line format is not given: it must hold `503` and `0.5`.
+- **T13.5:** the key under which an `ungraded` row is counted. Its 0 or 1 is tested under every rule, its count is not.
+- **T14.9:** only `blind packet` is run; whether `blind score` must also stop at rule 1 is not stated. **T14.10:** `run_setting` has no `repo` argument; the packet sits under the temporary repository, which is also the working folder.
+- **T15.6:** the command that must exit on a held lock is not named, so the test checks `api_lock` across two processes only.
+- **T16.1:** which runs the error names: the test asks for the id, the run that differs and one other. **T16.3:** `packages` keys are the names as `pyproject.toml` writes them.
+- **T19.2, T19.9:** `sha256` as lower-case hex; the tests create `out_dir` before `fetch_demo`. **T20.5, T20.6:** the message's content; it must not be empty. **T20.8:** a network failure's `status`; only `network` is checked.
+- **T21.3:** where and in what form it writes is not given, so only the printing is tested. T21.1 to T21.3 skip until M4.
+- **H1:** the pattern list is the test's own. **H2:** `test@example.com` appears in TESTING.md and this log, which are not fixtures, so it is allowed in every file.
+- **`CandidateNumber.scale_word`:** its type is not stated; it is read as true or false, with `%` not a scale word, as T11.5 (d) has it.
+
+### Commits
+
+In order:
+
+1. Add the test harness: marker skips and the network guard, with T19.8
+2. Add stubs of the SPEC 23 interface, raising NotImplementedError
+3. Add the tests' shared helpers: expected errors, exit status and SPEC blocks
+4. Add the tests of section 1: pins and data
+5. Add the tests of section 2: the DSN guard, the database script and the schema
+6. Add the tests of section 3: text cleaning, normalisation and the parser
+7. Add the tests of section 4: chunks
+8. Add the tests of section 5: embeddings
+9. Add the tests of sections 6 and 7: full-text, vector and hybrid search
+10. Add the tests of section 8: the MCP server
+11. Add the tests of section 9: the answer and grader prompts
+12. Add the tests of section 10: the answer engines
+13. Add the tests of section 11: grading, the numeric checker and blind labels
+14. Add the tests of section 12: metrics and costs
+15. Add the tests of section 13: statistics and the decision rule
+16. Add the tests of section 14: the freeze, its gate and the run meta
+17. Add the tests of section 15: the budget, the ledger and the stop line
+18. Add the tests of section 16: collecting the runs
+19. Add the tests of section 17: the README numbers
+20. Add the tests of section 19: the EDGAR client
+21. Add the tests of section 20: the backoff helper
+22. Add the tests of section 21: the development set
+23. Add the hygiene tests H1 to H6
+24. Add the log of M1 and the test writer's row (this entry)
