@@ -613,7 +613,7 @@ The `custom_id` is `<setting>__<run>__<id>`, with the prefix `r__` for the grade
 
 CHECK: a batch request accepts `output_config.format`; the development grading at M5 shows it. If it does not, the grader runs live with the same body (`grade_live`, section 23.1), and the estimate of section 15 is redone before the freeze. A live grade is streamed, `async with client.messages.stream(**params) as stream: message = await stream.get_final_message()`, because anthropic 2.21.0 refuses a call that is not streamed when its `max_tokens` is above about 21,333 (`_calculate_nonstreaming_timeout` in its `_base_client.py` allows 10 minutes and expects an hour per 128,000 tokens), and the amendment allows up to 32,768. Live grades run at most 8 at a time, in the order of step 2, each through `acall_with_backoff` (section 20). Each attempt is reserved and settled as section 15 says, and the message is judged as in step 4, with one more try for a failed grade after the group's first pass.
 
-```json
+```python
 GRADE_SCHEMA = {
   "type": "object",
   "properties": {
@@ -621,7 +621,7 @@ GRADE_SCHEMA = {
     "reason": {"type": "string"}
   },
   "required": ["label", "reason"],
-  "additionalProperties": false
+  "additionalProperties": False
 }
 ```
 
