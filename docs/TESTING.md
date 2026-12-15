@@ -644,7 +644,7 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | # | Check | Pass |
 |---|---|---|
 | H1 | wording in tracked files (except `docs/AGENT-WORKFLOW.md`, `CLAUDE.md`, which is addressed to coding agents, and the test's own pattern file) | none of the patterns in `tests/test_hygiene.py` match. They cover claims about how the code was produced, and are written with character classes, so the file does not contain the phrases. `git log` has no `Co-Authored-By` line |
-| H2 | personal data and secrets | no home path (the pattern `/(Users|home)/[A-Za-z0-9._-]+/`, which does not match its own text here), no e-mail address except `test@example.com` in fixtures, no API-key pattern; `git ls-files` lists nothing under `data/`, `models/` or `private/`, and no `.env` |
+| H2 | personal data and secrets | no home path (the pattern `/(Users\|home)/[A-Za-z0-9._-]+/`, with the bar escaped for this table, which does not match its own text here), no e-mail address except `test@example.com` in fixtures, no API-key pattern; `git ls-files` lists nothing under `data/`, `models/` or `private/`, and no `.env` |
 | H3 | lint | `ruff check` and `ruff format --check` are clean |
 | H4 (data) | FinanceBench text in the committed files outside `results/` (`git ls-files`), with the method of `docs/checks/committed_text.py` | no question's text, no 6-word run of a question or of a reference answer, and no whole reference answer of 8 or more characters. The test prints ids and paths only |
 
