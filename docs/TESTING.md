@@ -351,7 +351,10 @@ T11.7, the blind sample of SPEC 11.3. **Fixture:** ids `q000` … `q149`; the qu
 - No (run, id) appears twice.
 - **Few discordant ids.** With `haiku-1` given the labels of `nemotron-off` except at `q001`, `q002`, `q050` and `q149`, where they are swapped: D is those 4 ids, drawn in the order `q001`, `q002`, `q149`, `q050`, and the sample has 38 items.
 - **A dropped run.** With `sonnet` taken out of `grades`, `draw_sample` returns the first 54 tuples of the full draw and no more.
-- **Packet.** For the 60-item draw, `random.Random(20261217).shuffle(list(range(60)))` begins `13, 42, 10, 40, 22`, so packet item 1 is drawn item 13 (0-based), `("discordant", "haiku-1", "q122")`. `packet.csv` has no run name, no part and no grader label; `key.json` maps all 60 item numbers to (part, run, id).
+- **Packet.** For the 60-item draw, `random.Random(20261217).shuffle(list(range(60)))` begins `13, 42, 10, 40, 22`, so packet item 1 is drawn item 13 (0-based), `("discordant", "haiku-1", "q122")`. `write_packet(sample, answers, out_dir)` gets synthetic texts: for each drawn (part, run, id), `answers[(run, id)]` is `{"question": f"Question {id}?", "answer": f"Reference {id}", "justification": f"Note {id}", "visible_answer": f"Answer {id}-{r}"}`, where r is the run's position in `nemotron-off`, `nemotron-on`, `haiku-1`, `haiku-2`, `sonnet` (0 to 4). Then:
+  - the first line of `packet.csv` is exactly the header of SPEC 11.3, and `csv.reader` reads 61 rows from it; the second is `["1", "Question q122?", "Reference q122", "Note q122", "Answer q122-2", "", ""]`;
+  - `key.json` has exactly the keys `"1"` to `"60"`. `key["1"]` is `["discordant", "haiku-1", "q122"]`, and for every k, `key[str(k)]` is the drawn item at position `order[k - 1]`, as a list, and row k + 1 of `packet.csv` holds k and the four texts of that item's `answers` entry;
+  - no row of `packet.csv` contains a run name, `discordant`, `stratified`, `correct` or `incorrect`.
 
 **T11.5 (a) (data).** The selection pattern of SPEC 11.2 picks exactly these 52 ids, in file order (`financebench_id_` + the number):
 

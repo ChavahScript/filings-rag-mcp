@@ -711,13 +711,13 @@ This is a to-do. The labels are not a precondition of the verdict: without them 
 
 Each item is a tuple (part, run, id), with part `"discordant"` or `"stratified"`, in the order drawn. Ids sort as strings. When a main run has been replaced by its repeat (section 13), the repeat's answers and labels stand in for it under the run's name, and the draw waits until both main runs are final.
 
-**Packet.** `private/blind/packet.csv` (git-ignored) has one row per item:
+**Packet.** `python -m filings.blind packet` calls `write_packet(sample, answers, Path("private/blind"))` (section 23.1), which writes `packet.csv` and `key.json` there (git-ignored). For each item's run and id, `answers[(run, id)]` is a dict with exactly four keys, all strings: `question`, `answer` (the reference answer), `justification` (the analyst's note, `""` when there is none) and `visible_answer` (the candidate's visible answer).
 
-- the item number, 1 to 2m + 30. Row k holds the drawn item at position `order[k - 1]`, where `order = list(range(2m + 30))` shuffled with `random.Random(20261217).shuffle`;
-- the question, the reference answer, the analyst's note and the candidate's visible answer;
-- empty `label` and `note` columns for the owner.
+- **Item numbers.** `order = list(range(2m + 30))`, shuffled with `random.Random(20261217).shuffle`. Item k, from 1 to 2m + 30, is the drawn item at position `order[k - 1]`.
+- **`packet.csv`** is UTF-8, written by `csv.writer` with its default dialect: commas, `"` quotes only where a field needs them, and `\r\n` line ends. Its first line is exactly `item,question,reference_answer,analyst_note,candidate_answer,label,note`. Then comes one row per item, in item order: k, the item's `question`, `answer`, `justification` and `visible_answer`, and two empty fields for the owner's label and note.
+- **`key.json`** is one JSON object that maps each item number, as a string, to the item's (part, run, id) as a list, in item order: `{"1": ["discordant", "haiku-1", "q122"], "2": […], …}`.
 
-It shows no run or engine name, no part and no grader label. The key from item number to (part, run, id) is in `private/blind/key.json`, and only the scoring command reads it.
+The packet shows no run or engine name, no part and no grader label. Only the scoring command reads `key.json`.
 
 **Score.** `python -m filings.blind score` writes `results/grades/blind-summary.json`. It reports agreement with the grader as a percent with a Wilson interval and as Cohen's kappa: per run, for each part, and pooled. It lists the disagreements. The agreement of `nemotron-off` and of `haiku-1`, over all their items, feeds the grader rule of section 13.
 
@@ -1747,7 +1747,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.export_site`:** `main(argv: list[str] | None = None) -> int`, with `--out <dir>`, calls the gate, then writes the files of section 18.
 
-**`filings.blind`:** `draw_sample(grades: dict[str, dict[str, tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str, str]]`, where `grades[run][id]` is (question type, label) and each item is (part, run, id), as section 11.3; `write_packet(sample: list[tuple[str, str, str]], answers: dict[tuple[str, str], dict], out_dir: Path, seed: int = 20261217) -> None` writes `packet.csv` and `key.json`.
+**`filings.blind`:** `draw_sample(grades: dict[str, dict[str, tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str, str]]`, where `grades[run][id]` is (question type, label) and each item is (part, run, id), as section 11.3; `write_packet(sample: list[tuple[str, str, str]], answers: dict[tuple[str, str], dict], out_dir: Path, seed: int = 20261217) -> None` writes `out_dir/packet.csv` and `out_dir/key.json` in the formats of section 11.3, where `answers[(run, id)]` has the four keys given there.
 
 **`filings.backoff`** (standard library only): `Failure`; `RetryAfterError`; `retry_delay(attempt: int, u: float, base: float = 1.0, cap: float = 60.0) -> float`; `parse_retry_after(value: str, now: datetime) -> float | None`; `is_retryable_status(status: int) -> bool`; `http_failure(exc: BaseException) -> Failure`; `call_with_backoff(fn, *, max_attempts: int, classify, sleep, rand, now)`; `acall_with_backoff(fn, *, max_attempts: int, classify, sleep, rand, now)`. All as 23.4.
 
