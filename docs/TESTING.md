@@ -60,7 +60,7 @@ Run:
 | # | Check | Pass |
 |---|---|---|
 | T2.1 | `check_dsn` | see below |
-| T2.2 | `connect` with a DSN that `check_dsn` refuses, and a fake `psycopg.connect` | raises; the fake records no call |
+| T2.2 | `connect` with a DSN that `check_dsn` refuses (`host=/tmp port=5435 dbname=filings`), given as the argument and through `FILINGS_DSN`, and a fake `psycopg.connect` | raises `ValueError` (from `check_dsn`); the fake records no call |
 | T2.3 | the text of `scripts/db.sh` | publishes only `127.0.0.1:5435:5432`; names only the container `filings-rag-pg` and the volume `filings-rag-pgdata`; pins the image by digest; contains no `docker rm`, `docker volume rm`, `prune` or `--force` |
 | T2.4 (db) | `create_schema` on an empty database, then once more | the tables, columns, constraints and indexes of SPEC 23.2, read from `information_schema` and `pg_indexes`; the second run changes nothing; no index uses `hnsw` or `ivfflat` |
 
@@ -128,7 +128,7 @@ T3.3, `alnum_stream`:
 | T3.4 | `shingles` and `containment` | `shingles("A b, c d") == {("a", "b", "c"), ("b", "c", "d")}`; `containment({x}, {x, y}) == 1.0`; `containment({x, y}, {x}) == 0.5`; `containment(set(), {x}) == 0.0` |
 | T3.5 (data) | `parse_pdf` page counts | `FOOTLOCKER_2022_8K_dated-2022-05-20` 4, `PEPSICO_2021_10K` 549, `3M_2018_10K` 160, `Pfizer_2023Q2_10Q` 72 (encrypted), all 84 together 12,013 |
 | T3.6 (data) | the evidence check on the clean text: `alnum_stream(evidence_text)` within `alnum_stream` of the gold page | 188 of 189 found; the one not found is `financebench_id_01198` (`AMD_2022_10K`, gold page 43) |
-| T3.7 | a fake page whose text call raises | `parse_pdf` raises; no page is skipped |
+| T3.7 | a fake page whose text call raises: page 2's `get_text_bounded` replaced by a function that raises an exception of the test's own class | `parse_pdf` raises `RuntimeError` naming the file and page 2, whose `__cause__` is the test's exception; no page is skipped |
 
 ## 4. Chunks (SPEC 4)
 
@@ -151,9 +151,9 @@ T4.1, `window_bounds(n)` with size 384 and stride 320:
 |---|---|---|
 | T4.2 | `chunk_page("D", 1, "w0 w1 w2 w3 w4", tok, size=3, stride=2)` with a whitespace tokenizer whose offsets are the `\S+` runs | texts `["w0 w1 w2", "w2 w3 w4"]`, starts `[0, 6]`, ends `[8, 14]`, keys `D:p1:c0`, `D:p1:c1`; `chunk_page` on `""` gives `[]` |
 | T4.3 | keys and chunk order | `chunk_key("3M_2018_10K", 59, 0) == "3M_2018_10K:p59:c0"`; `parse_chunk_key("EDGAR_66740_0000066740-25-000010:p3:c1") == ("EDGAR_66740_0000066740-25-000010", 3, 1)`; `sorted(["A:p10:c0", "A:p9:c1", "Pfizer_x:p1:c0", "PFIZER_x:p1:c0", "A:p9:c0"], key=chunk_order) == ["A:p9:c0", "A:p9:c1", "A:p10:c0", "PFIZER_x:p1:c0", "Pfizer_x:p1:c0"]` |
-| T4.4 | form labels and header | `10k` → `Form 10-K`, `10q` → `Form 10-Q`, `8k` → `Form 8-K`, `Earnings` → `Earnings release`, anything else raises; `header("3M", "Form 10-K", "3M_2018_10K", 59) == "3M, Form 10-K, 3M_2018_10K, page 59"` |
+| T4.4 | form labels and header | `10k` → `Form 10-K`, `10q` → `Form 10-Q`, `8k` → `Form 8-K`, `Earnings` → `Earnings release`; `"10K"`, `"earnings"`, `"10-K"`, `"Form 10-K"`, `"20f"` and `""` each raise `ValueError`; `header("3M", "Form 10-K", "3M_2018_10K", 59) == "3M, Form 10-K, 3M_2018_10K, page 59"` |
 | T4.5 (model, data) | every chunk of the 6 development documents | `n_tokens ≤ 384`; two consecutive windows of a page share exactly 64 tokens; the windows of a page cover all its tokens; chunk text equals `page_text[start:end]`; `embed_text` has at most 510 tokens |
-| T4.6 | an `embed_text` over 510 tokens (fake tokenizer) | raises; nothing is truncated |
+| T4.6 | an `embed_text` over 510 tokens (fake tokenizer) | raises `ValueError`; nothing is truncated |
 
 ## 5. Embeddings (SPEC 5)
 
@@ -298,12 +298,12 @@ T10.12, the preflight of SPEC 10.1, through `preflight` and through `run_request
 | Run, token counts of the prompts | Result |
 |---|---|
 | `nemotron-off`; 5000, 30720 | passes and returns `[5000, 30720]` (30,720 + 2,048 = 32,768) |
-| `nemotron-off`; 5000, 30721 | raises, naming the second prompt's id |
+| `nemotron-off`; 5000, 30721 | raises `PreflightError`, naming the second prompt's id |
 | `nemotron-on`; 16384 | passes (16,384 + 16,384 = 32,768) |
-| `nemotron-on`; 16385 | raises |
-| `nemotron-off`; 5000, with `"max_model_len": 4096` in the answer | raises |
-| `nemotron-off`; `/v1/models` lists only `other-model` | raises before any `/tokenize` call |
-| `nemotron-off`; `post_json` raises `urllib.error.HTTPError` with code 400 | raises, after one attempt |
+| `nemotron-on`; 16385 | raises `PreflightError` |
+| `nemotron-off`; 5000, with `"max_model_len": 4096` in the answer | raises `PreflightError` |
+| `nemotron-off`; `/v1/models` lists only `other-model` | raises `PreflightError` naming `/v1/models`, before any `/tokenize` call |
+| `nemotron-off`; `post_json` raises `urllib.error.HTTPError` with code 400 | raises `PreflightError`, after one attempt, with that `HTTPError` as its `__cause__` |
 
 Every recorded `/tokenize` body is exactly `{"model": "nemotron-fp8", "messages": nemotron_messages(prompt, reasoning), "add_generation_prompt": True}`. In every case that raises, `run_requests` sends no completion request: `open_stream` records no call.
 
@@ -312,7 +312,7 @@ Every recorded `/tokenize` body is exactly `{"model": "nemotron-fp8", "messages"
 | # | Check | Pass |
 |---|---|---|
 | T11.1 | `grader_request("G")` | exactly `{"model": "claude-opus-5-5", "max_tokens": 8192, "thinking": {"type": "adaptive"}, "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": GRADE_SCHEMA}}, "messages": [{"role": "user", "content": "G"}]}`, with `GRADE_SCHEMA` as SPEC 11.1. 8192 is SPEC 11.1's value until its amendment after the development runs; this row changes in the same commit |
-| T11.2 | `parse_grade` | `{"label": "correct", "reason": "ok"}` parses; `{"label": "maybe", "reason": ""}`, `{"label": "correct"}` and an extra key raise |
+| T11.2 | `parse_grade` | `{"label": "correct", "reason": "ok"}` parses; `{"label": "maybe", "reason": ""}`, `{"label": "correct"}`, an extra key and the text `not json` each raise `pydantic.ValidationError` |
 | T11.3 | grading through the fake batch client below | see below |
 | T11.4 | `grading_order` on 10 keys `("s", "r", "q0")` … `("s", "r", "q9")` | `random.Random(20261215).shuffle` of the sorted list gives the items at positions `[8, 0, 3, 6, 9, 4, 2, 7, 1, 5]`: q8, q0, q3, q6, q9, q4, q2, q7, q1, q5 |
 | T11.5 | the numeric checker | parts (a) to (e) below |
@@ -556,7 +556,7 @@ d is 100 (k_a / n_a − k_b / n_b): the first two are the differences of 90 % an
 
 | # | Check | Pass |
 |---|---|---|
-| T14.1 | `load_test_questions` with no `config/freeze.json` (in a temporary copy) | raises |
+| T14.1 | `load_test_questions` with no `config/freeze.json` (in a temporary copy) | raises `FreezeError` with rule `"1"` |
 | T14.2 | in a temporary git repository with a freeze commit F whose `mac_files` (SPEC 14) hash the ten files: each of the ten changed by one byte in the working tree, one at a time. Then, with the gate passing, the dataset changed by one byte | the gate raises `FreezeError` with rule 2, naming the file, for each of the ten; then `load_test_questions` raises `FreezeError` with rule `dataset`, naming the dataset, before it returns any question |
 | T14.3 | in a temporary git repository with a freeze commit F that tracks `filings/x.py`, `prompts/answer.txt`, `config/eval.toml`, `scripts/db.sh`, `uv.lock` and `pyproject.toml` (and the other files of `mac_files`): for each of the four frozen folders (`filings/`, `prompts/`, `config/`, `scripts/`), an unstaged change to its tracked file, the same change staged, and a new untracked file in the folder; for `uv.lock` and `pyproject.toml`, which are files, an unstaged change and a staged change. One case at a time, each on a clean copy | each raises `FreezeError` naming the changed path: with rule 2 for a change to a file that `mac_files` lists (`prompts/answer.txt`, `config/eval.toml`, `uv.lock`, `pyproject.toml`), and with rule 5 otherwise (`filings/x.py`, `scripts/db.sh` and every untracked file) |
 | T14.4 | `config/eval.toml` | its tables and keys are those of SPEC 23.3, with one table under `[runs]` for each of `nemotron-off`, `nemotron-on`, `nemotron-off-2`, `haiku-1`, `haiku-2`, `haiku` and `sonnet` and no other, and every value equals SPEC: the pins of SPEC 1 in `[sources]`, the Nemotron and vLLM entries of `[vllm]` (`env`, `model_dir`, `model_repo`, `model_revision`, `model_pins`), 384, 320, 510, the header format, the query instruction, 4 threads, batch 32, depth 50, RRF 60, 10 passages, `english`, normalisation 1, every model id and request setting of SPEC 10 and 11.1, the `label` of each run, the vLLM command, concurrency 8, the prices and dates of SPEC 1, $0.8048 and 2026-12-15, margin 10, z, B = 100,000, seeds 20261215, 20261216 and 20261217 |
@@ -698,13 +698,13 @@ Times are taken where each engine runs: Nemotron's on the GPU host, Claude's fro
 
 | # | Check | Pass |
 |---|---|---|
-| T19.1 | `main(["fetch"], environ={}, opener=<a fake that records its calls>, …)`, then with `environ={"SEC_USER_AGENT": ""}` | returns 2, with a message on stderr naming `SEC_USER_AGENT`; the fake opener records no call; `user_agent_from_env({})` raises `ValueError` |
+| T19.1 | `main(["fetch"], environ={}, opener=<a fake that records its calls>, …)`, then with `environ={"SEC_USER_AGENT": ""}` | returns 2, with a message on stderr naming `SEC_USER_AGENT`; the fake opener records no call; `user_agent_from_env({})` and `user_agent_from_env({"SEC_USER_AGENT": ""})` each raise `ValueError` |
 | T19.2 | `main(["fetch"], environ={"SEC_USER_AGENT": "Test Agent test@example.com"}, opener=fake, clock=…, sleep=…, now=…, rand=…, gate=GateInfo(None, "e" * 40, None, ()))`, run from a temporary folder (`monkeypatch.chdir`) that is not a git repository, with `now` fixed at 2027-02-01T12:00:00Z. The fake opener returns, for each submissions URL, the submissions fixture below with that CIK, and for each `https://www.sec.gov/Archives/` URL the HTML of T19.7 | returns 0; 6 requests, in this order for 66740, 77476 and 732712: the submissions URL (`…/CIK0000066740.json`), then `https://www.sec.gov/Archives/edgar/data/<cik>/000000000125000001/k.htm`; each request has `get_header("User-agent")` equal to the value and `get_header("Accept-encoding")` equal to `gzip, deflate`. The value appears nowhere else: not in captured stdout or stderr, not in log records, and not in any file under the temporary folder, `results/edgar-demo.json` included. That file's `meta` has the keys of SPEC 16's first table, with `command` `["filings.edgar", "fetch"]`, `head` `"e" * 40` and `freeze_commit` `null`, and its `fetches` are the 6 requests in order |
 | T19.3 | 5 calls of `get`, with a fake clock that starts at 0, that the fake `sleep` advances by its argument and that the fake opener advances by 0.1 s per call, and with `now` fixed at 2027-02-01T12:00:00Z, outside the window of SPEC 19 | the opener is called at 0, 0.5, 1.0, 1.5 and 2.0, and the sleeps are 0.4 each, four of them (tolerance 1e-9) |
 | T19.4 | a fake opener that raises `HTTPError` 403, with `now` at 2027-02-01T12:00:00Z; then `get` of another URL at 12:09:59 and at 12:10:00, by the same client and by a new `EdgarClient` with the same `stop_file` | the first `get` raises `EdgarStopped` after one call of the opener, with no retry and no backoff sleep; `stop_file` holds `2027-02-01T12:00:00Z` on its first line and the URL on its second. At 12:09:59 both clients raise `EdgarStopped` without calling the opener; at 12:10:00 the opener is called |
 | T19.5 | with `rand` returning 0.5, the clock of T19.3 and `now` fixed at 2027-02-01T12:00:00Z, a fake opener that raises `HTTPError` 429 with `Retry-After: 3`, then returns 200; one that raises 500, then returns 200; one that raises 404 | the 429: the sleeps are exactly `[3.0]`, the opener is called twice, and the body is returned; the 500: sleeps `[0.5]` (`retry_delay(0, 0.5)`), two calls; the 404: raises the `HTTPError` 404 after one call, with no sleep |
 | T19.6 | `check_window` (instants in UTC) | 2027-01-09T23:59:59Z allowed; 2027-01-10T00:00:00Z refused (10 January in UTC, 9 January in New York); 2027-01-10T04:59:59Z refused; 2027-01-19T00:00:00Z refused (19 January in UTC, 18 January in New York); 2027-01-19T04:59:59Z refused; 2027-01-19T05:00:00Z allowed |
-| T19.7 | `split_html_pages` on the fixture below | `["Page one text.", "Page two text.\na b", "Page three."]`; a document with no page break raises |
+| T19.7 | `split_html_pages` on the fixture below | `["Page one text.", "Page two text.\na b", "Page three."]`; a document with no page break raises `ValueError` |
 | T19.8 | the network guard | `socket.create_connection(("example.com", 80))` and `socket.create_connection(("192.0.2.1", 80))` (a documentation address, RFC 5737) inside a test fail with the guard's error; a connection to a listening socket on 127.0.0.1 in the same test works; a test marked `api` in a run with `-m "api or db"` still has the guard |
 | T19.9 | `get`, with `now` fixed at 2027-02-01T12:00:00Z, through a fake opener whose response has `Content-Encoding: gzip` and the body `gzip.compress(b"<html>a</html>")`; one with `deflate` and `zlib.compress` of the same bytes; one with `br`. Then `fetch_demo(client, out_dir, results, gate=GateInfo(None, "e" * 40, None, ()))`, in a temporary folder that is not a git repository, with the gzip one as the primary document | `Fetched.body` is `b"<html>a</html>"`, `size` 14, `sha256` that of the 14 decompressed bytes, `content_encoding` as received; `br` raises `ValueError`. The file `fetch_demo` stores holds the 14 bytes, and its entry in `results/edgar-demo.json` has that size, SHA-256 and encoding |
 

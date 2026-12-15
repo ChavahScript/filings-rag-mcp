@@ -196,7 +196,7 @@ The parser is pypdfium2 5.15.2 (PDFium).
 
 - For a file of N pages, page n (1 ≤ n ≤ N) is `pdf[n - 1]`. Its raw text is `page.get_textpage().get_text_bounded()`.
 - 39 of the 84 files are encrypted with an empty user password; they open without a password.
-- A file that does not open, or a page whose text call raises, is an error. There is no fallback parser and no skipped page.
+- A file that does not open, or a page whose text call raises, is an error: `parse_pdf` raises `RuntimeError`, naming the file and, for a page, its number, raised `from` the original exception. There is no fallback parser and no skipped page.
 
 FinanceBench's `evidence_page_num` is 0-based, so **gold page = `evidence_page_num` + 1**. The check behind this is in [DATA.md](DATA.md#page-numbering).
 
@@ -244,7 +244,7 @@ These functions are used only to compare texts (the evidence checks of DATA.md a
 **Header and indexed text.** The header is `"{company}, {form}, {doc_id}, page {page}"`, for example `3M, Form 10-K, 3M_2018_10K, page 59`.
 
 - `company` is FinanceBench's `company` field.
-- `form` comes from `doc_type`: `10k` gives `Form 10-K`, `10q` gives `Form 10-Q`, `8k` gives `Form 8-K`, and `Earnings` gives `Earnings release`. For EDGAR documents it is the form as filed, for example `Form 10-K`.
+- `form` comes from `doc_type`: `10k` gives `Form 10-K`, `10q` gives `Form 10-Q`, `8k` gives `Form 8-K`, and `Earnings` gives `Earnings release`. `form_label` raises `ValueError`, naming the value, for anything else, case and spelling included (`10K`, `earnings`, `Form 10-K`). For EDGAR documents it is the form as filed, for example `Form 10-K`.
 
 The text that is embedded and indexed (`embed_text`) is the header, `"\n"`, then the chunk text. With [CLS] and [SEP] it must fit the model's 512 tokens, so at most 510 tokens without them. A longer one is an error; nothing is truncated silently.
 
@@ -501,7 +501,8 @@ data: [DONE]
     ```
 
     (`/think` for reasoning on). In vLLM 0.35.0 a body with `messages` is a `TokenizeChatRequest`. It renders the prompt the chat route would build from the same messages and template; `add_special_tokens` is false by default, and `continue_final_message` must stay false. The answer is a `TokenizeResponse`, `{"count": <int>, "max_model_len": <int>, "tokens": [<int>, …], "token_strs": null}`, where `count` is the length of `tokens` and `max_model_len` is the server's. A failure is an error JSON with the error's HTTP status. Source: the v0.35.0 tag (commit `4cc0dd4cb95e7cbe783e2532778520cfda95b914`), `vllm/entrypoints/serve/tokenize/api_router.py`, `protocol.py` and `serving.py`.
-  - Nothing runs unless every answer has status 200, `max_model_len` is 32,768, and `count` + the run's `max_tokens` ≤ 32,768 for every prompt. The error names the first prompt that fails. T10.13 confirms the format on the host.
+  - Nothing runs unless every answer has status 200, `max_model_len` is 32,768, and `count` + the run's `max_tokens` ≤ 32,768 for every prompt. T10.13 confirms the format on the host.
+  - Each of these requests goes through section 20 (`call_with_backoff`, `classify=http_failure`, the run's `max_attempts`). A failed check raises `PreflightError`: naming `/v1/models` and the models listed when `nemotron-fp8` is not among them, before any `/tokenize` request; otherwise naming the first prompt that fails. When a request fails after its last attempt, or with a status that is not retried, `PreflightError` is raised `from` its `HTTPError`.
 - **During the run**, `nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,power.draw,clocks.sm,clocks_event_reasons.active --format=csv -lms 1000` writes to a file. It starts before the first request and stops after the last.
 - **Retries:** section 20, at most 3 attempts.
 - **Stop line:** `--stop-at <UTC time>` (section 15). From that time no request is sent and the requests in flight are cancelled; their rows and the rows never sent are `not_run`, and the run is kept. The client checks the time before it sends each request and after each line it reads (section 23.1, `run_requests`).
@@ -642,7 +643,7 @@ GRADE_SCHEMA = {
 }
 ```
 
-The text block is validated against this schema (pydantic). No system prompt, no sampling parameters, no `fallbacks`.
+The text block is validated against this schema with pydantic: `parse_grade` raises `pydantic.ValidationError`, a subclass of `ValueError`, for a text that fails it, a text that is not JSON included. No system prompt, no sampling parameters, no `fallbacks`.
 
 **Inputs:** the question, FinanceBench's answer, FinanceBench's justification (which may be empty), and the engine's visible answer, with any reasoning removed. The grader does not get the passages or the engine's name.
 
@@ -1533,7 +1534,7 @@ The passage texts in these three files are short quotations from public filings,
 
 **The command.** `python -m filings.edgar fetch` runs `main(argv: list[str] | None = None, *, environ=None, opener=None, clock=None, sleep=None, now=None, rand=None, gate=None) -> int`. The keyword arguments default to `os.environ`, `urllib.request.urlopen`, `time.monotonic`, `time.sleep`, the current UTC time, `random.random` and the `GateInfo` of the meta (Storage, below); the tests pass fakes (T19.2).
 
-- It reads the user agent with `user_agent_from_env(environ)`. If that raises, `main` returns 2 with a message naming `SEC_USER_AGENT`, before any request.
+- It reads the user agent with `user_agent_from_env(environ)`, which raises `ValueError` when the variable is missing or empty. Then `main` returns 2 with a message naming `SEC_USER_AGENT`, before any request.
 - It makes one `EdgarClient` with `stop_file=Path("data/edgar/STOP-403")` and calls `fetch_demo(client, Path("data/edgar"), Path("results/edgar-demo.json"), gate=gate)`.
 - It returns 0 when the 6 documents are stored, and 1 after `EdgarStopped` or any other error, which it reports on stderr without the user agent.
 
@@ -1569,7 +1570,7 @@ The meta is `run_meta(["filings.edgar", "fetch"], gate, started, ended)` (sectio
 - The end of `p`, `div`, `br`, `tr`, `li`, `h1` to `h6` and `table` adds `"\n"`; the end of `td` and `th` adds `" "`.
 - Then section 3.2 applies.
 
-A document with no page break is an error, because its page numbers would mean nothing. Pages are numbered from 1 in document order. They are the split's numbers, not the printed page numbers, and the citation label says so.
+A document with no page break is an error (`split_html_pages` raises `ValueError`), because its page numbers would mean nothing. Pages are numbered from 1 in document order. They are the split's numbers, not the printed page numbers, and the citation label says so.
 
 **Corpus.** `edgar`. The doc_id is `EDGAR_{cik}_{accession}`. The form comes from the submissions JSON. The source URL is the document's URL.
 
@@ -1686,6 +1687,8 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 `filings/__init__.py`, `filings/hostrun.py`, `filings/backoff.py` and `filings/config.py` import only the standard library and each other (T10.11), so that they run on the GPU host without the project's environment.
 
+**Errors.** The package's own exceptions all subclass `RuntimeError`: `FreezeError` (`filings.freeze`), `PacketError` and `PreflightError` (`filings.hostrun`), `RetryAfterError` (`filings.backoff`) and `EdgarStopped` (`filings.edgar`). An exception raised because another was caught is raised `from` it, so that the original is its `__cause__`. Where a check of this document raises, it names the class; a row of TESTING that names a class expects that class or a subclass of it.
+
 ### 23.1 Modules
 
 **`filings.config`** (standard library only, with `tomllib`):
@@ -1715,7 +1718,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.textnorm`:** `clean_page_text(raw: str) -> str`; `norm_text(s: str) -> str`; `alnum_stream(s: str) -> str`; `shingles(s: str) -> set[tuple[str, ...]]` (3 words); `containment(part: set, whole: set) -> float`.
 
-**`filings.parse`:** `parse_pdf(path: Path) -> list[str]`, the clean text of each page; item i is page i + 1.
+**`filings.parse`:** `parse_pdf(path: Path) -> list[str]`, the clean text of each page; item i is page i + 1. It raises `RuntimeError` for a file that does not open or a page whose text call raises (section 3.1).
 
 **`filings.questions`:**
 
@@ -1729,7 +1732,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 - `window_bounds(n_tokens: int, size: int = 384, stride: int = 320) -> list[tuple[int, int]]`.
 - `Chunk`: `doc_id`, `page`, `index`, `text`, `start`, `end`, `n_tokens`, and the property `key`. `chunk_page(doc_id: str, page: int, text: str, tokenizer, size: int = 384, stride: int = 320) -> list[Chunk]`.
 - `chunk_key(doc_id: str, page: int, index: int) -> str`; `parse_chunk_key(key: str) -> tuple[str, int, int]`; `chunk_order(key: str) -> tuple[str, int, int]`.
-- `form_label(doc_type: str) -> str`; `header(company: str, form: str, doc_id: str, page: int) -> str`.
+- `form_label(doc_type: str) -> str`, which raises `ValueError` for a value other than the four of section 4; `header(company: str, form: str, doc_id: str, page: int) -> str`.
 - `embed_text(header: str, text: str, tokenizer, limit: int = 510) -> str` returns `header + "\n" + text`, and raises `ValueError` if that has more than `limit` tokens without special tokens (section 4).
 - A tokenizer is any object whose `encode(text, add_special_tokens=False)` returns an object with `.ids` and `.offsets`. T4.2 and T4.6 use fakes.
 
@@ -1775,7 +1778,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 - `request_body(run: dict, prompt: str) -> dict`: the bodies of section 10.1, from a vLLM run dict: `model`, the messages `[{"role": "system", "content": run["system"]}, {"role": "user", "content": prompt}]`, `temperature`, `top_p` only when it is not `None`, `max_tokens`, `seed`, `"stream": true` and `"stream_options": {"include_usage": true}`.
 - `StreamResult`: `text`, `finish_reason`, `prompt_tokens`, `completion_tokens`, `t_first_token`, `t_first_answer`, `t_end`, and `models` (the distinct `model` values of the chunks, in order). `read_stream(lines: Iterable[bytes], clock: Callable[[], float], reasoning: bool) -> StreamResult` reads the SSE lines of one completion and calls `clock()` once as each line arrives (T10.7).
-- `preflight(prompts: list[tuple[str, str]], run: dict, *, get_json, post_json) -> list[int]` makes the checks of section 10.1 and returns each prompt's token count. It raises `PreflightError`, naming the first prompt that fails.
+- `preflight(prompts: list[tuple[str, str]], run: dict, *, get_json, post_json) -> list[int]` makes the checks of section 10.1 and returns each prompt's token count. It raises `PreflightError` as section 10.1 says: naming `/v1/models` before any `/tokenize` request when the model is not served, and otherwise the first prompt that fails, `from` the `HTTPError` of a request that failed.
 - `run_requests(prompts: list[tuple[str, str]], run: dict, *, get_json, post_json, open_stream, clock, sleep, rand, stop_at: float | None = None, concurrency: int = 8) -> list[dict]` calls `preflight`, then sends the completions in prompt order with at most `concurrency` in flight (`run_setting` passes `run["concurrency"]`, which is 8), each through `call_with_backoff` with `classify=http_failure` and at most `run["max_attempts"]` attempts (3). It returns one row per prompt, in order: the record of section 10.1, a `status` (`answered`, `error` or `not_run`) and a `reason`. `filings.collect` makes an `answered` row whose visible answer is empty `no_answer` (section 10.1).
 - **The stop line in `run_requests`.** `stop_at` is a value of `clock`; `main` converts `--stop-at` (UTC) with one reading of each clock. `run_requests` compares `clock()` with `stop_at` before it sends each request and after each line it reads. Once `clock()` ≥ `stop_at`, it sends nothing more and closes the streams in flight; their rows, and the rows never sent, are `not_run` with the reason `stop_line` (T15.7).
 - The injected I/O: `get_json(path: str) -> dict` and `post_json(path: str, body: dict) -> dict` call `http://127.0.0.1:8000` and raise `urllib.error.HTTPError` for any status but 200; `open_stream(body: dict) -> Iterable[bytes]` gives the lines of a streamed `POST /v1/chat/completions`; `clock` is `time.monotonic`; `sleep` and `rand` are as in 23.4.
@@ -1844,7 +1847,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.backoff`** (standard library only): `Failure`; `RetryAfterError`; `retry_delay(attempt: int, u: float, base: float = 1.0, cap: float = 60.0) -> float`; `parse_retry_after(value: str, now: datetime) -> float | None`; `is_retryable_status(status: int) -> bool`; `http_failure(exc: BaseException) -> Failure`; `call_with_backoff(fn, *, max_attempts: int, classify, sleep, rand, now)`; `acall_with_backoff(fn, *, max_attempts: int, classify, sleep, rand, now)`. All as 23.4.
 
-**`filings.edgar`:** `user_agent_from_env(environ: Mapping[str, str] | None = None) -> str`, which raises if the variable is missing or empty; `check_window(now: datetime) -> None`, which raises `ValueError` inside the window of section 19; `decode_body(body: bytes, content_encoding: str | None) -> bytes`; `Fetched` (`url`, `body`, `size`, `sha256`, `content_encoding`, `fetched_utc`); `EdgarStopped`; `EdgarClient(user_agent: str, *, stop_file: Path, opener=urllib.request.urlopen, clock=time.monotonic, sleep=time.sleep, now=<the current UTC time>, rand=random.random)`, with `.get(url: str) -> Fetched` (section 19) and `.now`, the `now` it was given; `fetch_demo(client: EdgarClient, out_dir: Path, results: Path, *, gate: GateInfo | None = None) -> list[Fetched]`; `main(argv: list[str] | None = None, *, environ=None, opener=None, clock=None, sleep=None, now=None, rand=None, gate=None) -> int`; `split_html_pages(html: str) -> list[str]`.
+**`filings.edgar`:** `user_agent_from_env(environ: Mapping[str, str] | None = None) -> str`, which raises `ValueError` if the variable is missing or empty; `check_window(now: datetime) -> None`, which raises `ValueError` inside the window of section 19; `decode_body(body: bytes, content_encoding: str | None) -> bytes`; `Fetched` (`url`, `body`, `size`, `sha256`, `content_encoding`, `fetched_utc`); `EdgarStopped`; `EdgarClient(user_agent: str, *, stop_file: Path, opener=urllib.request.urlopen, clock=time.monotonic, sleep=time.sleep, now=<the current UTC time>, rand=random.random)`, with `.get(url: str) -> Fetched` (section 19) and `.now`, the `now` it was given; `fetch_demo(client: EdgarClient, out_dir: Path, results: Path, *, gate: GateInfo | None = None) -> list[Fetched]`; `main(argv: list[str] | None = None, *, environ=None, opener=None, clock=None, sleep=None, now=None, rand=None, gate=None) -> int`; `split_html_pages(html: str) -> list[str]`, which raises `ValueError` for a document with no page break.
 
 **`filings.mcp_server`:** the `MCPServer` instance `mcp`; the tools `search_filings`, `get_page` and `list_documents` of section 8, as module-level functions that the tests also call directly, and that raise `ToolError` for the errors of section 8; `Deps`, `configure(deps: Deps) -> None` and `default_deps(model_dir: Path = Path("models/bge-base-en-v1.5")) -> Deps` (section 8); `main(argv: list[str] | None = None) -> int`; `citation_url(corpus: str, doc_id: str, page: int, source_url: str) -> str`.
 
@@ -2083,7 +2086,7 @@ lock = "data/api.lock"
 `Failure(status: int | None, retry_after: str | None = None, network: bool = False)` describes one failed attempt. `call_with_backoff` calls `fn()`. When it raises, the helper calls `classify(exc)`, and:
 
 - retries if `network` is true or `is_retryable_status(status)`; any other failure re-raises the exception at once;
-- waits `parse_retry_after(retry_after, now())` when that gives a number, or else `retry_delay(attempt, rand())`. A `Retry-After` above 300 s raises `RetryAfterError` at once (T20.5);
+- waits `parse_retry_after(retry_after, now())` when that gives a number, or else `retry_delay(attempt, rand())`. A `Retry-After` above 300 s raises `RetryAfterError` at once, `from` the attempt's exception (T20.5);
 - re-raises the last exception after `max_attempts` attempts (T20.4).
 
 `sleep(seconds)`, `rand()` and `now()` are injected; the defaults are `time.sleep`, `random.random` and the current UTC time. The `async` form awaits `fn()` and `sleep`.
