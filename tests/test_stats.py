@@ -1,0 +1,398 @@
+"""TESTING section 13: statistics and the decision rule (SPEC 13, 23.1).
+
+Intervals of a difference are in points. Rows passed to `impute` and `failed_run` are
+(status, label) pairs: the statuses of SPEC 10.3, and an `ungraded` row is an `answered`
+row whose label is `ungraded` (SPEC 10.3, 11.1).
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy
+import pytest
+
+from filings.stats import (
+    FinalVerdict,
+    agreement_difference,
+    checker_labels,
+    failed_run,
+    final_verdict,
+    flips,
+    impute,
+    mcnemar_exact,
+    paired_bootstrap,
+    tango_interval,
+    verdict,
+    wilson,
+)
+
+Z = 1.959963984540054  # SPEC 13: the z of every 95 % interval
+
+
+def assert_within(actual, expected, tolerance: float) -> None:
+    actual = tuple(actual)
+    assert len(actual) == len(expected), f"{actual!r} != {expected!r}"
+    for got, want in zip(actual, expected, strict=True):
+        assert abs(got - want) <= tolerance, f"{actual!r} != {expected!r} within {tolerance}"
+
+
+# T13.1: wilson, tolerance 1e-12.
+@pytest.mark.parametrize(
+    ("k", "n", "expected"),
+    [
+        (120, 150, (0.7288586692020037, 0.8561591841771504)),
+        (0, 150, (0.0, 0.0249702443680766)),
+        (150, 150, (0.9750297556319235, 1.0)),
+        (75, 150, (0.42099012028854144, 0.5790098797114586)),
+        (9, 14, (0.38764423103907397, 0.8365526824644587)),
+    ],
+)
+def test_t13_1_wilson(k, n, expected):
+    assert_within(wilson(k, n), expected, 1e-12)
+
+
+# T13.2: mcnemar_exact, exact.
+@pytest.mark.parametrize(
+    ("b", "c", "expected"),
+    [
+        (10, 3, 0.09228515625),  # 189/2048
+        (0, 0, 1.0),
+        (5, 5, 1.0),
+        (0, 6, 0.03125),  # 1/32
+        (1, 9, 0.021484375),  # 11/512
+        (15, 10, 0.42435622215270996),  # 1779879/4194304
+    ],
+)
+def test_t13_2_mcnemar_exact(b, c, expected):
+    assert mcnemar_exact(b, c) == expected
+
+
+# T13.3: the paired bootstrap. a has 115 ones then 35 zeros (d = 3.33 points).
+A_ROWS = [1] * 100 + [1] * 15 + [0] * 10 + [0] * 25
+B_ROWS = [1] * 100 + [0] * 15 + [1] * 10 + [0] * 25
+
+
+def test_t13_3_paired_bootstrap():
+    result = paired_bootstrap(A_ROWS, B_ROWS, B=20000, seed=20261215)
+    assert_within(result, (-3.3333333333333335, 10.0), 1e-12)
+
+
+def test_t13_3_paired_bootstrap_of_equal_runs():
+    result = paired_bootstrap(A_ROWS, list(A_ROWS), B=20000, seed=20261215)
+    assert_within(result, (0.0, 0.0), 1e-12)
+
+
+def test_t13_3_numpy_stream():
+    """The generator of SPEC 13 gives the first row that T13.3 states."""
+    rng = numpy.random.Generator(numpy.random.PCG64(20261215))
+    idx = rng.integers(0, 150, size=(20000, 150))
+    assert idx[0, :5].tolist() == [52, 51, 77, 15, 128]
+
+
+# T13.4: verdict(bootstrap, tango), margin 10 points.
+@pytest.mark.parametrize(
+    ("bootstrap", "tango", "expected"),
+    [
+        # the data of T13.3 and T13.8
+        ((-3.3333333333333335, 10.0), (-3.38288931602496, 10.24695957241197), "passes"),
+        ((-3.3, 10.0), (-3.3, 10.0), "passes"),
+        ((-12.0, -10.5), (-12.0, -10.5), "inferior"),
+        ((-10.0, 5.0), (-10.0, 5.0), "inconclusive"),  # L is not above -10
+        ((-15.0, -10.0), (-15.0, -10.0), "inconclusive"),  # U is not below -10
+        ((-9.99, 0.0), (-9.99, 0.0), "passes"),
+        ((-9.0, 5.0), (-10.0, 5.0), "inconclusive"),  # Tango's L is not above -10
+        ((-10.0, 5.0), (-9.0, 5.0), "inconclusive"),  # the bootstrap's L is not above -10
+        ((-15.0, -10.5), (-15.0, -10.0), "inconclusive"),  # Tango's U is not below -10
+        ((-15.0, -10.0), (-15.0, -10.5), "inconclusive"),  # the bootstrap's U is not below -10
+    ],
+)
+def test_t13_4_verdict(bootstrap, tango, expected):
+    assert verdict(bootstrap, tango) == expected
+
+
+# T13.5: impute, in the main comparison. Side "a" is nemotron-off, side "b" haiku-1.
+RULES = ("primary", "favour_nemotron", "refusals_count")
+
+SIDE_A = [("answered", "correct"), ("answered", "incorrect"), ("error", None), ("no_answer", None)]
+SIDE_B = [("answered", "correct"), ("refused", None), ("not_run", None), ("answered", "declined")]
+
+
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [
+        ("primary", [1, 0, 0, 0]),
+        ("favour_nemotron", [1, 0, 1, 1]),
+        ("refusals_count", [1, 0, 0, 0]),  # as primary for nemotron-off rows
+    ],
+)
+def test_t13_5_impute_example_side_a(rule, expected):
+    values, counts = impute(SIDE_A, "a", rule)
+    assert list(values) == expected
+    assert counts == {"error": 1, "no_answer": 1}
+
+
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [
+        ("primary", [1, 1, 1, 0]),
+        ("favour_nemotron", [1, 0, 0, 0]),
+        ("refusals_count", [1, 0, 1, 0]),
+    ],
+)
+def test_t13_5_impute_example_side_b(rule, expected):
+    values, counts = impute(SIDE_B, "b", rule)
+    assert list(values) == expected
+    assert counts == {"refused": 1, "not_run": 1}
+
+
+def test_t13_5_impute_default_rule_is_primary():
+    for rows, side in ((SIDE_A, "a"), (SIDE_B, "b")):
+        values, counts = impute(rows, side)
+        primary_values, primary_counts = impute(rows, side, "primary")
+        assert list(values) == list(primary_values)
+        assert counts == primary_counts
+
+
+# Each row with no usable grade: (side, row, value under each rule of RULES, in order).
+IMPUTED_ROWS = [
+    ("a", ("error", None), (0, 1, 0)),
+    ("a", ("no_answer", None), (0, 1, 0)),
+    ("a", ("not_run", None), (0, 1, 0)),
+    ("a", ("answered", "ungraded"), (0, 1, 0)),
+    ("b", ("error", None), (1, 0, 1)),
+    ("b", ("not_run", None), (1, 0, 1)),
+    ("b", ("answered", "ungraded"), (1, 0, 1)),
+    ("b", ("refused", None), (1, 0, 0)),
+    ("b", ("no_answer", None), (1, 0, 0)),
+]
+
+
+@pytest.mark.parametrize("rule", RULES)
+@pytest.mark.parametrize(
+    ("side", "row", "by_rule"),
+    IMPUTED_ROWS,
+    ids=[f"{side}-{row[0]}-{row[1]}" for side, row, _ in IMPUTED_ROWS],
+)
+def test_t13_5_impute_each_kind_of_row(side, row, by_rule, rule):
+    values, counts = impute([row], side, rule)
+    assert list(values) == [by_rule[RULES.index(rule)]]
+    status = row[0]
+    if status != "answered":
+        # Counted by status. The key of an ungraded row is not stated (gap list).
+        assert counts == {status: 1}
+
+
+@pytest.mark.parametrize("rule", RULES)
+@pytest.mark.parametrize("side", ["a", "b"])
+def test_t13_5_impute_graded_rows(side, rule):
+    rows = [("answered", "correct"), ("answered", "incorrect"), ("answered", "declined")]
+    values, counts = impute(rows, side, rule)
+    assert list(values) == [1, 0, 0]
+    assert counts == {}
+
+
+def test_t13_6_flips():
+    assert flips([True, True, False, False], [True, False, True, False]) == 2
+
+
+# T13.7: failed_run on 150 rows; more than 5 error, not_run or ungraded rows fail the run.
+GOOD = ("answered", "correct")
+ERROR = ("error", None)
+NOT_RUN = ("not_run", None)
+UNGRADED = ("answered", "ungraded")
+FIVE_MIXED = [ERROR, ERROR, NOT_RUN, NOT_RUN, UNGRADED]
+
+
+def run_of_150(*rows):
+    return list(rows) + [GOOD] * (150 - len(rows))
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        (run_of_150(*FIVE_MIXED), False),
+        (run_of_150(*FIVE_MIXED, ERROR), True),
+        (run_of_150(*FIVE_MIXED, ("refused", None), ("no_answer", None)), False),
+        (run_of_150(*[ERROR] * 5), False),
+        (run_of_150(*[ERROR] * 6), True),
+        (run_of_150(*[NOT_RUN] * 5), False),
+        (run_of_150(*[NOT_RUN] * 6), True),
+        (run_of_150(*[UNGRADED] * 5), False),
+        (run_of_150(*[UNGRADED] * 6), True),
+    ],
+    ids=[
+        "five-mixed",
+        "six-mixed",
+        "five-plus-refused-and-no-answer",
+        "five-error",
+        "six-error",
+        "five-not-run",
+        "six-not-run",
+        "five-ungraded",
+        "six-ungraded",
+    ],
+)
+def test_t13_7_failed_run(rows, expected):
+    assert len(rows) == 150
+    assert failed_run(rows) is expected
+
+
+# T13.8: tango_interval(n10, n01, n=150) in points, tolerance 1e-9.
+TANGO = [
+    (15, 10, (-3.38288931602496, 10.24695957241197)),
+    (20, 35, (-19.59821995844900, -0.31683259632268)),
+    (0, 0, (-2.49702443680766, 2.49702443680766)),
+    (10, 25, (-17.89476096600437, -2.38257129762680)),
+]
+
+
+def tango_score(delta: float, n10: int, n01: int, n: int) -> float:
+    """Z(delta) of SPEC 13, with delta a fraction."""
+    k2 = 2 * n
+    k1 = -(n10 + n01) + delta * (2 * n - n10 + n01)
+    k0 = -n01 * delta * (1 - delta)
+    q = (math.sqrt(k1 * k1 - 4 * k2 * k0) - k1) / (2 * k2)
+    return (n10 - n01 - n * delta) / math.sqrt(n * (2 * q + delta * (1 - delta)))
+
+
+@pytest.mark.parametrize(("n10", "n01", "expected"), TANGO)
+def test_t13_8_tango_interval(n10, n01, expected):
+    assert_within(tango_interval(n10, n01, n=150), expected, 1e-9)
+
+
+def test_t13_8_tango_interval_without_discordant_pairs():
+    bound = 100 * Z**2 / (150 + Z**2)  # +-100 z^2 / (150 + z^2)
+    assert_within(tango_interval(0, 0, n=150), (-bound, bound), 1e-9)
+
+
+@pytest.mark.parametrize(("n10", "n01", "expected"), TANGO)
+def test_t13_8_score_at_each_bound(n10, n01, expected):
+    low, high = tango_interval(n10, n01, n=150)
+    assert abs(tango_score(low / 100, n10, n01, 150) - Z) <= 1e-9
+    assert abs(tango_score(high / 100, n10, n01, 150) + Z) <= 1e-9
+
+
+# T13.9: final_verdict. Each check's (d, L, U) in points comes from T13.11; None: no items.
+CHECK_45_50 = (-8.03921568627451, -19.5135024757651, 2.03891061881234)
+CHECK_40_47 = (-12.156862745098039, -26.0326455663488, 1.63587059816530)
+CHECK_14_20 = (-28.5714285714286, -50.2217968009376, -4.46477505665562)
+CHECK_20_14 = (28.5714285714286, 4.46477505665562, 50.2217968009376)
+CHECK_17_19 = (-9.52380952380952, -31.5748727914623, 12.9593065633277)
+
+FINAL_VERDICTS = [
+    ("passes", "passes", (5, 0), (CHECK_45_50, CHECK_17_19), True, ("passes", False, ())),
+    ("passes", "passes", (6, 0), (CHECK_45_50, CHECK_17_19), True, ("no verdict", False, ())),
+    # nothing is disclosed with no verdict
+    ("passes", "passes", (0, 6), (CHECK_40_47, None), False, ("no verdict", False, ())),
+    # |d| is more than 10 points, but the interval includes 0
+    (
+        "passes",
+        "passes",
+        (0, 0),
+        (CHECK_40_47, None),
+        False,
+        ("passes", True, ("numeric_checker",)),
+    ),
+    (
+        "passes",
+        "passes",
+        (0, 0),
+        (CHECK_45_50, CHECK_14_20),
+        True,
+        ("inconclusive (grader)", False, ()),
+    ),
+    (
+        "passes",
+        "passes",
+        (0, 0),
+        (CHECK_40_47, CHECK_14_20),
+        True,
+        ("inconclusive (grader)", False, ("numeric_checker",)),
+    ),
+    # never provisional
+    (
+        "passes",
+        "passes",
+        (0, 0),
+        (CHECK_20_14, None),
+        False,
+        ("inconclusive (grader)", False, ()),
+    ),
+    # an interval that ends at 0 includes it
+    (
+        "passes",
+        "passes",
+        (0, 0),
+        ((-15.0, -30.0, 0.0), (15.0, 0.0, 30.0)),
+        True,
+        ("passes", False, ("numeric_checker", "blind")),
+    ),
+    ("inferior", "inferior", (0, 0), (CHECK_45_50, None), False, ("inferior", True, ())),
+    ("inferior", "inconclusive", (0, 0), (CHECK_45_50, None), False, ("inconclusive", True, ())),
+    (
+        "inferior",
+        "inconclusive",
+        (0, 0),
+        (CHECK_45_50, CHECK_17_19),
+        True,
+        ("inconclusive", False, ()),
+    ),
+    ("inferior", "passes", (0, 0), (CHECK_45_50, CHECK_17_19), True, ("inconclusive", False, ())),
+    # only the primary verdict can give passes
+    (
+        "inconclusive",
+        "passes",
+        (0, 0),
+        (CHECK_45_50, CHECK_17_19),
+        True,
+        ("inconclusive", False, ()),
+    ),
+    # this rule comes first
+    ("passes", "passes", (6, 0), (CHECK_20_14, None), False, ("no verdict", False, ())),
+]
+
+
+@pytest.mark.parametrize(
+    ("primary", "favouring", "failed", "agreement", "blind_labels", "expected"),
+    FINAL_VERDICTS,
+    ids=[f"row{i}" for i in range(1, len(FINAL_VERDICTS) + 1)],
+)
+def test_t13_9_final_verdict(primary, favouring, failed, agreement, blind_labels, expected):
+    result = final_verdict(
+        primary=primary,
+        favouring_nemotron=favouring,
+        failed=failed,
+        agreement=agreement,
+        blind_labels=blind_labels,
+    )
+    assert result == FinalVerdict(*expected)
+
+
+def test_t13_10_checker_labels():
+    grader = {"q1": "correct", "q2": "incorrect", "q3": "correct", "q4": "declined"}
+    checker = {"q1": "incorrect", "q2": "unparsed", "q3": "correct"}
+    assert checker_labels(grader, checker) == {
+        "q1": "incorrect",
+        "q2": "incorrect",
+        "q3": "correct",
+        "q4": "declined",
+    }
+
+
+# T13.11: agreement_difference(k_a, n_a, k_b, n_b), the grader rule, tolerance 1e-9.
+AGREEMENT = [
+    (45, 50, 50, 51, CHECK_45_50, False),
+    (40, 50, 47, 51, CHECK_40_47, False),  # includes 0, though |d| is more than 10
+    (14, 21, 20, 21, CHECK_14_20, True),
+    (20, 21, 14, 21, CHECK_20_14, True),
+    (17, 21, 19, 21, CHECK_17_19, False),
+]
+
+
+@pytest.mark.parametrize(("k_a", "n_a", "k_b", "n_b", "expected", "excludes_zero"), AGREEMENT)
+def test_t13_11_agreement_difference(k_a, n_a, k_b, n_b, expected, excludes_zero):
+    d, low, high = agreement_difference(k_a, n_a, k_b, n_b)
+    assert_within((d, low, high), expected, 1e-9)
+    assert abs(d - 100 * (k_a / n_a - k_b / n_b)) <= 1e-9
+    assert (low > 0 or high < 0) is excludes_zero
