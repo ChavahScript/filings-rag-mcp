@@ -459,6 +459,21 @@ Why these values:
 
 With reasoning on, the system message is `/think`, with `"temperature": 0.6, "top_p": 0.95, "max_tokens": 16384, "seed": 0`. NVIDIA's model card recommends greedy decoding without reasoning, and temperature 0.6, top_p 0.95 and at least 1,024 new tokens with it.
 
+**The stream.** The answer comes as server-sent events in the OpenAI-compatible form: each event is one line `data: <JSON>` followed by an empty line, and the last is `data: [DONE]`. One line of each kind, with made-up values:
+
+```text
+data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765800000,"model":"nemotron-fp8","choices":[{"index":0,"delta":{"content":"Fi"},"logprobs":null,"finish_reason":null}]}
+
+data: {"id":"chatcmpl-1","object":"chat.completion.chunk","created":1765800000,"model":"nemotron-fp8","choices":[],"usage":{"prompt_tokens":900,"total_tokens":904,"completion_tokens":4}}
+
+data: [DONE]
+```
+
+- **A content chunk.** The client reads `model`, `choices[0].delta.content` (a string, which may be empty) and `choices[0].finish_reason`, which is `null` except in the chunk that ends the completion, where it is `stop` or `length`.
+- **The usage chunk** comes after the last content chunk, because the request sets `stream_options.include_usage`. Its `choices` is empty, and its `usage` gives `prompt_tokens` and `completion_tokens`.
+- **`data: [DONE]`** ends the stream. The client skips the empty lines, and ignores the keys it does not read.
+- CHECK: these forms. They follow vLLM's OpenAI-compatible protocol, but they were not read in the pinned source. M5 confirms them on the host, against the server's streams (T10.13) and against `vllm/entrypoints/openai/chat_completion/protocol.py`, `serving.py` and `stream_processor.py` of the installed vLLM 0.35.0.
+
 **Chat template.** The checkpoint's own (`tokenizer_config.json`, SHA-256 `f424a7be664368d5f9d775e8f89cfb023a9a826ad4e1a8be5fb0421a32f4c679`):
 
 - A system message of `/think` or `/no_think` sets the mode and is removed from the text.
