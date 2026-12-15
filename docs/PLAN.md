@@ -107,7 +107,7 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 
 ## M13. EDGAR and MCP demo (SPEC 8, 19)
 
-- **Needs:** the owner's to-do 2, and a date outside 2027-01-10 to 2027-01-18 (New York time).
+- **Needs:** the owner's to-do 2, and a time outside 2027-01-10 00:00 UTC to 2027-01-19 00:00 New York time (SPEC 19).
 - **Steps:**
   1. Make the 6 requests.
   2. Ingest them as corpus `edgar`.

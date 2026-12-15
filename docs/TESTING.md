@@ -48,9 +48,36 @@ Run:
 |---|---|---|
 | T1.1 (data) | the FinanceBench file | SHA-256 `7a1c81789e0fd2f1c37057a7ec0097756d726b05e7228e68e57db8e18c54fd0b`; 150 rows; `doc_type` counts `10k` 112, `10q` 15, `8k` 9, `Earnings` 14; `question_type` counts 50, 50, 50; 84 documents; 32 companies; 189 evidence items; questions with 1, 2 and 3 evidence items: 115, 31, 4; every evidence item's `doc_name` equals its question's |
 | T1.2 (data) | `shasum -a 256 -c pins/financebench.sha256` | 85 files OK |
-| T1.3 | `gold_pages` of a handmade question on document `D` with `evidence_page_num` values 0, 41, 41 | `[("D", 1), ("D", 42), ("D", 42)]` |
+| T1.3 | `load_questions` on a handmade one-row question file on document `D` with `evidence_page_num` values 0, 41, 41 | `gold_pages` is `(("D", 1), ("D", 42), ("D", 42))` |
 | T1.4 (model) | the model files | `onnx/model.onnx` SHA-256 `9bc579acdba21c253c62a9bf866891355a63ffa3442b52c8a37d75b2ccb91848`; every file equals `pins/bge-base-en-v1.5.sha256` |
 | T1.5 | `question_list_sha256` | `["a", "b"]` gives `911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2`; (data) the 150 ids give `9c71ec1c9d45ac47ad626fc65c01cfe69ef995d44de380b252be72c389c17693` |
+| T1.6 | `load_dev_questions` on a handmade development file with one item on `APPLE_2022_10K` whose evidence is on pages 1 and 2, and `dev/documents.json` as SPEC 21 | `gold_pages` is `(("APPLE_2022_10K", 1), ("APPLE_2022_10K", 2))`, the pages unchanged; `company` is `Apple`; `page_recall([("APPLE_2022_10K", 1)], gold_pages, 1)` is 0.5 |
+
+## 2. Machines, services and ports (SPEC 2)
+
+| # | Check | Pass |
+|---|---|---|
+| T2.1 | `check_dsn` | see below |
+| T2.2 | `connect` with a DSN that `check_dsn` refuses, and a fake `psycopg.connect` | raises; the fake records no call |
+| T2.3 | the text of `scripts/db.sh` | publishes only `127.0.0.1:5435:5432`; names only the container `filings-rag-pg` and the volume `filings-rag-pgdata`; pins the image by digest; contains no `docker rm`, `docker volume rm`, `prune` or `--force` |
+
+T2.1, `check_dsn` (with an empty environment unless one is given):
+
+| DSN | Result |
+|---|---|
+| `host=127.0.0.1 port=5435 dbname=filings user=filings` | accepted |
+| `host=localhost port=5435 dbname=filings user=filings` | accepted |
+| `postgresql://filings@127.0.0.1:5435/filings` | accepted |
+| `host=127.0.0.1 port=5432 dbname=filings user=filings` | refused: port |
+| `postgresql://filings@127.0.0.1/filings` | refused: no port |
+| `host=10.0.0.5 port=5435 dbname=filings user=filings` | refused: host |
+| `dbname=filings user=filings` | refused: no host |
+| `host=/tmp port=5435 dbname=filings` | refused: a socket path |
+| `host=127.0.0.1,localhost port=5435,5435 dbname=filings` | refused: more than one host |
+| `host=localhost hostaddr=10.0.0.5 port=5435 dbname=filings` | refused: `hostaddr` |
+| `service=filings` | refused |
+| the default DSN, with `PGHOSTADDR=10.0.0.5` in the environment | refused |
+| the default DSN, with `PGSERVICE=filings` in the environment | refused |
 
 ## 3. Parsing and text (SPEC 3)
 
@@ -201,18 +228,35 @@ Question: What was revenue? {passages}
 | # | Check | Pass |
 |---|---|---|
 | T10.1 | `answer_request("claude-haiku-5-5", "medium", "P")` | exactly `{"model": "claude-haiku-5-5", "max_tokens": 16384, "thinking": {"type": "adaptive"}, "output_config": {"effort": "medium"}, "messages": [{"role": "user", "content": "P"}]}`, so no `system`, `temperature`, `top_p`, `top_k`, `fallbacks`, `betas`, `cache_control` or `tools` |
-| T10.2 | `consume_stream` on fake events: message start (input 100) at 0.4 s; a thinking block with empty text; a text block whose deltas are `"  "` at 2.0 s and `"Answer"` at 2.5 s; message delta (`end_turn`, output 50); stop at 3.0 s; sent at 0.0 s | TTFA 2.5, total 3.0, visible answer `"Answer"`, usage 100 and 50 |
+| T10.2 | `consume_stream(events, 0.0, "claude-haiku-5-5")` on the fake raw events below | status `answered`; TTFA 2.5, total 3.0; visible answer `"Answer"`; usage 100 and 50; refusal category `None` |
 | T10.3 | stop reason `refusal` with a `stop_details` category | status `refused` with the category; not queued for grading |
 | T10.4 | stop reason `max_tokens` | flag `truncated`; queued for grading |
 | T10.5 | a fake stream that raises a 529 `APIStatusError` after one text delta, then succeeds; and one that returns 400 | attempts 2, and the partial text is not in the answer; the 400: attempts 1, outcome `error` |
 | T10.6 | `request_body` for `nemotron-off` and `nemotron-on` | exactly the two bodies of SPEC 10.1 |
 | T10.7 | `read_stream` on handmade SSE lines | see below |
-| T10.8 | `visible_answer` | `("abc</think>\n\nAnswer", True)` → `"Answer"`; `("x</think>y</think> z", True)` → `"z"`; `("no tag", True)` → `None`; `("plain answer ", False)` → `"plain answer"`; `("a</think>b", False)` → `"b"` |
+| T10.8 | `visible_answer` | `("abc</think>\n\nAnswer", True)` → `"Answer"`; `("x</think>y</think> z", True)` → `"z"`; `("no tag", True)` → `None`; `("plain answer ", False)` → `"plain answer"`; `("a</think>b", False)` → `"b"`; `("abc</think>  \n", True)` → `None`; `("   ", False)` → `None` |
 | T10.9 | `final_answer` and `is_declined` | see below |
 | T10.10 | `citations` | `("See [P1] and [P3][P12].", 10)` → `([1, 3], 1)`; `("[P2, P5] and [P5]", 10)` → `([2, 5], 0)`; `("[P1;P3]", 3)` → `([1, 3], 0)`; `("[p1] [P 1] [1]", 5)` → `([], 0)` |
 | T10.11 | imports of `filings/__init__.py`, `filings/hostrun.py` and `filings/backoff.py` (AST) | only modules in `sys.stdlib_module_names`, apart from each other |
 | T10.12 | the preflight against the fake server below | see below |
 | T10.13 (gpu) | on the host with the server up: 2 development prompts per mode | `/tokenize` answers in the format of SPEC 10.1 for all 4; both modes parse; reasoning on contains `</think>`; the start-up log reports a maximum concurrency of at least 8 at 32,768 tokens |
+| T10.14 | `consume_stream`, framed as T10.2, with text block 0 (deltas `"  The total"`, `" is 5. "`), a thinking block 1, and text block 2 (deltas `"Final answer: 5"`, `"\n"`) | visible answer `"The total is 5. Final answer: 5"`: the texts joined with `""`, then stripped |
+| T10.15 | `consume_stream`, framed as T10.2, with a refusal in the middle of the stream: a `text_delta` `"Partial answer"` in a text block at 1.0, then a `message_delta` with `stop_reason` `"refusal"` and `stop_details` `SimpleNamespace(type="refusal", category="cyber", explanation=None)`; the same with `stop_details` `None`; and with a `category` of `None` | status `refused`, no visible answer (`None`), not queued for grading; the category is `"cyber"`, then `None`, then `None` |
+| T10.16 | `answer_one` for `claude-haiku-5-5` with a fake client whose stream starts with a `message.model` of `"claude-sonnet-5-5"`; of `"claude-haiku-5-5-20261001"`; of `"claude-haiku-5-5-latest"`. And `run_requests` with a fake stream whose second chunk has `"model": "other"` | `error` with the reason `model_mismatch`, after 1 attempt; `answered`; `error`, `model_mismatch`. The `run_requests` row is `error`, `model_mismatch`, after 1 attempt |
+| T10.17 | `consume_stream`, framed as T10.2, with a thinking block only, then `stop_reason` `"max_tokens"` | status `no_answer`, flagged `truncated`, not queued for grading |
+
+T10.2, the fake raw events, each a (time, event) pair. The events are `types.SimpleNamespace` objects with the SDK's attribute names (SPEC 10.2):
+
+1. 0.4: `message_start`, with `message.id` `"msg_1"`, `message.model` `"claude-haiku-5-5"`, and `message.usage` with `input_tokens` 100 and the cache fields 0;
+2. 0.5: `content_block_start`, index 0, `content_block.type` `"thinking"`;
+3. 0.6: `content_block_delta`, index 0, a `thinking_delta` with empty text;
+4. 1.9: `content_block_stop`, index 0;
+5. 1.95: `content_block_start`, index 1, `content_block.type` `"text"`;
+6. 2.0: `content_block_delta`, index 1, `text_delta` `"  "`;
+7. 2.5: `content_block_delta`, index 1, `text_delta` `"Answer"`;
+8. 2.6: `content_block_stop`, index 1;
+9. 2.9: `message_delta`, `delta.stop_reason` `"end_turn"`, `delta.stop_details` `None`, `usage.output_tokens` 50;
+10. 3.0: `message_stop`.
 
 T10.7, `read_stream` (times are the arrival times of the lines):
 
@@ -532,9 +576,10 @@ The ledger, budget and lock are tested on temporary files; the Claude client is 
 | T19.3 | 5 requests with a fake clock | the starts are at least 0.5 s apart |
 | T19.4 | a 403 | no retry; `STOP-403` written; a request 9 min 59 s later raises without calling the opener; one 10 min later is sent |
 | T19.5 | 429 with `Retry-After: 3`, then 200; 500 then 200; 404 | sleeps 3 and retries; retries with the jittered delay; 404 is not retried |
-| T19.6 | `check_window` (instants in UTC) | 2027-01-10T04:59:59Z allowed (9 January in New York); 2027-01-10T05:00:00Z refused; 2027-01-19T04:59:59Z refused; 2027-01-19T05:00:00Z allowed |
+| T19.6 | `check_window` (instants in UTC) | 2027-01-09T23:59:59Z allowed; 2027-01-10T00:00:00Z refused (10 January in UTC, 9 January in New York); 2027-01-10T04:59:59Z refused; 2027-01-19T00:00:00Z refused (19 January in UTC, 18 January in New York); 2027-01-19T04:59:59Z refused; 2027-01-19T05:00:00Z allowed |
 | T19.7 | `split_html_pages` on the fixture below | `["Page one text.", "Page two text.\na b", "Page three."]`; a document with no page break raises |
 | T19.8 | the network guard | `socket.create_connection(("example.com", 80))` and `socket.create_connection(("192.0.2.1", 80))` (a documentation address, RFC 5737) inside a test fail with the guard's error; a connection to a listening socket on 127.0.0.1 in the same test works; a test marked `api` in a run with `-m "api or db"` still has the guard |
+| T19.9 | a fake response with `Content-Encoding: gzip` and the body `gzip.compress(b"<html>a</html>")`; one with `deflate` and `zlib.compress` of the same bytes; one with `br` | the stored file is `<html>a</html>`; the recorded size is 14 and the SHA-256 is that of the 14 decompressed bytes; the encoding is recorded; `br` raises |
 
 T19.7 fixture:
 
@@ -622,3 +667,7 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | P19 | the stratified draw does not leave out the ids drawn as discordant | T11.7 |
 | P20 | the gate ignores untracked files | T14.3 |
 | P21 | the budget reserves a request only after sending it | T15.4 |
+| P22 | the DSN guard accepts port 5432 | T2.1 |
+| P23 | the EDGAR window checks only the New York date | T19.6 |
+| P24 | the development loader adds 1 to the pages | T1.6 |
+| P25 | a refusal keeps the text streamed before it | T10.15 |

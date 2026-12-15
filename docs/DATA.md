@@ -267,7 +267,7 @@ No filing has been fetched. The demo makes 6 requests (a submissions JSON and th
 
 - at most 2 requests a second;
 - a stop of at least 10 minutes after any 403;
-- never between 2027-01-10 and 2027-01-18 (New York time).
+- never from 2027-01-10 00:00 UTC to 2027-01-19 00:00 New York time (SPEC 19).
 
 The URLs, sizes and SHA-256 go to `results/edgar-demo.json`. The documents stay in `data/edgar/`.
 

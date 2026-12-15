@@ -28,7 +28,7 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
   - package installs;
   - the downloads of `docs/DATA.md`;
   - Anthropic API calls through `filings.run_claude` and `filings.grade`, within the budget the owner approved (`--budget-usd`);
-  - SEC requests only through `filings.edgar`: at most 2 a second, a stop of at least 10 minutes after any 403 with no way around it, and none between 2027-01-10 and 2027-01-18 (New York time).
+  - SEC requests only through `filings.edgar`: at most 2 a second, a stop of at least 10 minutes after any 403 with no way around it, and none from 2027-01-10 00:00 UTC to 2027-01-19 00:00 New York time (SPEC 19).
 
   Nothing else: no scanning, no tunnels, no port published except on 127.0.0.1.
 - **Downloads are untrusted.** They stay in `data/` or `models/`, and nothing is run from there. Python that reads them runs from the repository root.
@@ -40,7 +40,7 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
 - **Docker Desktop** is started by the owner. If it is not running, say so and stop.
 - **Stop what you start**: servers, containers, background jobs.
 - **One heavy step at a time.** ONNX Runtime uses 4 threads.
-- **Python.** Use `uv run` (the project's environment) or `uv run --no-project --python 3.13`, never the Homebrew `python3`.
+- **Python.** Use `uv run` (the project's environment) or `uv run --no-project --python 3.13`, never the Homebrew `python3`. This holds for this repository's code everywhere, the GPU host included, where it runs as `uv run --no-project --python 3.13 …` (SPEC 16). The vLLM server is the one exception: it runs from the host's own pinned environment (SPEC 10.1), which `config/freeze.json` records.
 
 ## 4. The GPU host
 

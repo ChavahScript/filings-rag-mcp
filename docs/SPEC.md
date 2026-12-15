@@ -5,7 +5,7 @@
 Conventions:
 
 - Section numbers never change. A later change is an amendment, appended to its section with its date and the reason.
-- `[X]` is a number not measured yet. `CHECK:` is a fact to confirm on the machine before the freeze (section 14).
+- `[X]` is a number not measured yet, or a planning assumption until it is measured. `CHECK:` is a fact to confirm on the machine before the freeze (section 14). The exception is the EDGAR demo (section 19): it is not evaluated, its requests need the owner's `SEC_USER_AGENT`, and its CHECK is settled when it runs (PLAN M13).
 - Pages are physical pages counted from 1: the first page of a file is page 1.
 - "Chunk order" (section 4) breaks every tie in this document.
 
@@ -115,6 +115,12 @@ Heavy steps use at most 4 threads. One heavy step runs at a time.
 
 Authentication is `trust`. The database holds only public filings and listens only on the loopback address, so there is no secret to keep. The default DSN is `host=127.0.0.1 port=5435 dbname=filings user=filings`, and the environment variable `FILINGS_DSN` overrides it. Nothing else on the Mac is used or changed: no other port (5432 included), container, image or volume.
 
+**DSN guard.** Before any connection, `filings.db.check_dsn` parses the DSN with `psycopg.conninfo.conninfo_to_dict` and raises, naming the field, unless:
+
+- `host` is exactly `127.0.0.1` or `localhost`: one host, not a list and not a socket path;
+- `port` is exactly `5435`;
+- neither `hostaddr` nor `service` is set, in the DSN or in the environment (`PGHOSTADDR`, `PGSERVICE`), since libpq would use them to pick the server.
+
 `scripts/db.sh` holds the exact commands:
 
 - `start` creates the container if it does not exist and starts it;
@@ -148,6 +154,8 @@ The parser is pypdfium2 5.15.2 (PDFium).
 - A file that does not open, or a page whose text call raises, is an error. There is no fallback parser and no skipped page.
 
 FinanceBench's `evidence_page_num` is 0-based, so **gold page = `evidence_page_num` + 1**. The check behind this is in [DATA.md](DATA.md#page-numbering).
+
+The 1 is added once, by `filings.questions.load_questions`, when it reads the FinanceBench file into `Question.gold_pages`. The development set stores pages counted from 1 (section 21), and `load_dev_questions` keeps them as they are. Everything after the loaders uses `Question.gold_pages`, which is always 1-based.
 
 ### 3.2 Clean page text
 
@@ -400,7 +408,9 @@ With reasoning on, the system message is `/think`, with `"temperature": 0.6, "to
 
 - If there is no `</think>` and reasoning is off, it is the whole completion, stripped.
 - If there is no `</think>` and reasoning is on, there is no answer: the row is `no_answer`, counts as not correct, and is not graded.
+- A visible answer that is empty after stripping also makes the row `no_answer`.
 - `finish_reason` `length` flags the row `truncated`; it is still graded if it has a visible answer.
+- The `model` of every streamed chunk must be `nemotron-fp8`. Otherwise the row is `error`, with the reason `model_mismatch`, and it is not retried.
 
 **Client.** `filings/hostrun.py` imports only the standard library. It runs on the GPU host from `~/work/filings-rag-mcp`; the repository and `data/runs/<setting>/` (`prompts.jsonl` and `packet.json`) are copied there with rsync.
 
@@ -434,17 +444,20 @@ With reasoning on, the system message is `/think`, with `"temperature": 0.6, "to
 
 **Client.** SDK `anthropic` 2.21.0, as `AsyncAnthropic(max_retries=0)`. Retries are the project's own (section 20), at most 6 attempts per request. The SDK finds the credentials itself: an `ant auth login` profile or `ANTHROPIC_API_KEY`. The code never reads, prints or stores them.
 
-**Request**, streamed:
+**Request**, streamed as raw events. The body is `answer_request(model, "medium", prompt)`:
 
 ```python
-async with client.messages.stream(
-    model="claude-haiku-5-5",  # "claude-sonnet-5-5" for sonnet
-    max_tokens=16384,
-    thinking={"type": "adaptive"},
-    output_config={"effort": "medium"},
-    messages=[{"role": "user", "content": prompt}],
-) as stream:
-    ...
+body = {
+    "model": "claude-haiku-5-5",  # "claude-sonnet-5-5" for sonnet
+    "max_tokens": 16384,
+    "thinking": {"type": "adaptive"},
+    "output_config": {"effort": "medium"},
+    "messages": [{"role": "user", "content": prompt}],
+}
+sent = clock()
+stream = await client.messages.create(**body, stream=True)
+events = [(clock(), event) async for event in stream]
+result = consume_stream(events, sent, body["model"])
 ```
 
 Left out:
@@ -457,16 +470,28 @@ Left out:
 
 8 requests are in flight. `haiku-2` starts after `haiku-1` ends.
 
-**Times.** The send time; the first answer token, which is the first `content_block_delta` with a `text_delta` holding non-whitespace text (thinking blocks come first and their text is not displayed); and the end, when the final message arrives.
+**Events.** `consume_stream` reads the raw events by their `type`, and ignores any other type:
 
-**Recorded:** response id, model, `stop_reason`, `stop_details`, usage (input, output, cache creation, cache read), the visible answer (the text blocks joined), and the attempts. Thinking tokens are billed as output and included in `usage.output_tokens`.
+- `message_start`: `message.id`, `message.model`, and `message.usage` (`input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`, and `cache_creation.ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens` when present);
+- `content_block_start`: `index` and `content_block.type` (`thinking`, `redacted_thinking` or `text`);
+- `content_block_delta`: `index` and `delta`; only a `delta.type` of `text_delta`, in a block of type `text`, adds `delta.text` to the visible answer;
+- `message_delta`: `delta.stop_reason`, `delta.stop_details` (`None`, or an object with `category`, which may be `None`), and `usage.output_tokens`, the total so far;
+- `message_stop`: the end.
 
-**Outcomes:**
+**Times.** The send time; the first answer token, which is the arrival of the first `text_delta` after which the visible text so far holds a non-whitespace character (thinking blocks come first and their text is not displayed); and the end, the arrival of `message_stop`.
 
-- `stop_reason == "refusal"`: the row is `refused`, with the category from `stop_details`, and is not sent to the grader.
-- `stop_reason == "max_tokens"`: the row is flagged `truncated` and graded as it is.
-- An error after the last attempt: the row is `error` and counts as not correct.
-- Nonzero cache tokens: the row is flagged and priced as in section 1.
+**Visible answer.** The `delta.text` values of the `text` blocks, in order, joined with `""` and then stripped.
+
+**Recorded:** response id, model, `stop_reason`, the refusal category, usage (input, output, cache creation by duration, cache read), the visible answer, and the attempts. Thinking tokens are billed as output and included in `usage.output_tokens`.
+
+**Outcomes**, in this order:
+
+1. `stop_reason == "refusal"`, at the start or in the middle of the stream: the row is `refused` and keeps no visible answer; any text already streamed is thrown away. The category is `stop_details.category`, or `None` when `stop_details` or its category is absent. The row is not sent to the grader.
+2. A `message.model` that is neither the requested id nor that id followed by a date, `-YYYYMMDD`: the row is `error`, with the reason `model_mismatch`, and it is not retried. CHECK: which of the two forms the API returns (PLAN M5).
+3. An empty visible answer: the row is `no_answer`, flagged `truncated` if `stop_reason` is `max_tokens` (the tokens ran out while thinking).
+4. `stop_reason == "max_tokens"` with a visible answer: the row is `answered`, flagged `truncated`, and graded as it is.
+5. An error after the last attempt: the row is `error`.
+6. Nonzero cache tokens: the row is flagged `cache` and priced as in section 1.
 
 ### 10.3 Reading an answer (all engines)
 
@@ -651,7 +676,7 @@ It is reported overall; per document type (`10k` 112, `10q` 15, `8k` 9, `Earning
 
 Retrieval is reported per setting; the engines do not change it.
 
-- **Gold pages** of a question: (`doc_name`, `evidence_page_num` + 1) for each evidence item, duplicates kept. Two questions have two items on one page.
+- **Gold pages** of a question: `Question.gold_pages`, one (document, page) per evidence item, duplicates kept (section 3.1). For FinanceBench that is (`doc_name`, `evidence_page_num` + 1); two questions have two items on one page.
 - **Retrieved pages** of a ranked chunk list: (`doc_id`, page) of each chunk, in rank order.
 - **Page recall@k** of a question: the number of evidence items whose page is among the first k retrieved chunks, divided by the number of evidence items. It is reported as the mean over the 150 questions, for k = 1, 3, 5 and 10, for the fused list and for the vector and full-text lists alone.
 - **MRR@10:** the mean over questions of 1 / (rank of the first of the first 10 chunks that lies on a gold page), or 0 if none does.
@@ -1094,7 +1119,7 @@ The passage texts in these three files are short quotations from public filings,
 - 429 and 5xx are retried by section 20, honouring `Retry-After`.
 - 400, 401 and 404 are never retried.
 
-**Date window.** The client sends no request while the date in America/New_York is between 2027-01-10 and 2027-01-18, both included.
+**Date window.** The client sends no request while the UTC date or the America/New_York date falls between 2027-01-10 and 2027-01-18, both included. That is from 2027-01-10 00:00 UTC to 2027-01-19 00:00 in New York (05:00 UTC).
 
 **Requests.**
 
@@ -1103,7 +1128,7 @@ The passage texts in these three files are short quotations from public filings,
 
 The demo covers three companies with older filings in FinanceBench, so a newer filing sits next to the evaluated ones: 3M (CIK 66740), PepsiCo (CIK 77476) and Verizon (CIK 732712). That is 2 requests each, 6 in all. CHECK: the names and CIKs against the submissions JSON when it is fetched.
 
-**Storage.** Responses go to `data/edgar/` (git-ignored). `results/edgar-demo.json` records each URL, the fetch time, the size and the SHA-256, but never the user agent.
+**Storage.** A response with `Content-Encoding: gzip` or `deflate` is decompressed as soon as it is read (with `gzip.decompress` or `zlib.decompress`), because `urllib` does not do it; any other encoding is an error. The decompressed body is what is stored in `data/edgar/` (git-ignored), measured and hashed. `results/edgar-demo.json` records each URL, the fetch time, the `Content-Encoding` received, and the size and SHA-256 of the decompressed body, but never the user agent.
 
 **Pages.** The primary document (HTML or inline XBRL) is split at CSS page breaks:
 
@@ -1149,7 +1174,18 @@ A document with no page break is an error, because its page numbers would mean n
 
 ## 21. Development set
 
-**Documents.** 6 files from the same PDF commit, of companies that are not among FinanceBench's 32: `APPLE_2022_10K`, `MCDONALDS_2022_10K`, `ORACLE_2023_10K`, `SALESFORCE_2023_10K`, `EBAY_2023Q2_10Q` and `INTEL_2023Q1_EARNINGS`. Sizes and git blobs are in DATA.md.
+**Documents.** 6 files from the same PDF commit, of companies that are not among FinanceBench's 32. Sizes and git blobs are in DATA.md. `dev/documents.json`, written at data prep, gives the fields that FinanceBench's rows give for its own documents:
+
+| `doc_id` | `company` | `doc_type` |
+|---|---|---|
+| `APPLE_2022_10K` | Apple | `10k` |
+| `MCDONALDS_2022_10K` | McDonald's | `10k` |
+| `ORACLE_2023_10K` | Oracle | `10k` |
+| `SALESFORCE_2023_10K` | Salesforce | `10k` |
+| `EBAY_2023Q2_10Q` | eBay | `10q` |
+| `INTEL_2023Q1_EARNINGS` | Intel | `Earnings` |
+
+The source URL of each is its PDF's GitHub URL at the pinned commit (section 8).
 
 **Questions.** 30, 5 per document:
 
@@ -1162,7 +1198,7 @@ A document with no page break is an error, because its page numbers would mean n
 **How they are written.** Separately from the code, from those 6 PDFs and this section only, without reading the 150 FinanceBench questions, so that no development question paraphrases a test question. Each item has:
 
 - `dev_id` (`dev-01` … `dev-30`), `doc_id`, `question`, `answer`;
-- `evidence`, a list of {`page` (from 1), `quote` (verbatim from the page)};
+- `evidence`, a list of {`page` (counted from 1, as the parser counts them; never shifted), `quote` (verbatim from the page)};
 - `question_type`, and `answer_kind` (`number` or `words`).
 
 **How they are checked.** An independent second pass reads the PDF pages and the items, not the first pass's notes:
@@ -1216,7 +1252,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 | `filings.search` | `Scope(corpus: str, doc_id: str \| None = None, company: str \| None = None)`; `rrf_fuse(lists: list[list[str]], rrf_k: int = 60, top: int = 10) -> list[tuple[str, float]]`; `vector_search(conn, qvec, scope: Scope, depth: int = 50) -> list[tuple[str, float]]`; `fts_search(conn, query: str, scope: Scope, depth: int = 50) -> list[tuple[str, float]]`; `hybrid_search(conn, embedder, query: str, scope: Scope, k: int = 10) -> SearchResult` (fields `vector`, `fts`, `fused`, `passages`) |
 | `filings.prompt` | `render_passages(passages) -> str`; `render_answer_prompt(question: str, passages) -> str`; `render_grader_prompt(question: str, gold_answer: str, justification: str, candidate: str) -> str`; `nemotron_messages(prompt: str, reasoning: bool) -> list[dict]` |
 | `filings.answer` | `visible_answer(completion: str, reasoning: bool) -> str \| None`; `final_answer(text: str) -> str \| None`; `citations(text: str, n_passages: int) -> tuple[list[int], int]`; `is_declined(final: str \| None) -> bool` |
-| `filings.claude` | `answer_request(model: str, effort: str, prompt: str, max_tokens: int = 16384) -> dict`; `grader_request(grader_prompt: str) -> dict`; `GRADE_SCHEMA`; `consume_stream(events, clock) -> ClaudeResult` |
+| `filings.claude` | `answer_request(model: str, effort: str, prompt: str, max_tokens: int = 16384) -> dict`; `grader_request(grader_prompt: str) -> dict`; `GRADE_SCHEMA`; `consume_stream(events: list[tuple[float, object]], sent: float, model: str) -> ClaudeResult` |
 | `filings.hostrun` | standard library only; `request_body(run: dict, prompt: str) -> dict`; `read_stream(lines, clock, reasoning: bool) -> StreamResult` (fields `text`, `finish_reason`, `prompt_tokens`, `completion_tokens`, `t_first_token`, `t_first_answer`, `t_end`) |
 | `filings.grade` | `parse_grade(text: str) -> Grade`; `grading_order(keys: list[tuple[str, str, str]], seed: int = 20261215) -> list[tuple[str, str, str]]` |
 | `filings.numeric` | `parse_gold(answer: str) -> GoldNumber \| None`; `question_scale(question: str) -> int`; `candidate_numbers(final: str) -> list[CandidateNumber]`; `check(final: str \| None, gold: GoldNumber, scale: int) -> str` (`correct`, `incorrect`, `declined`, `unparsed`) |
