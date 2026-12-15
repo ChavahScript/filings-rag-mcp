@@ -449,7 +449,7 @@ Why these values:
 - **`--max-num-seqs 8`** is the fixed concurrency.
 - **The other flags** keep the configuration this checkpoint was already served with on this host: FP8 weights with bf16 activations, a float32 Mamba state, no prefix caching, and sampling settings taken only from the request.
 - **Memory** [X], until the start-up log of this command (PLAN M5). The figures come from a start-up log of this checkpoint on this host on 2026-12-14, under vLLM 0.35.0, with the flags above except `--max-model-len 4096` and `--max-num-seqs 64` (LOG, 2026-12-15). It reports an attention block size of 1,344 tokens, KV-cache group sizes of 4,096 seven times and 1,344 once, and 424 blocks committed at `--gpu-memory-utilization 0.90`, with a maximum concurrency of 38.55 at 4,096 tokens per request. That is 424 / (7 + ⌈4,096 / 1,344⌉) = 424 / 11: a request takes one block in each of the 7 groups, plus one block per 1,344 tokens. By the same accounting, a request of 32,768 tokens takes 7 + ⌈32,768 / 1,344⌉ = 7 + 25 = 32 blocks, and 8 requests take 256 of the 424.
-- CHECK: the start-up log reports a maximum concurrency of at least 8 at 32,768 tokens. If it does not, no run starts, and this section is amended before any test question.
+- CHECK: the start-up log reports a maximum concurrency of at least 8 at 32,768 tokens: `data/runs/server.log` has a line that contains `Maximum concurrency for 32,768 tokens per request: <x>x`, the form of the 2026-12-14 log (LOG, 2026-12-15), with x ≥ 8 (T10.13). If it does not, no run starts, and this section is amended before any test question.
 
 **Requests.** `POST http://127.0.0.1:8000/v1/chat/completions`. With reasoning off:
 
@@ -477,6 +477,7 @@ data: [DONE]
 - **A content chunk.** The client reads `model`, `choices[0].delta.content` (a string, which may be empty) and `choices[0].finish_reason`, which is `null` except in the chunk that ends the completion, where it is `stop` or `length`.
 - **The usage chunk** comes after the last content chunk, because the request sets `stream_options.include_usage`. Its `choices` is empty, and its `usage` gives `prompt_tokens` and `completion_tokens`.
 - **`data: [DONE]`** ends the stream. The client skips the empty lines, and ignores the keys it does not read.
+- **Lines and times.** `open_stream` gives the response's lines as bytes, each with its line ending (`b"\n"`, or `b"\r\n"`), which `read_stream` strips. `read_stream` calls `clock()` once for each line, empty lines included, as it receives the line. The first token is the arrival of the first content chunk whose content is not empty; the first answer token is that of section 12.4; the end is the arrival of `data: [DONE]`. `finish_reason` comes from the content chunk whose `finish_reason` is not null.
 - CHECK: these forms. They follow vLLM's OpenAI-compatible protocol, but they were not read in the pinned source. M5 confirms them on the host, against the server's streams (T10.13) and against `vllm/entrypoints/openai/chat_completion/protocol.py`, `serving.py` and `stream_processor.py` of the installed vLLM 0.35.0.
 
 **Chat template.** The checkpoint's own (`tokenizer_config.json`, SHA-256 `f424a7be664368d5f9d775e8f89cfb023a9a826ad4e1a8be5fb0421a32f4c679`):
@@ -511,7 +512,7 @@ data: [DONE]
 - **During the run**, `nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,power.draw,clocks.sm,clocks_event_reasons.active --format=csv -lms 1000` writes to a file. It starts before the first request and stops after the last.
 - **Retries:** section 20, at most 3 attempts.
 - **Stop line:** `--stop-at <UTC time>` (section 15). From that time no request is sent and the requests in flight are cancelled; their rows and the rows never sent are `not_run`, and the run is kept. The client checks the time before it sends each request and after each line it reads (section 23.1, `run_requests`).
-- **Recorded per request**, as the keys of `rows.jsonl` (section 16): the send time; the first token (the first streamed chunk with non-empty content); the first answer token (section 12.4); the end (monotonic seconds); the completion; `finish_reason`; `prompt_tokens` and `completion_tokens` from the final usage chunk; and the attempts.
+- **Recorded per request**, as the keys of `rows.jsonl` (section 16): the send time; the first token (the first streamed chunk with non-empty content); the first answer token (section 12.4); the end, the arrival of `data: [DONE]` (monotonic seconds); the completion; `finish_reason`; `prompt_tokens` and `completion_tokens` from the final usage chunk; and the attempts.
 - The server start-up lines that give the KV-cache size and the maximum concurrency, the driver version, and `uv pip freeze` of the vLLM environment go into the run's `meta.json` (section 16).
 - The server is stopped when the session's runs end.
 
@@ -652,7 +653,7 @@ The text block is validated against this schema with pydantic: `parse_grade` rai
 
 **Inputs:** the question, FinanceBench's answer, FinanceBench's justification (which may be empty), and the engine's visible answer, with any reasoning removed. The grader does not get the passages or the engine's name.
 
-**Prompt.** `prompts/grader.txt` is exactly this block, with `{question}`, `{gold_answer}`, `{justification}` and `{candidate}` filled in by splitting at the placeholders, as in section 9:
+**Prompt.** `prompts/grader.txt` (UTF-8, `"\n"` line ends, one final `"\n"`, as `prompts/answer.txt`) is exactly this block, with `{question}`, `{gold_answer}`, `{justification}` and `{candidate}` filled in by splitting at the placeholders, as in section 9:
 
 ```text
 You are grading an answer to a question about a company's financial filing.
