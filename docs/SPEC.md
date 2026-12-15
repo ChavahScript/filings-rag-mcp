@@ -59,7 +59,8 @@ What is not claimed:
 - **Scope.** The results hold for these 150 questions. FinanceBench's full set is not public.
 - **Contamination.** FinanceBench (November 2023) and the filings are public, so any model may have seen them in training. Every engine gets the passages, and an answer from memory still has to match the analyst's answer. Even so, contamination cannot be ruled out, and it may differ between engines. The development set (section 21) is new.
 - **GPU cost.** It assumes the GPU is busy the whole time (section 12.6).
-- **Latency.** The two setups differ. Claude's latency includes the network path from the Mac to the API. The Nemotron client runs on the GPU host next to the server (section 10.1).
+- **Latency.** The two are not measured head-to-head. Nemotron's latency is taken on the GPU host over the loopback address, with 8 requests in flight (section 10.1). Claude's is taken on the Mac, over the internet to the API, also with 8 in flight. Each figure describes its own setup, not which engine answers faster.
+- **GPU clocks.** The L4 runs at stock clocks: nothing locks or changes them, so it boosts, and it may slow down for power or heat. The clocks and the throttle reasons before and after each GPU session are in the run meta (section 10.1). Nemotron's latency and cost per question rest on that.
 - **Repeats.** There is one run per configuration, except Haiku (two) and the optional Nemotron repeat. vLLM at temperature 0 is not guaranteed to give the same output under batching.
 - **Configurations, not models.** The verdict compares two configurations: Claude Haiku 5.5 with adaptive thinking at effort `medium` and up to 16,384 output tokens, and Nemotron with reasoning off and up to 2,048. A Haiku run with thinking turned off, which the API accepts at this effort, would be a closer match; it is not run, to stay within the budget.
 - **The grader.** The labels come from a model. It is checked against the numeric checker on the 52 single-number questions, and against a person's blind labels only if they are made; without them the verdict is provisional (section 13).
@@ -415,12 +416,19 @@ With reasoning on, the system message is `/think`, with `"temperature": 0.6, "to
 
     (`/think` for reasoning on). In vLLM 0.35.0 a body with `messages` is a `TokenizeChatRequest`. It renders the prompt the chat route would build from the same messages and template; `add_special_tokens` is false by default, and `continue_final_message` must stay false. The answer is a `TokenizeResponse`, `{"count": <int>, "max_model_len": <int>, "tokens": [<int>, …], "token_strs": null}`, where `count` is the length of `tokens` and `max_model_len` is the server's. A failure is an error JSON with the error's HTTP status. Source: the v0.35.0 tag (commit `4cc0dd4cb95e7cbe783e2532778520cfda95b914`), `vllm/entrypoints/serve/tokenize/api_router.py`, `protocol.py` and `serving.py`.
   - Nothing runs unless every answer has status 200, `max_model_len` is 32,768, and `count` + the run's `max_tokens` ≤ 32,768 for every prompt. The error names the first prompt that fails. T10.13 confirms the format on the host.
-- **During the run**, `nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,power.draw,clocks.sm --format=csv -lms 1000` writes to a file. It starts before the first request and stops after the last.
+- **During the run**, `nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,power.draw,clocks.sm,clocks_throttle_reasons.active --format=csv -lms 1000` writes to a file. It starts before the first request and stops after the last.
 - **Retries:** section 20, at most 3 attempts.
 - **Stop line:** `--stop-at <UTC time>` (section 15). From that time no request is sent and the requests in flight are cancelled; their rows and the rows never sent are `not_run`, and the run is kept.
 - **Recorded per request:** the send time; the first token (the first streamed chunk with non-empty content); the first answer token (section 12.4); the end (monotonic seconds); the completion; `finish_reason`; `prompt_tokens` and `completion_tokens` from the final usage chunk; and the attempts.
 - The server start-up lines that give the KV-cache size and the maximum concurrency, and `uv pip freeze` of the vLLM environment, go into the run's meta file.
 - The server is stopped when the session's runs end.
+
+**GPU clocks.** Stock clocks, at the first GPU session (PLAN M5) and every later one:
+
+- Nothing here locks, sets or resets the GPU's clocks or power limit, and the host is never reconfigured.
+- Before the server starts and after it stops, the session records `nvidia-smi --query-gpu=timestamp,clocks.sm,clocks.max.sm,clocks.applications.graphics,clocks.default_applications.graphics,clocks_throttle_reasons.active --format=csv` into the meta of each of its runs.
+- A clock lock is active if `clocks.applications.graphics` differs from `clocks.default_applications.graphics`, or if `nvidia-smi -q -d CLOCK` shows locked clocks. A session that finds one stops before the server starts, and reports it. It does not reset the clocks.
+- CHECK: the field names on the host's driver. Newer drivers name the throttle fields `clocks_event_reasons.*`; if the older name is refused, the newer one is used, and `config/eval.toml` records the name before the freeze.
 
 ### 10.2 Claude
 
@@ -666,7 +674,7 @@ The first answer token:
 
 Reported: p50 and p90 by nearest rank (the value at position ⌈p · n / 100⌉ of the sorted list, counted from 1), over the requests that succeeded, with n.
 
-With 8 requests in flight, the times include waiting inside the server (vLLM) or at the API (Claude).
+With 8 requests in flight, the times include waiting inside the server (vLLM) or at the API (Claude). Nemotron's times are taken on the GPU host over the loopback address, Claude's on the Mac over the internet (section 0): they are reported side by side, with where each was taken, and not compared by any test.
 
 ### 12.5 Tokens
 
@@ -687,6 +695,7 @@ The mean input and output tokens per request:
 **Nemotron.** The wall-clock hours of the run, from the first request sent to the last response ended, × $0.8048 ÷ the number of questions × 1,000.
 
 - This assumes the GPU is busy the whole time at 8 requests in flight.
+- The GPU runs at stock clocks, which are not locked (section 10.1); the throughput, and so the cost, is that of those clocks during the run.
 - It leaves out server start-up, idle time, storage and data transfer.
 
 **Grader.** Reported separately, in total and per graded answer, at the batch price it was paid.
@@ -901,7 +910,7 @@ The planning estimate below is not a result. Its assumptions are [X] until the d
 
 **Budgets.** The `--budget-usd` of each command is at least the top of its estimate plus the bounds of the requests it may have in flight. The development runs take $15 for both passes, a Haiku run $1, Sonnet $8, and grading $70. After the development runs measure the tokens, an amendment before the freeze sets the grading budget to 1.25 × the grading estimate at the measured mean output tokens, rounded up to whole dollars. If the measured estimate of the whole project exceeds $90, the `shared` runs are dropped first, then `nemotron-off-2`, before the freeze.
 
-**GPU.** The planning estimate for step 7 is 1 to 1.5 hours. The stop line is 2 hours after the server starts; every `hostrun` of the session gets it as `--stop-at`. At the line, the run in progress stops, and its unfinished rows are `not_run`. Runs not yet started are dropped in this order: `nemotron-off-2`, `shared/nemotron-off`, `nemotron-on`. A repeat of a failed `nemotron-off` (section 13) runs before all of them.
+**GPU.** The planning estimate for step 7 is 1 to 1.5 hours. It is [X] until the development runs: an amendment before the freeze replaces it with the time per question measured at M5 for each mode, × 150 × the runs planned, plus the server's start. If that exceeds the stop line, runs are dropped in the order below before the session starts, not during it. The stop line is 2 hours after the server starts; every `hostrun` of the session gets it as `--stop-at`. At the line, the run in progress stops, and its unfinished rows are `not_run`. Runs not yet started are dropped in this order: `nemotron-off-2`, `shared/nemotron-off`, `nemotron-on`. A repeat of a failed `nemotron-off` (section 13) runs before all of them.
 
 Failed and stopped runs are kept and reported.
 
@@ -1006,7 +1015,9 @@ README's results table is written from `results/summary.json` by `python -m fili
       "citation_correct": {"value": null, "n": null},
       "latency_s": {"ttfa_p50": null, "ttfa_p90": null, "total_p50": null, "total_p90": null, "n": null},
       "tokens_mean": {"input": null, "output": null},
-      "cost_per_1000_usd": {"list": null, "batch": null, "basis": "GPU wall-clock hours × $0.8048 per hour (2026-12-01), GPU assumed busy the whole time"}
+      "cost_per_1000_usd": {"list": null, "batch": null, "basis": "GPU wall-clock hours × $0.8048 per hour (2026-12-01), GPU assumed busy the whole time, at stock clocks"},
+      "latency_where": "on the GPU host over the loopback address, 8 requests in flight",
+      "gpu_clocks": "stock, never locked; the clocks and throttle reasons before and after the session are in the run meta"
     }
   ],
   "main_comparison": {
@@ -1026,7 +1037,7 @@ README's results table is written from `results/summary.json` by `python -m fili
 }
 ```
 
-There is one entry in `engines` per run of the `single` setting. `batch` is `null` for Nemotron.
+There is one entry in `engines` per run of the `single` setting. `batch` is `null` for Nemotron. `latency_where` is "from the Mac over the internet to the API, 8 requests in flight" for the Claude runs, and `gpu_clocks` is only in the Nemotron entries.
 
 **`site-export/traces/<financebench_id>.json`**, for three questions fixed before any run: `financebench_id_01028` (domain-relevant), `financebench_id_10130` (metrics-generated, two evidence items) and `financebench_id_00299` (novel-generated). They are chosen with `rng = random.Random(20261215)`: for each question type in sorted order, the id at index ⌊rng.random() × count⌋ of that type's ids in file order. Each file:
 

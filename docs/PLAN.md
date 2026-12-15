@@ -48,9 +48,10 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 - **Measured, then fixed by amendment before the freeze:** the prompt tokens, the engines' output tokens, and the grader's output tokens, which set its `max_tokens` and the grading budget (SPEC 11.1, 15).
 - **First GPU session** (at most 45 minutes):
   1. The hash check of DATA.
-  2. The server with SPEC 10.1's flags, and its maximum-concurrency line.
-  3. Both Nemotron modes on the development set.
-  4. T10.13.
+  2. The GPU clocks recorded at stock (SPEC 10.1). If a clock lock is found, the session stops and reports it.
+  3. The server with SPEC 10.1's flags, and its maximum-concurrency line.
+  4. Both Nemotron modes on the development set, which re-time step 7 of SPEC 15.
+  5. T10.13, and the clocks recorded again after the server stops.
 - **Every `CHECK:` in SPEC is settled:**
   - the full-text query text (T6.1);
   - the ONNX names and pooling;
@@ -72,8 +73,9 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 ## M8. Second GPU session (SPEC 15, step 7)
 
+- `hostrun --verify-model`, and the GPU clocks recorded at stock, as at M5. If a clock lock is found, the session stops and reports it.
 - The runs: `nemotron-off`, `nemotron-on`, `shared/nemotron-off`, then the optional `nemotron-off-2`.
-- The stop line is 2 hours after the server starts.
+- The stop line is 2 hours after the server starts. The clocks are recorded again after the server stops.
 - Each run is collected and checked for identical prompt hashes.
 
 ## M9. Grading (SPEC 11)
