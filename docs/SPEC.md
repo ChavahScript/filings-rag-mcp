@@ -1,0 +1,1053 @@
+# Specification
+
+**State on 2026-12-15: specification.** No code exists yet. No FinanceBench question has been retrieved or answered (section 14). The only thing run so far is the data check in [DATA.md](DATA.md), which reads the questions and the PDFs and runs no retrieval and no model.
+
+Conventions:
+
+- Section numbers never change. A later change is an amendment, appended to its section with its date and the reason.
+- `[X]` is a number not measured yet. `CHECK:` is a fact to confirm on the machine before the freeze (section 14).
+- Pages are physical pages counted from 1: the first page of a file is page 1.
+- "Chunk order" (section 4) breaks every tie in this document.
+
+## 0. What this project measures
+
+The question: **can an open 9B model on one cloud GPU costing $0.8048 an hour replace a paid API for answering questions about SEC filings with citations, and where does it fall short?**
+
+The test set is FinanceBench's open sample: 150 questions about 84 filings and earnings releases of 32 US companies. Each question comes with an analyst's answer and the pages that hold the evidence (section 1).
+
+The pipeline:
+
+1. Each page is split into chunks.
+2. Each chunk gets a local embedding and a PostgreSQL full-text entry.
+3. The two rankings are fused by reciprocal rank (sections 3 to 7).
+4. The top 10 passages go to every engine as the same bytes (section 9).
+5. A grader model labels each answer, and the grader is checked two ways (section 11).
+
+The same search is served to MCP clients over stdio (section 8).
+
+Runs:
+
+| Run | Engine | Settings | Where |
+|---|---|---|---|
+| `nemotron-off` | NVIDIA Nemotron Nano 9B v2, FP8, served by vLLM | reasoning off, greedy | one NVIDIA L4 (g6.xlarge), 8 requests in flight |
+| `nemotron-on` | the same server | reasoning on, temperature 0.6, top_p 0.95 | the same |
+| `haiku-1`, `haiku-2` | Claude Haiku 5.5 (`claude-haiku-5-5`) | adaptive thinking, effort `medium`; two identical runs, to count answers that change | Anthropic API, 8 requests in flight |
+| `sonnet` | Claude Sonnet 5.5 (`claude-sonnet-5-5`) | adaptive thinking, effort `medium` | Anthropic API, 8 requests in flight |
+| `nemotron-off-2` | as `nemotron-off` | a repeat, optional (section 15) | as `nemotron-off` |
+
+Retrieval settings:
+
+- **`single`** (single store, main). The search sees only the question's own document. All runs use it.
+- **`shared`** (shared store, secondary). One store of all 84 documents. Only `nemotron-off` and Haiku (`shared/haiku`) run on it.
+
+Headline (section 13):
+
+- `single/nemotron-off` against `single/haiku-1` on accuracy, paired by question, with a non-inferiority margin of 10 points.
+- The cost per 1,000 questions of each.
+
+Also reported:
+
+- accuracy with 95 % intervals: overall, by document type, by question type, and for the 10-K subset (112 questions) on its own;
+- citation correctness;
+- page recall@k and MRR of the retrieval;
+- latency and tokens.
+
+What is not claimed:
+
+- **Scope.** The results hold for these 150 questions. FinanceBench's full set is not public.
+- **Contamination.** FinanceBench (November 2023) and the filings are public, so any model may have seen them in training. Every engine gets the passages, and an answer from memory still has to match the analyst's answer. Even so, contamination cannot be ruled out, and it may differ between engines. The development set (section 21) is new.
+- **GPU cost.** It assumes the GPU is busy the whole time (section 12.6).
+- **Latency.** The two setups differ. Claude's latency includes the network path from the Mac to the API. The Nemotron client runs on the GPU host next to the server (section 10.1).
+- **Repeats.** There is one run per configuration, except Haiku (two) and the optional Nemotron repeat. vLLM at temperature 0 is not guaranteed to give the same output under batching.
+
+Out of scope: fine-tuning, rerankers, query rewriting, more than one search per question, and any tuning on the 150 questions.
+
+## 1. Sources and pins
+
+| Item | Pin | License | Local path |
+|---|---|---|---|
+| FinanceBench questions | Hugging Face dataset `PatronusAI/financebench`, revision `e04404e3a97f69f79c14d42f24981a1c9c3bcd18`, file `financebench_merged.jsonl`, 958,087 bytes, SHA-256 `7a1c81789e0fd2f1c37057a7ec0097756d726b05e7228e68e57db8e18c54fd0b` | CC BY-NC 4.0 | `data/financebench/financebench_merged.jsonl` |
+| FinanceBench PDFs | GitHub `patronus-ai/financebench`, commit `cc39aeb4afdf33909ee1412188bf89035950c2eb`, folder `pdfs/`. Only the 84 files the questions name (165,527,662 bytes); SHA-256 of each in `pins/financebench.sha256` | none stated (no license file); used locally, never committed or redistributed | `data/financebench/pdfs/` |
+| Development PDFs | the same commit, 6 other files (section 21) | the same | `data/dev/pdfs/` |
+| Embedding model | Hugging Face `BAAI/bge-base-en-v1.5`, revision `a5beb1e3e68b9ab74eb54cfd186867f64f240e1a`; `onnx/model.onnx` 435,811,539 bytes, SHA-256 `9bc579acdba21c253c62a9bf866891355a63ffa3442b52c8a37d75b2ccb91848` | MIT | `models/bge-base-en-v1.5/` |
+| Nemotron | Hugging Face `nvidia/NVIDIA-Nemotron-Nano-9B-v2-FP8`, revision `8bc5eece2eb5514c4bca7f2ec655b91eb554f4c0`, 37 files, 10,302,627,942 bytes | NVIDIA Open Model License | GPU host `~/work/models/nemotron-nano-9b-v2-fp8` |
+| vLLM | 0.35.0, in its own environment on the GPU host | Apache-2.0 | GPU host `~/work/llm-envs/vllm-0.35.0` |
+| Claude | `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5` (grader) through the Messages API; Python SDK `anthropic` 2.21.0, which sends API version `2026-10-21` | Anthropic's commercial terms | none |
+| PostgreSQL with pgvector | Docker image `pgvector/pgvector:pg17`. CHECK: digest at the first pull, then pinned by digest in `scripts/db.sh`; the extension version is recorded | PostgreSQL License | container `filings-rag-pg` |
+
+The **question list** is the 150 `financebench_id` values in file order, joined with `"\n"`, plus a final `"\n"`. Its SHA-256 is `9c71ec1c9d45ac47ad626fc65c01cfe69ef995d44de380b252be72c389c17693`.
+
+Prices:
+
+| Item | Price | Date and source |
+|---|---|---|
+| `claude-haiku-5-5` | $0.10 input, $0.50 output per million tokens for a request of up to 100,000 input tokens; $0.50 and $2.50 above | Anthropic's model price list as cached on 2026-11-03 |
+| `claude-sonnet-5-5` | $2 input, $10 output per million tokens | the same |
+| `claude-opus-5-5` | $4 input, $20 output per million tokens | the same |
+| Message Batches API | 50 % of the above | the same |
+| Prompt-cache tokens | reads 0.1 ×, 5-minute writes 1.25 × the input price; none are expected (section 10.2) | the same |
+| g6.xlarge (1 × L4 24 GB, 4 vCPUs, 16 GB), us-east-1, Linux, on-demand | $0.8048 per hour | AWS on-demand price, recorded on 2026-12-01 |
+
+The freeze (section 14) records these prices with their dates. Prices change, and results state the date.
+
+## 2. Machines, services and ports
+
+**The Mac** (Apple M5, 10 cores, 16 GB, shared with other work) does:
+
+- parsing, chunking and embeddings;
+- PostgreSQL and retrieval;
+- the MCP server;
+- the Claude runs, grading and statistics.
+
+Heavy steps use at most 4 threads. One heavy step runs at a time.
+
+**PostgreSQL 17 with pgvector** runs in this project's own Docker container, `filings-rag-pg`:
+
+- volume `filings-rag-pgdata`, with the image of section 1;
+- published only on `127.0.0.1:5435` (container port 5432);
+- database `filings`, user `filings`.
+
+Authentication is `trust`. The database holds only public filings and listens only on the loopback address, so there is no secret to keep. The default DSN is `host=127.0.0.1 port=5435 dbname=filings user=filings`, and the environment variable `FILINGS_DSN` overrides it. Nothing else on the Mac is used or changed: no other port (5432 included), container, image or volume.
+
+`scripts/db.sh` holds the exact commands:
+
+- `start` creates the container if it does not exist and starts it;
+- `status` reports it;
+- `stop` stops it and keeps the volume.
+
+The create command:
+
+```sh
+docker run -d --name filings-rag-pg \
+  -e POSTGRES_DB=filings -e POSTGRES_USER=filings -e POSTGRES_HOST_AUTH_METHOD=trust \
+  -p 127.0.0.1:5435:5432 -v filings-rag-pgdata:/var/lib/postgresql/data \
+  pgvector/pgvector:pg17@sha256:<digest of section 1>
+```
+
+**The GPU host** is one g6.xlarge in us-east-1:
+
+- It is reached only as `ssh gpu`. It is started and stopped outside this repository; nothing here starts, stops or configures it.
+- The working folder is `~/work/filings-rag-mcp`, a copy made with rsync. The Mac repository is the source of truth.
+- vLLM listens only on the host's `127.0.0.1:8000`, and its client runs on the host (section 10.1). No port is forwarded and there is no tunnel.
+- Timed runs hold `flock /tmp/gpu-timing.lock`.
+
+## 3. Parsing and text
+
+### 3.1 Parser
+
+The parser is pypdfium2 5.15.2 (PDFium).
+
+- For a file of N pages, page n (1 ≤ n ≤ N) is `pdf[n - 1]`. Its raw text is `page.get_textpage().get_text_bounded()`.
+- 39 of the 84 files are encrypted with an empty user password; they open without a password.
+- A file that does not open, or a page whose text call raises, is an error. There is no fallback parser and no skipped page.
+
+FinanceBench's `evidence_page_num` is 0-based, so **gold page = `evidence_page_num` + 1**. The check behind this is in [DATA.md](DATA.md#page-numbering).
+
+### 3.2 Clean page text
+
+`clean_page_text(raw)` applies these steps in order:
+
+1. `"\r\n"` becomes `"\n"`; then each remaining `"\r"`, U+2028 and U+2029 becomes `"\n"`.
+2. U+0002 becomes `"-"`. PDFium marks some hyphens this way: 2,277 times in the 84 files, always after a letter, as in "forward\x02looking" (DATA.md).
+3. A tab, and every character of Unicode category Zs (U+00A0, U+202F, …), becomes `" "`.
+4. Every character of category Co becomes `" "`. These are private-use characters, such as the Symbol-font bullet U+F0B7; there are 310 of them in the 84 files.
+5. Remove every other character of category Cc except `"\n"`, and every character of categories Cf, Cs and Cn.
+6. Remove spaces before each `"\n"`. Remove leading and trailing spaces and `"\n"` of the whole text.
+
+The clean text is the page text everywhere: it is stored, chunked, embedded, indexed, shown to the engines and returned by the MCP server. A page whose clean text is empty has no chunks, but it is stored and counted.
+
+### 3.3 Normalisation for comparing texts
+
+These functions are used only to compare texts (the evidence checks of DATA.md and section 21, and tests), never for retrieval. They are exactly the functions of `docs/checks/evidence_pages.py`.
+
+- `norm_text(s)`:
+  1. Unicode NFKC, then `str.casefold()`.
+  2. Map ‘ and ’ to `'`, “ and ” to `"`, U+2010 to U+2014 and U+2212 to `-`, and delete U+00AD.
+  3. Replace every run of `\s` with one space, and strip.
+- `alnum_stream(s)`: the characters of `norm_text(s)` for which `str.isalnum()` is true, joined.
+- `shingles(s)`: the set of 3-word tuples of the `[^\W_]+` matches in `norm_text(s)`.
+- `containment(a, b)` = |a ∩ b| / |a|, or 0 if a is empty.
+
+## 4. Chunks
+
+**Tokenizer.** Chunks are sized with the embedding model's `tokenizer.json` (section 1), loaded with `tokenizers` 0.23.3 (`Tokenizer.from_file`), with truncation and padding off. A page's tokens are `encode(clean_text, add_special_tokens=False)`, with their character offsets.
+
+**Windows.** Size 384 tokens, stride 320 (an overlap of 64). For a page of T tokens:
+
+- T = 0: no chunk;
+- T ≤ 384: one chunk, tokens [0, T);
+- otherwise: windows [s, min(s + 384, T)) for s = 0, 320, 640, …, ending with the first window that reaches T. That is 1 + ⌈(T − 384) / 320⌉ windows.
+
+**Chunk text.** The slice of the clean page text from the start offset of the window's first token to the end offset of its last token.
+
+**Keys and chunk order.** Chunks are numbered 0, 1, … within a page. The key is `<doc_id>:p<page>:c<index>`, for example `3M_2018_10K:p59:c0`. **Chunk order** sorts by `doc_id` in code-point order (in SQL, `COLLATE "C"`), then by page, then by index, the last two as numbers.
+
+**Header and indexed text.** The header is `"{company}, {form}, {doc_id}, page {page}"`, for example `3M, Form 10-K, 3M_2018_10K, page 59`.
+
+- `company` is FinanceBench's `company` field.
+- `form` comes from `doc_type`: `10k` gives `Form 10-K`, `10q` gives `Form 10-Q`, `8k` gives `Form 8-K`, and `Earnings` gives `Earnings release`. For EDGAR documents it is the form as filed, for example `Form 10-K`.
+
+The text that is embedded and indexed (`embed_text`) is the header, `"\n"`, then the chunk text. With [CLS] and [SEP] it must fit the model's 512 tokens, so at most 510 tokens without them. A longer one is an error; nothing is truncated silently.
+
+## 5. Embeddings
+
+**Model and runtime.**
+
+- bge-base-en-v1.5: the ONNX file `onnx/model.onnx` of the pinned revision (section 1).
+- ONNX Runtime 1.32.0 with `CPUExecutionProvider` only; a session that lists any other provider is an error.
+- `intra_op_num_threads = 4`, `inter_op_num_threads = 1`, `graph_optimization_level = ORT_ENABLE_ALL`.
+
+**Inputs.**
+
+- `input_ids`, `attention_mask` and `token_type_ids` (all zeros), as int64.
+- They come from the same tokenizer with special tokens ([CLS] … [SEP]), padded to the longest sequence of the batch with pad id 0 and attention mask 0.
+- CHECK: at download, the ONNX graph's input names are the three above and the output is `last_hidden_state`.
+
+**Vector.** Row 0 ([CLS]) of `last_hidden_state`, divided by its L2 norm: float32, 768 values. CHECK: `1_Pooling/config.json` sets CLS pooling.
+
+**Passages and queries.**
+
+- Passages are embedded as `embed_text` with no instruction, in batches of 32, in chunk order.
+- A query gets the instruction `Represent this sentence for searching relevant passages: ` in front, as the model card recommends for short queries against passages.
+- A query of more than 510 tokens with its instruction is an error.
+
+**Storage.** A pgvector column `vector(768)`, compared with `<=>` (cosine distance). The vectors have unit length.
+
+## 6. Full-text search
+
+**Index.** The column is `tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', embed_text)) STORED`, with a GIN index.
+
+**Query.**
+
+- `q = replace(plainto_tsquery('english', :query)::text, ' & ', ' | ')::tsquery`. This joins the question's lexemes with OR; AND would almost never match a whole question.
+- A word that the parser splits into parts keeps its phrase operator (`<->`).
+- If the query has only stop words, the full-text list is empty.
+
+**Rank.**
+
+- `ts_rank(tsv, q, 1)`. Normalisation 1 divides by 1 + the log of the chunk's length, so long chunks do not win on length alone.
+- Only chunks with `tsv @@ q` are ranked.
+- Order: rank descending, then chunk order. Depth: 50.
+
+## 7. Hybrid search and the two settings
+
+**Scope.**
+
+- `single`: the chunks of the question's document (`doc_id = doc_name`).
+- `shared`: the chunks of the 84 FinanceBench documents (corpus `financebench`).
+- EDGAR and development documents are never in a test scope.
+
+**Vector list.** The chunks of the scope ordered by `embedding <=> query_vector` ascending, then chunk order; depth 50. No approximate index (`ivfflat`, `hnsw`) is created, so this is exact search.
+
+**Full-text list.** Section 6, in the same scope.
+
+**Fusion.** Reciprocal rank fusion with k = 60:
+
+- score(c) = Σ 1 / (60 + rank), summed over the two lists that contain c, with ranks counted from 1;
+- order: score descending, then chunk order;
+- the first 10 are the passages P1 … P10, in that order. There are fewer only if the two lists together hold fewer than 10 chunks.
+
+**Recorded for each question and setting:**
+
+- the two lists of 50, as keys and scores;
+- the fused 10, with scores;
+- the SHA-256 of the rendered prompt (section 9).
+
+## 8. MCP server
+
+**Server.**
+
+- `mcp` 2.3.0 (`from mcp.server import MCPServer`), server name `filings-search`, transport stdio.
+- Started as `uv run --directory <repository> python -m filings.mcp_server`. CHECK: the call that runs an `MCPServer` over stdio in mcp 2.3.0.
+- stdout carries only the protocol; logs go to stderr.
+- The database session is read-only (`SET default_transaction_read_only = on` at connect).
+- The embedding model is loaded once, at start.
+
+Three tools. Their type hints are the schemas, and all three are annotated read-only and not open-world.
+
+**`search_filings(query: str, doc_id: str | None = None, company: str | None = None, corpus: Literal["financebench", "edgar", "dev"] = "financebench", k: int = 10)`**
+
+The hybrid search of section 7 over the corpus. `doc_id` narrows it to one document; `company` narrows it to one company, by exact match on the company field. k is between 1 and 20. It returns:
+
+```json
+{
+  "query": "Which business segments does the company report?",
+  "scope": {"corpus": "financebench", "doc_id": null, "company": "3M"},
+  "results": [
+    {
+      "rank": 1,
+      "chunk": "3M_2018_10K:p59:c0",
+      "score": 0.0325,
+      "doc_id": "3M_2018_10K",
+      "company": "3M",
+      "form": "Form 10-K",
+      "page": 59,
+      "text": "…",
+      "citation": {"label": "3M, Form 10-K, 3M_2018_10K, page 59", "url": "<source url>#page=59"}
+    }
+  ]
+}
+```
+
+**`get_page(doc_id: str, page: int)`** returns `doc_id`, `company`, `form`, `page`, `pages` (the document's page count), the page's clean `text`, and `citation`.
+
+**`list_documents(corpus: Literal["financebench", "edgar", "dev"] = "financebench", company: str | None = None)`** returns `documents`: `doc_id`, `company`, `form`, `pages` and `source_url` for each, sorted by `doc_id` in code-point order.
+
+**Citations.** The citation URL of a FinanceBench or development document is its `doc_link` from FinanceBench followed by `#page=<page>`. The development documents have no FinanceBench row, so their link is the PDF's GitHub URL at the pinned commit. An EDGAR document's URL is the filing document's URL without a fragment; its label adds "(page of the HTML as split here)" (section 19).
+
+**Errors** come back as tool errors whose message says what to fix:
+
+- an empty query;
+- k out of range;
+- an unknown `doc_id` or company;
+- a page out of range;
+- the database not reachable ("start it with `scripts/db.sh start`").
+
+The evaluation calls the same search function in-process (`filings.search.hybrid_search`), not through MCP. T8.4 checks that the two give the same chunks.
+
+## 9. The answer prompt
+
+Every engine gets one user message with the same bytes. The template is `prompts/answer.txt` (UTF-8, `"\n"` line ends, a final `"\n"`). It contains `{passages}` once and `{question}` once.
+
+The template is filled by splitting it at the two placeholders and joining the parts with the values. Text inside a passage or the question is therefore never substituted.
+
+The file is exactly this block:
+
+```text
+Answer a question about a company's filing, using only the numbered passages below.
+
+Rules:
+- Use only facts stated in the passages. Do not use outside knowledge.
+- Cite each passage you use by its number in square brackets, for example [P2] or [P1][P4].
+- If the question needs a calculation, show it briefly, with the numbers taken from the passages.
+- Give amounts in the unit the question asks for. If it names none, use the unit of the passages and say which it is.
+- If the passages do not contain what is needed, do not guess.
+- End with one line that starts with "Final answer:" and gives only the answer. If the passages are not enough, that line is exactly: Final answer: cannot be determined from the passages
+
+Passages:
+
+{passages}
+
+Question: {question}
+```
+
+**The passages block.** For i = 1 … n, `[P{i}] {header}\n{chunk text}`, joined with `"\n\n"`. The header is the chunk's header from section 4. For example:
+
+```text
+[P1] 3M, Form 10-K, 3M_2018_10K, page 59
+<chunk text>
+
+[P2] 3M, Form 10-K, 3M_2018_10K, page 60
+<chunk text>
+```
+
+**System message.**
+
+- Nemotron: exactly `/no_think` (reasoning off) or `/think` (reasoning on), and nothing else (section 10.1).
+- Claude: no system prompt.
+
+## 10. Answer engines
+
+### 10.1 Nemotron on the L4
+
+The server runs on the GPU host, from the existing environment and model folder, which are only read:
+
+```sh
+~/work/llm-envs/vllm-0.35.0/bin/vllm serve ~/work/models/nemotron-nano-9b-v2-fp8 \
+  --served-model-name nemotron-fp8 --dtype bfloat16 \
+  --max-model-len 32768 --max-num-seqs 8 --max-num-batched-tokens 2048 \
+  --gpu-memory-utilization 0.90 --mamba-ssm-cache-dtype float32 \
+  --disable-prefix-caching --generation-config vllm --seed 0 \
+  --host 127.0.0.1 --port 8000
+```
+
+There is no `--trust-remote-code` (vLLM 0.35.0 implements the architecture) and no reasoning parser: the client splits the reasoning itself.
+
+Why these values:
+
+- **`--max-model-len 32768`** covers the longest prompt plus 16,384 output tokens with reasoning on. The prompts are about 5,000 tokens, and the preflight below checks every one.
+- **`--max-num-seqs 8`** is the fixed concurrency.
+- **The other flags** keep the configuration this checkpoint was already served with on this host: FP8 weights with bf16 activations, a float32 Mamba state, no prefix caching, and sampling settings taken only from the request.
+- **Memory.** In vLLM's block accounting for this hybrid model on this host, a request of 32,768 tokens takes 7 Mamba-group blocks plus ⌈32,768 / 1,344⌉ = 25 attention blocks, so 32 blocks. 8 requests take 256. The FP8 server committed 424 blocks at `--gpu-memory-utilization 0.90`.
+- CHECK: the start-up log reports a maximum concurrency of at least 8 at 32,768 tokens. If it does not, no run starts, and this section is amended before any test question.
+
+**Requests.** `POST http://127.0.0.1:8000/v1/chat/completions`. With reasoning off:
+
+```json
+{
+  "model": "nemotron-fp8",
+  "messages": [{"role": "system", "content": "/no_think"}, {"role": "user", "content": "<prompt>"}],
+  "temperature": 0, "max_tokens": 2048, "seed": 0,
+  "stream": true, "stream_options": {"include_usage": true}
+}
+```
+
+With reasoning on, the system message is `/think`, with `"temperature": 0.6, "top_p": 0.95, "max_tokens": 16384, "seed": 0`. NVIDIA's model card recommends greedy decoding without reasoning, and temperature 0.6, top_p 0.95 and at least 1,024 new tokens with it.
+
+**Chat template.** The checkpoint's own (`tokenizer_config.json`, SHA-256 `f424a7be664368d5f9d775e8f89cfb023a9a826ad4e1a8be5fb0421a32f4c679`):
+
+- A system message of `/think` or `/no_think` sets the mode and is removed from the text.
+- The generation prompt ends with `<think></think>` (off) or `<think>\n` (on).
+- With reasoning on, the completion is therefore the reasoning, `</think>`, then the answer. With it off, the completion is the answer only.
+
+**Visible answer.** The text after the last `</think>`, stripped.
+
+- If there is no `</think>` and reasoning is off, it is the whole completion, stripped.
+- If there is no `</think>` and reasoning is on, there is no answer: the row is `no_answer`, counts as not correct, and is not graded.
+- `finish_reason` `length` flags the row `truncated`; it is still graded if it has a visible answer.
+
+**Client.** `filings/hostrun.py` imports only the standard library. It runs on the GPU host from `~/work/filings-rag-mcp`; the repository and `data/runs/<setting>/prompts.jsonl` are copied there with rsync.
+
+- It runs under `flock /tmp/gpu-timing.lock`, keeps 8 requests in flight, and submits in file order.
+- **Before the run:**
+  - `GET /v1/models` must list `nemotron-fp8`.
+  - `POST /tokenize` with the chat messages and `add_generation_prompt: true` gives every prompt's token count. Prompt tokens + `max_tokens` must not exceed 32,768 for any prompt; otherwise nothing runs. CHECK: the request format of `/tokenize` in vLLM 0.35.0.
+- **During the run**, `nvidia-smi --query-gpu=timestamp,utilization.gpu,memory.used,power.draw,clocks.sm --format=csv -lms 1000` writes to a file. It starts before the first request and stops after the last.
+- **Retries:** section 20, at most 3 attempts.
+- **Recorded per request:** the send time; the first token (the first streamed chunk with non-empty content); the first answer token (section 12.4); the end (monotonic seconds); the completion; `finish_reason`; `prompt_tokens` and `completion_tokens` from the final usage chunk; and the attempts.
+- The server start-up lines that give the KV-cache size and the maximum concurrency, and `uv pip freeze` of the vLLM environment, go into the run's meta file.
+- The server is stopped when the session's runs end.
+
+### 10.2 Claude
+
+**Client.** SDK `anthropic` 2.21.0, as `AsyncAnthropic(max_retries=0)`. Retries are the project's own (section 20), at most 6 attempts per request. The SDK finds the credentials itself: an `ant auth login` profile or `ANTHROPIC_API_KEY`. The code never reads, prints or stores them.
+
+**Request**, streamed:
+
+```python
+async with client.messages.stream(
+    model="claude-haiku-5-5",  # "claude-sonnet-5-5" for sonnet
+    max_tokens=16384,
+    thinking={"type": "adaptive"},
+    output_config={"effort": "medium"},
+    messages=[{"role": "user", "content": prompt}],
+) as stream:
+    ...
+```
+
+Left out:
+
+- a system prompt;
+- `temperature`, `top_p` and `top_k`, which these models reject;
+- assistant prefill, which returns a 400;
+- `cache_control`, betas and tools;
+- the server-side `fallbacks` parameter, which would let another model answer under this model's name.
+
+8 requests are in flight. `haiku-2` starts after `haiku-1` ends.
+
+**Times.** The send time; the first answer token, which is the first `content_block_delta` with a `text_delta` holding non-whitespace text (thinking blocks come first and their text is not displayed); and the end, when the final message arrives.
+
+**Recorded:** response id, model, `stop_reason`, `stop_details`, usage (input, output, cache creation, cache read), the visible answer (the text blocks joined), and the attempts. Thinking tokens are billed as output and included in `usage.output_tokens`.
+
+**Outcomes:**
+
+- `stop_reason == "refusal"`: the row is `declined` by the engine, with the category from `stop_details`, and is not sent to the grader.
+- `stop_reason == "max_tokens"`: the row is flagged `truncated` and graded as it is.
+- An error after the last attempt: the row is `error` and counts as not correct.
+- Nonzero cache tokens: the row is flagged and priced as in section 1.
+
+### 10.3 Reading an answer (all engines)
+
+**`final_answer(text)`** looks at every line. It strips spaces and the characters `*`, `_`, `#`, `>` and backtick from the start of the line, then checks whether the line starts with `final answer:` (case ignored). For the last line that does, it returns the rest of that line with spaces, `*`, `_` and backticks stripped from both ends. If no line does, it returns `None`.
+
+**`citations(text, n)`:**
+
+- Every bracket group whose content is one or more `P<number>` separated by `,` or `;` (spaces allowed) cites those numbers. Examples: `[P2]`, `[P1, P4]`, `[P1;P3]`.
+- Numbers outside 1 … n are left out and counted as bad citations.
+- The result is the sorted set, with the bad count.
+
+**Declined.** `final_answer` is declined when its `norm_text` contains `cannot be determined`.
+
+## 11. Grading
+
+### 11.1 Grader
+
+The grader is `claude-opus-5-5` at effort `high`. It is the measuring instrument, and Opus 5.5's default effort is `medium`. Thinking is adaptive (this model cannot turn it off). The request is not streamed:
+
+```python
+client.messages.create(
+    model="claude-opus-5-5",
+    max_tokens=8192,
+    thinking={"type": "adaptive"},
+    output_config={"effort": "high", "format": {"type": "json_schema", "schema": GRADE_SCHEMA}},
+    messages=[{"role": "user", "content": grader_prompt}],
+)
+```
+
+```json
+GRADE_SCHEMA = {
+  "type": "object",
+  "properties": {
+    "label": {"type": "string", "enum": ["correct", "incorrect", "declined"]},
+    "reason": {"type": "string"}
+  },
+  "required": ["label", "reason"],
+  "additionalProperties": false
+}
+```
+
+The text block is validated against this schema (pydantic). No system prompt, no sampling parameters, no `fallbacks`.
+
+**Inputs:** the question, FinanceBench's answer, FinanceBench's justification (which may be empty), and the engine's visible answer, with any reasoning removed. The grader does not get the passages or the engine's name.
+
+**Prompt.** `prompts/grader.txt` is exactly this block, with `{question}`, `{gold_answer}`, `{justification}` and `{candidate}` filled in by splitting at the placeholders, as in section 9:
+
+```text
+You are grading an answer to a question about a company's financial filing.
+
+You get the question, a reference answer written by a financial analyst, the analyst's note on how the reference answer was reached (it may be empty), and a candidate answer. Decide whether the candidate's final answer is correct.
+
+Rules:
+1. Judge the candidate's final answer against the reference answer. The reasoning, citations and style do not count, except to make clear what the final answer means.
+2. Numbers: a number is correct if it is within 1% of the reference number, or equal to it after rounding to the reference's decimal places. Convert units before comparing: $1.2 billion equals $1,200 million, and 0.25 equals 25%. A wrong sign, unit, period or company makes it incorrect.
+3. Words: an answer in words is correct if it states the facts of the reference answer and contradicts none of them. Extra details that are true are allowed. Leaving out a part that the question asks for makes it incorrect.
+4. Yes or no: the yes or no must match the reference, and any reason given must not contradict it.
+5. If the candidate says that the answer cannot be determined, or gives no answer, the label is "declined".
+6. If the candidate gives two or more different final answers, it is incorrect.
+
+Question:
+{question}
+
+Reference answer:
+{gold_answer}
+
+Analyst's note:
+{justification}
+
+Candidate answer:
+{candidate}
+
+Give the label "correct", "incorrect" or "declined", and a reason of one or two sentences.
+```
+
+**Procedure.**
+
+1. Every answer of every run needs a grade, except rows that are `declined` by the engine, `error` or `no_answer`.
+2. These answers are sorted by (setting, run, `financebench_id`), shuffled with `random.Random(20261215).shuffle`, and graded 8 at a time.
+3. A refusal, or an output that fails the schema, is retried once with the same request. If it fails again, the row is `ungraded`.
+
+The grader's tokens and cost are recorded and reported apart from the engines'.
+
+### 11.2 Numeric checker
+
+The checker is deterministic and uses no model. It applies to the 52 questions whose FinanceBench answer, stripped, matches `^\(?[-−]?\$?\d[\d,]*(?:\.\d+)?%?\)?$` (the list is in TESTING T11.5).
+
+**Gold.**
+
+- The sign is negative if the answer starts with `-` or `−`, or is in parentheses.
+- `%` makes it a percent.
+- The value is the digits without commas; d is the number of digits after the decimal point.
+- **Question scale S:** `\bin\s+USD\s+(thousands?|millions?|billions?)\b` (case ignored) gives 10^3, 10^6 or 10^9; no match gives 1. Percent golds use S = 1.
+- G = sign × value × S.
+
+**Candidate.** F = `final_answer` of the visible answer.
+
+- `None` gives `unparsed`. A declined F (section 10.3) gives `declined`.
+- Otherwise F is split at whitespace into words. From both ends of each word, the characters `"`, `'`, `*`, `_`, `“`, `”`, `‘` and `’` are stripped, and from its end also `.`, `,`, `;`, `:`, `!` and `?`, until none is left.
+- A word is a number if it fully matches `\(?(?P<s1>[-−])?\$?(?P<s2>[-−])?(?P<num>\d{1,3}(?:,\d{3})+|\d+)(?P<frac>\.\d+)?(?P<suf>%|bn)?\)?` (case ignored), with the parentheses either both present or both absent. So `Q4`, `FY2022`, `3M's` and `$1,577M` are not numbers.
+- A number is negative if `s1` or `s2` matched, or if it is in parentheses.
+- The next word, stripped the same way and lowercased, is its scale word if it is one of `%`, `percent`, `thousand(s)`, `million(s)`, `billion(s)`, `bn` and `trillion(s)`.
+- A number is a bare year, and is skipped, if it is an integer from 1900 to 2100 with no comma, sign, `$`, suffix or scale word. The first number that is not a bare year is the candidate number. If there is none, the label is `unparsed`.
+- **Value.** v = sign × num.frac × the multiplier of the scale (thousand 10^3, million 10^6, billion and bn 10^9, trillion 10^12; `%` and `percent` make it a percent).
+
+**Values tried:**
+
+- With a scale word (thousand to trillion), or as a percent: v.
+- Otherwise: both v and v × S, since the answer may follow the question's unit as the prompt asks, or give the full amount.
+- When exactly one of gold and candidate is a percent, 100 · x and x / 100 are also tried for each value x above.
+
+**Rule.** The answer is `correct` if any value x tried has |x − G| ≤ max(0.5 × 10^(−d) × S, 0.01 × |G|). Otherwise it is `incorrect`. The tolerance is the grader's rule 2: equal after rounding to the gold's decimals, or within 1 %.
+
+**Agreement reported**, per run and pooled: the checker's label against the grader's label, on rows where both gave correct, incorrect or declined. The rows left out (checker `unparsed`, grader `ungraded`) are counted. Agreement is a percent with a Wilson interval, and Cohen's kappa over the three labels. Every disagreement is listed in the results.
+
+### 11.3 Blind labels by the owner
+
+This is a to-do, and nothing is claimed until it is done.
+
+**Sample.** 60 answers: 15 from each of `single/nemotron-off`, `single/nemotron-on`, `single/haiku-1` and `single/sonnet`, and within each run 5 per question type. Draw with `rng = random.Random(20261216)`: for each run in that order, and each question type in sorted order, `rng.sample(sorted(ids of that type with a graded answer in that run), 5)`.
+
+**Packet.** `private/blind/packet.csv` (git-ignored) has one row per item:
+
+- the item number, 1 to 60, in an order shuffled with `random.Random(20261217)`;
+- the question, the reference answer, the analyst's note and the candidate's visible answer;
+- empty `label` and `note` columns for the owner.
+
+It shows no run or engine name and no grader label. The key from item to (run, id) is in `private/blind/key.json`, and only the scoring command reads it.
+
+**Score.** `python -m filings.blind score` writes `results/grades/blind-summary.json`. It reports agreement with the grader as a percent with a Wilson interval and as Cohen's kappa, per run and pooled, and lists the disagreements.
+
+If the labels are never made, README says: "The grader was checked against the deterministic numeric checker on the 52 single-number questions only; the planned blind check of 60 answers by a person was not done." No blind figure then appears anywhere.
+
+### 11.4 Grader repeat
+
+The 60 answers of 11.3 are graded a second time after the first pass, with the same requests. The number of labels that change out of 60 is reported. The first pass's labels are used everywhere else.
+
+## 12. Metrics
+
+### 12.1 Accuracy
+
+Per run, accuracy is correct / 150. Everything else counts as not correct: incorrect, declined (by the answer or by an engine refusal), `no_answer`, `error` and `ungraded`.
+
+It is reported overall; per document type (`10k` 112, `10q` 15, `8k` 9, `Earnings` 14); per question type (50 each); and for the 10-K subset on its own. The declined rate is reported separately.
+
+### 12.2 Retrieval
+
+Retrieval is reported per setting; the engines do not change it.
+
+- **Gold pages** of a question: (`doc_name`, `evidence_page_num` + 1) for each evidence item, duplicates kept. Two questions have two items on one page.
+- **Retrieved pages** of a ranked chunk list: (`doc_id`, page) of each chunk, in rank order.
+- **Page recall@k** of a question: the number of evidence items whose page is among the first k retrieved chunks, divided by the number of evidence items. It is reported as the mean over the 150 questions, for k = 1, 3, 5 and 10, for the fused list and for the vector and full-text lists alone.
+- **MRR@10:** the mean over questions of 1 / (rank of the first of the first 10 chunks that lies on a gold page), or 0 if none does.
+
+### 12.3 Citation correctness
+
+An answer's citation is correct if at least one cited passage lies on a gold page (same document and page).
+
+The rate is reported per run over the answers that are not declined, `error` or `no_answer`, with that denominator stated. Also reported: the share of those answers with no valid citation, and the rate among correct answers.
+
+### 12.4 Latency
+
+Per request, two times in seconds: from send to the first answer token (TTFA), and from send to the end (total).
+
+The first answer token:
+
+- **Claude:** as in section 10.2.
+- **Nemotron, reasoning off:** the first streamed content with non-whitespace text.
+- **Nemotron, reasoning on:** the first streamed chunk after which the completion so far contains `</think>` followed by non-whitespace text.
+
+Reported: p50 and p90 by nearest rank (the value at position ⌈p · n / 100⌉ of the sorted list, counted from 1), over the requests that succeeded, with n.
+
+With 8 requests in flight, the times include waiting inside the server (vLLM) or at the API (Claude).
+
+### 12.5 Tokens
+
+The mean input and output tokens per request:
+
+- **Claude:** `usage.input_tokens` and `usage.output_tokens`, thinking included.
+- **Nemotron:** `prompt_tokens` and `completion_tokens`, reasoning included.
+
+### 12.6 Cost per 1,000 questions
+
+**Claude.**
+
+- A request costs input tokens × the input price + output tokens × the output price.
+- The Haiku rate card is chosen per request by its input tokens: up to 100,000 gives the lower prices.
+- Cost per 1,000 = the mean request cost over the requests that succeeded × 1,000, at list price.
+- A Batch API line = the same × 0.5. It is computed, not run.
+
+**Nemotron.** The wall-clock hours of the run, from the first request sent to the last response ended, × $0.8048 ÷ the number of questions × 1,000.
+
+- This assumes the GPU is busy the whole time at 8 requests in flight.
+- It leaves out server start-up, idle time, storage and data transfer.
+
+**Grader.** Reported separately, in total and per graded answer.
+
+## 13. Statistics and decision rule
+
+**Interval of an accuracy.** Wilson 95 %, z = 1.959963984540054.
+
+**Main comparison.** `single/nemotron-off` minus `single/haiku-1`, paired by question. With a_i and b_i in {0, 1} the correct indicators, the difference in points is d = 100 × (mean(a) − mean(b)).
+
+**Its 95 % interval** is a paired bootstrap percentile interval:
+
+```python
+rng = numpy.random.Generator(numpy.random.PCG64(20261215))
+idx = rng.integers(0, 150, size=(100_000, 150))  # one call, int64
+d_j = 100 * (a[idx].sum(axis=1) - b[idx].sum(axis=1)) / 150
+L, U = numpy.quantile(d_j, [0.025, 0.975], method="linear")
+```
+
+**Exact McNemar**, for information only (the verdict uses the interval): with b = Nemotron right and Haiku wrong, and c = the reverse, p = min(1, 2 × Σ_{i=0}^{min(b, c)} C(b + c, i) / 2^(b + c)), and p = 1 when b + c = 0.
+
+**Imputation for the verdict.** In the main comparison only:
+
+- a `haiku-1` row that is `error` or `ungraded` counts as correct;
+- a `nemotron-off` row that is `error`, `no_answer` or `ungraded` counts as incorrect;
+- their numbers are reported next to the verdict.
+
+An engine refusal is a real outcome and counts as not correct.
+
+**Verdict**, with a margin of 10 points and L and U given to one decimal:
+
+| Verdict | Condition | Wording |
+|---|---|---|
+| passes | L > −10 | "Non-inferior within 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off) on one L4 is at most 10 points less accurate than Claude Haiku 5.5 (95 % interval of the difference: [L, U] points)." |
+| fails | U < −10 | "Worse by more than 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off) on one L4 is less accurate than Claude Haiku 5.5 by more than the margin (95 % interval of the difference: [L, U] points)." |
+| inconclusive | otherwise | "Inconclusive: the 95 % interval of the difference, [L, U] points, contains −10." |
+
+**Other comparisons** get an interval by the same bootstrap and no verdict:
+
+- `nemotron-on` − `haiku-1`, `sonnet` − `haiku-1`, `nemotron-on` − `nemotron-off`;
+- `haiku-2` − `haiku-1`, with the number of questions whose correct or not-correct status differs (flips);
+- `shared/nemotron-off` − `shared/haiku`;
+- the main comparison within each document type and question type. These are descriptive, and their intervals are wide.
+
+Cost and latency are reported with their definitions, and no test is run on them.
+
+## 14. Freeze
+
+Before any retrieval or answer run touches a FinanceBench question, a commit adds `config/freeze.json`, and nothing it pins changes afterwards. It holds:
+
+- the dataset repository, revision, file SHA-256 and question-list SHA-256 (section 1);
+- the PDF commit, and the SHA-256 of `pins/financebench.sha256`;
+- the embedding model id and revision, and the SHA-256 of every model file used;
+- the SHA-256 of `config/eval.toml`, `prompts/answer.txt` and `prompts/grader.txt`;
+- the time of the freeze (UTC).
+
+`config/eval.toml` holds every setting of sections 3 to 13, with the values this document gives:
+
+- the parser and its version;
+- chunk size and stride, and the header format;
+- the embedding model, query instruction, threads and batch size;
+- depth 50, RRF k = 60 and 10 passages;
+- the full-text configuration (`english`) and rank normalisation (1);
+- the vLLM command and, for each run, the model id, request settings, max tokens and concurrency;
+- the grader's model, effort and max tokens;
+- prices with their dates, and the GPU price with its date;
+- the margin, z, B and every seed (11.1, 11.3, 13, 18).
+
+T14.4 checks that its values equal this document's.
+
+**The gate.** `filings.freeze.load_test_questions` is the only way the retrieval and answer commands load FinanceBench questions. It raises unless:
+
+- `config/freeze.json` exists;
+- every hash in it matches the file on disk;
+- the working tree has no uncommitted change under `filings/`, `config/` or `prompts/`.
+
+Every results file records the commit and the SHA-256 of `freeze.json`.
+
+**After the freeze**, a bug in the code may still be fixed. The fix and its reason go into this document as an amendment and into `LOG.md`, and every run it affects is rerun in full. Both versions are kept.
+
+The development runs (section 21) are the only runs before the freeze.
+
+## 15. Order of runs, budget and stop lines
+
+1. **Data prep, on the Mac:**
+   - download and check the development PDFs and the embedding model ([DATA.md](DATA.md));
+   - parse, chunk, embed and load the 84 + 6 documents;
+   - repeat the evidence check on the clean text (expected: 188 of 189 found, as in DATA.md);
+   - record the counts.
+2. **Development set** (section 21).
+3. **Development runs.** All engines on the development set; Nemotron in a first GPU session of at most 45 minutes. These check the answer reading, citations, times and costs.
+4. **Freeze commit** (section 14).
+5. **Retrieval** of the 150 questions in both settings, which writes the prompts.
+6. **Claude, on the Mac:** `single/haiku-1`, `single/sonnet`, `single/haiku-2`, then `shared/haiku`.
+7. **Second GPU session**, with the server started once: `single/nemotron-off`, `single/nemotron-on`, `shared/nemotron-off`, then the optional `single/nemotron-off-2`.
+8. **Grading** (11.1, 11.2, 11.4), then results, the README table, the website export and the blind packet.
+9. **Review.**
+
+**API budget.** API spend is counted from usage at list price. Every command that calls the API takes `--budget-usd` and starts no new request once the spend reaches it.
+
+The planning estimate below is not a result. It assumes about 5,000 input and 1,500 to 2,500 output tokens per answer, and about 1,500 input and 1,000 output tokens per grade:
+
+| Item | Estimate |
+|---|---|
+| Claude engines | about $6 (Sonnet about $5, Haiku about $0.6) |
+| Grader, about 1,300 grades | about $35 |
+| Development runs | about $10 |
+| Total | about $50, capped at $100 unless the owner approves more |
+
+If money runs short, the `shared` runs are dropped first.
+
+**GPU.** The planning estimate for step 7 is 1 to 1.5 hours. The stop line is 2 hours after the server starts. At the line, the run in progress is stopped and kept as failed. Runs not yet started are dropped in this order: `nemotron-off-2`, `shared/nemotron-off`, `nemotron-on`.
+
+Failed runs are kept and reported.
+
+## 16. Results files and commands
+
+Every results file has a `meta` object with:
+
+- the command, the git commit and the SHA-256 of `freeze.json`;
+- the UTC start and end;
+- the versions: Python, the packages, and vLLM and the driver for GPU runs;
+- the machine.
+
+Commands, run from the repository root:
+
+| Step | Command |
+|---|---|
+| ingest | `uv run python -m filings.ingest --corpus financebench` (also `dev`, `edgar`) |
+| retrieval | `uv run python -m filings.retrieve --setting single` (also `shared`; `--questions dev` for development) |
+| Claude run | `uv run python -m filings.run_claude --setting single --run haiku-1 --budget-usd 5` |
+| Nemotron run (GPU host) | `flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 python -m filings.hostrun --setting single --run nemotron-off` |
+| collect a host run | `uv run python -m filings.collect --setting single --run nemotron-off` |
+| grade | `uv run python -m filings.grade --budget-usd 60` |
+| numeric check | `uv run python -m filings.numeric` |
+| summary | `uv run python -m filings.summary` |
+| README table | `uv run python -m filings.readme --write README.md` (`--check` in CI) |
+| website export | `uv run python -m filings.export_site --out site-export` |
+| blind labels | `uv run python -m filings.blind packet`, later `score` |
+| EDGAR demo | `uv run --env-file .env python -m filings.edgar fetch` |
+
+Files:
+
+| Path | Content | Committed |
+|---|---|---|
+| `results/retrieval/<setting>.jsonl` | per question: id, gold pages, vector and full-text lists (50 each), fused 10 with scores, prompt SHA-256 | yes |
+| `results/retrieval/<setting>-summary.json` | recall@k and MRR, overall and by type | yes |
+| `results/answers/<setting>/<run>.jsonl` | per question: id, prompt SHA-256, visible answer, final answer, citations, flags, usage, times, stop reason, attempts | yes |
+| `results/answers/<setting>/<run>-meta.json` | settings; for Nemotron also the server command, start-up lines, package freeze and GPU samples summary | yes |
+| `results/grades/grader.jsonl`, `grader-repeat.jsonl`, `numeric.jsonl` | labels and reasons | yes |
+| `results/summary.json` | every reported figure, with its definition and n | yes |
+| `results/planted.txt` | the planted-bug check (TESTING 23) | yes |
+| `data/runs/<setting>/prompts.jsonl`, raw completions with reasoning, GPU samples, server logs | inputs and raw outputs | no (git-ignored) |
+
+The passage texts are not committed, because the PDFs' repository states no license. The prompt SHA-256 lets anyone with the pinned files rebuild the prompts and compare. `filings.collect` checks that all runs of a setting have the same prompt SHA-256 for each question.
+
+## 17. README numbers
+
+README's results table is written from `results/summary.json` by `python -m filings.readme --write README.md`, between `<!-- results:begin -->` and `<!-- results:end -->`. CI runs `--check`. A figure not measured is `[X]`. No number gets into README any other way. Until the first results exist, README shows no numbers.
+
+## 18. Website export
+
+`python -m filings.export_site --out site-export` writes three kinds of JSON file for the owner's website to render later. Each has `"schema": "filings-rag-mcp/site-export/1"`. Every figure not measured is `null`. Nothing in them names a person.
+
+**`site-export/project.json`:**
+
+```json
+{
+  "schema": "filings-rag-mcp/site-export/1",
+  "title": null,
+  "summary": "Question answering over SEC filings with page citations, served over MCP, and a measured comparison of an open 9B model on one L4 GPU with Claude.",
+  "status": "specification",
+  "generated_utc": "2026-12-15T00:00:00Z",
+  "commit": "<git commit>",
+  "dataset": {
+    "name": "FinanceBench, open sample",
+    "questions": 150,
+    "license": "CC BY-NC 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "citation": "Islam, Kannappan, Kiela, Qian, Scherrer and Vidgen, FinanceBench: A New Benchmark for Financial Question Answering, arXiv:2311.11944, 2023",
+    "url": "https://huggingface.co/datasets/PatronusAI/financebench",
+    "changes": "Questions and reference answers are shown unchanged; the passages, model answers and grades come from this project."
+  },
+  "links": {"repository": null, "engineering_workflow": "docs/AGENT-WORKFLOW.md"}
+}
+```
+
+`title` stays `null` until the owner chooses the display name ([PLAN](PLAN.md)).
+
+**`site-export/comparison.json`:**
+
+```json
+{
+  "schema": "filings-rag-mcp/site-export/1",
+  "setting": "single",
+  "questions": 150,
+  "engines": [
+    {
+      "run": "nemotron-off",
+      "label": "Nemotron Nano 9B v2 FP8, reasoning off, one L4",
+      "accuracy": {"value": null, "ci95": [null, null], "correct": null, "n": 150},
+      "by_doc_type": {"10k": null, "10q": null, "8k": null, "Earnings": null},
+      "by_question_type": {"domain-relevant": null, "metrics-generated": null, "novel-generated": null},
+      "declined_rate": null,
+      "citation_correct": {"value": null, "n": null},
+      "latency_s": {"ttfa_p50": null, "ttfa_p90": null, "total_p50": null, "total_p90": null, "n": null},
+      "tokens_mean": {"input": null, "output": null},
+      "cost_per_1000_usd": {"list": null, "batch": null, "basis": "GPU wall-clock hours × $0.8048 per hour (2026-12-01), GPU assumed busy the whole time"}
+    }
+  ],
+  "main_comparison": {
+    "a": "nemotron-off", "b": "haiku-1",
+    "difference_points": null, "ci95_points": [null, null], "margin_points": 10,
+    "verdict": null, "verdict_text": null, "mcnemar_p": null, "imputed_rows": {"a": null, "b": null}
+  },
+  "retrieval": {"recall_at_10": null, "mrr_at_10": null},
+  "grader_checks": {"numeric_agreement": null, "numeric_kappa": null, "blind_agreement": null, "grader_repeat_changes": null},
+  "prices": [{"item": "claude-haiku-5-5", "price": "$0.10 / $0.50 per million input / output tokens", "date": "2026-11-03"}],
+  "notes": []
+}
+```
+
+There is one entry in `engines` per run of the `single` setting. `batch` is `null` for Nemotron.
+
+**`site-export/traces/<financebench_id>.json`**, for three questions fixed before any run: `financebench_id_01028` (domain-relevant), `financebench_id_10130` (metrics-generated, two evidence items) and `financebench_id_00299` (novel-generated). They are chosen with `rng = random.Random(20261215)`: for each question type in sorted order, the id at index ⌊rng.random() × count⌋ of that type's ids in file order. Each file:
+
+```json
+{
+  "schema": "filings-rag-mcp/site-export/1",
+  "financebench_id": "financebench_id_10130",
+  "question": "…",
+  "doc": {"doc_id": "CORNING_2020_10K", "company": "Corning", "form": "Form 10-K", "source_url": "…"},
+  "gold": {"answer": "…", "evidence_pages": [70, 72]},
+  "retrieval": {
+    "setting": "single",
+    "passages": [{"label": "P1", "chunk": "CORNING_2020_10K:p70:c0", "page": 70, "text": "…", "citation_url": "…#page=70", "on_gold_page": true}]
+  },
+  "answers": [
+    {
+      "run": "nemotron-off",
+      "visible_answer": "…",
+      "final_answer": "…",
+      "citations": [1, 3],
+      "citation_correct": true,
+      "grade": {"label": "correct", "reason": "…"},
+      "numeric_check": "correct",
+      "ttfa_s": null,
+      "total_s": null
+    }
+  ]
+}
+```
+
+The passage texts in these three files are short quotations from public filings, with links to the source. Whether they are published is part of the owner's publishing decision.
+
+## 19. EDGAR live path (demo, not evaluated)
+
+**Client.** `filings/edgar.py` uses standard-library HTTP (`urllib.request`), and every request goes through section 20.
+
+**User-Agent.**
+
+- It is the environment variable `SEC_USER_AGENT`, which is set only by `uv run --env-file .env …`. The owner writes `.env`.
+- If it is missing or empty, the client stops with an error before any request.
+- The value is never printed, logged or written to a file.
+- Headers: `User-Agent` and `Accept-Encoding: gzip, deflate`.
+
+**Rate.** At most 2 requests per second: at least 0.5 s between the starts of two requests (monotonic clock), across the process.
+
+**On a 403:**
+
+- The request is not retried. The client writes `data/edgar/STOP-403` with the UTC time and the URL, and stops.
+- While the marker is less than 10 minutes old, every request raises without touching the network.
+- Nothing routes around a 403: no other user agent, host or proxy, and no change of request pattern.
+
+**Other statuses:**
+
+- 429 and 5xx are retried by section 20, honouring `Retry-After`.
+- 400, 401 and 404 are never retried.
+
+**Date window.** The client sends no request while the date in America/New_York is between 2027-01-10 and 2027-01-18, both included.
+
+**Requests.**
+
+- `https://data.sec.gov/submissions/CIK{cik:010d}.json`;
+- then the primary document of the latest 10-K, `https://www.sec.gov/Archives/edgar/data/{cik}/{accession without dashes}/{primaryDocument}`.
+
+The demo covers three companies with older filings in FinanceBench, so a newer filing sits next to the evaluated ones: 3M (CIK 66740), PepsiCo (CIK 77476) and Verizon (CIK 732712). That is 2 requests each, 6 in all. CHECK: the names and CIKs against the submissions JSON when it is fetched.
+
+**Storage.** Responses go to `data/edgar/` (git-ignored). `results/edgar-demo.json` records each URL, the fetch time, the size and the SHA-256, but never the user agent.
+
+**Pages.** The primary document (HTML or inline XBRL) is split at CSS page breaks:
+
+- A start tag whose `style`, lowercased with whitespace removed, contains `page-break-before:always` or `break-before:page` starts a new page before the tag.
+- A style with `page-break-after:always` or `break-after:page` starts one after the element ends, at once for a void element such as `<hr>`.
+
+**Text.**
+
+- All text outside `head`, `script`, `style`, `ix:header`, and elements whose style contains `display:none`.
+- Each run of whitespace in a text node becomes one space.
+- The end of `p`, `div`, `br`, `tr`, `li`, `h1` to `h6` and `table` adds `"\n"`; the end of `td` and `th` adds `" "`.
+- Then section 3.2 applies.
+
+A document with no page break is an error, because its page numbers would mean nothing. Pages are numbered from 1 in document order. They are the split's numbers, not the printed page numbers, and the citation label says so.
+
+**Corpus.** `edgar`. The doc_id is `EDGAR_{cik}_{accession}`. The form comes from the submissions JSON. The source URL is the document's URL.
+
+**Tests** use hand-made HTML and JSON fixtures. A guard makes any socket connection in a test fail (T19.8).
+
+## 20. Backoff helper
+
+`filings/backoff.py` imports only the standard library.
+
+**Delay.** `retry_delay(attempt, u, base=1.0, cap=60.0) = u × min(cap, base × 2**attempt)`. This is full jitter. `attempt` is 0 for the first retry, and u comes from `random.random()`, which can be injected.
+
+**`Retry-After`.** When a response carries the header (429 and 503 in practice), its value replaces the computed delay. The value is either non-negative seconds (integer or decimal) or an HTTP-date, which gives the seconds until that time (at least 0). Above 300 s, the helper gives up with an error that says so. A value it cannot read is ignored.
+
+**Retried:**
+
+- HTTP 408, 429, 500, 502, 503, 504 and 529;
+- network errors: connection refused or reset, timeouts, failed name lookups;
+- for Claude, also the SDK's `APIConnectionError` and `APITimeoutError`, and an `APIStatusError` with one of the statuses above, raised before or during the stream. A stream that fails is restarted from the beginning, and its partial output is thrown away.
+
+**Never retried:** every other status, including 400, 401, 403, 404, 413 and 422.
+
+**Attempts in total**, the first included: Claude 6, EDGAR 5, vLLM on the loopback 3.
+
+**Other rules.**
+
+- Sleep, random and clock are parameters, so tests do not wait.
+- There is a synchronous and an `async` form.
+- Each retry is logged to stderr with the status and the delay, never with headers or credentials.
+
+## 21. Development set
+
+**Documents.** 6 files from the same PDF commit, of companies that are not among FinanceBench's 32: `APPLE_2022_10K`, `MCDONALDS_2022_10K`, `ORACLE_2023_10K`, `SALESFORCE_2023_10K`, `EBAY_2023Q2_10Q` and `INTEL_2023Q1_EARNINGS`. Sizes and git blobs are in DATA.md.
+
+**Questions.** 30, 5 per document:
+
+- 10 in the spirit of each FinanceBench question type:
+  - metrics-generated: a figure or ratio from the statements;
+  - domain-relevant: a question an analyst would ask about the business;
+  - novel-generated: one that needs reading and a step of reasoning.
+- At least 10 have a single-number answer.
+
+**How they are written.** Separately from the code, from those 6 PDFs and this section only, without reading the 150 FinanceBench questions, so that no development question paraphrases a test question. Each item has:
+
+- `dev_id` (`dev-01` … `dev-30`), `doc_id`, `question`, `answer`;
+- `evidence`, a list of {`page` (from 1), `quote` (verbatim from the page)};
+- `question_type`, and `answer_kind` (`number` or `words`).
+
+**How they are checked.** An independent second pass reads the PDF pages and the items, not the first pass's notes:
+
+- every quote must be found on its page (`alnum_stream` match, section 3.3);
+- every answer is worked out again.
+
+An item the two passes disagree on is dropped, not edited until they agree; the number dropped is recorded.
+
+**Use.**
+
+- `dev/questions.jsonl` is committed.
+- Development runs use corpus `dev`, with the same code and settings. They are the only runs before the freeze.
+- A setting changed because of a development result is an amendment to this document, made before the freeze.
+
+## 22. CI
+
+GitHub Actions runs on push and pull request:
+
+- `uv sync --locked`;
+- `uv run ruff check` and `uv run ruff format --check`;
+- `uv run pytest -q`, with a pgvector service container (the image of section 1, by digest) on `127.0.0.1:5435` for the `db` tests;
+- `uv run python -m filings.readme --check README.md`.
+
+CI has no API credentials, no models, no PDFs and no GPU. The tests that need them are skipped, with the reason, and never passed.
+
+**Test markers:**
+
+| Marker | What the test needs |
+|---|---|
+| `db` | PostgreSQL at 127.0.0.1:5435 |
+| `model` | the embedding model files |
+| `data` | the FinanceBench file and PDFs |
+| `gpu` | the GPU host |
+| `api` | the Anthropic API; never in CI or the default run, only with `-m api` |
+
+A plain `uv run pytest -q` runs every test whose needs are present and skips the rest, with the reason.
+
+## 23. Published interface
+
+The package `filings/` sits at the repository root and runs as `python -m filings.<module>` from the root. Tests are written against these names; anything not listed is internal.
+
+| Module | Names |
+|---|---|
+| `filings.textnorm` | `clean_page_text(raw: str) -> str`; `norm_text(s: str) -> str`; `alnum_stream(s: str) -> str`; `shingles(s: str) -> set[tuple[str, ...]]`; `containment(part: set, whole: set) -> float` |
+| `filings.parse` | `parse_pdf(path: Path) -> list[str]`: clean texts, item i is page i + 1 |
+| `filings.questions` | `Question` (dataclass: `financebench_id`, `question`, `answer`, `justification`, `doc_name`, `doc_type`, `question_type`, `company`, `evidence`); `load_questions(path: Path) -> list[Question]`; `gold_pages(q: Question) -> list[tuple[str, int]]` |
+| `filings.chunk` | `window_bounds(n_tokens: int, size: int = 384, stride: int = 320) -> list[tuple[int, int]]`; `Chunk` (dataclass: `doc_id`, `page`, `index`, `text`, `start`, `end`, `n_tokens`, property `key`); `chunk_page(doc_id: str, page: int, text: str, tokenizer, size: int = 384, stride: int = 320) -> list[Chunk]` (any tokenizer whose `encode(text, add_special_tokens=False)` returns an object with `.ids` and `.offsets`); `chunk_key(doc_id: str, page: int, index: int) -> str`; `parse_chunk_key(key: str) -> tuple[str, int, int]`; `chunk_order(key: str) -> tuple[str, int, int]`; `form_label(doc_type: str) -> str`; `header(company: str, form: str, doc_id: str, page: int) -> str` |
+| `filings.embed` | `Embedder(model_dir: Path, threads: int = 4, batch: int = 32)` with `.embed_passages(texts: list[str]) -> numpy.ndarray` (n × 768, float32) and `.embed_query(text: str) -> numpy.ndarray` (768,); `QUERY_INSTRUCTION` |
+| `filings.db` | `connect(dsn: str \| None = None, read_only: bool = False)`; `create_schema(conn)` |
+| `filings.search` | `Scope(corpus: str, doc_id: str \| None = None, company: str \| None = None)`; `rrf_fuse(lists: list[list[str]], rrf_k: int = 60, top: int = 10) -> list[tuple[str, float]]`; `vector_search(conn, qvec, scope: Scope, depth: int = 50) -> list[tuple[str, float]]`; `fts_search(conn, query: str, scope: Scope, depth: int = 50) -> list[tuple[str, float]]`; `hybrid_search(conn, embedder, query: str, scope: Scope, k: int = 10) -> SearchResult` (fields `vector`, `fts`, `fused`, `passages`) |
+| `filings.prompt` | `render_passages(passages) -> str`; `render_answer_prompt(question: str, passages) -> str`; `render_grader_prompt(question: str, gold_answer: str, justification: str, candidate: str) -> str`; `nemotron_messages(prompt: str, reasoning: bool) -> list[dict]` |
+| `filings.answer` | `visible_answer(completion: str, reasoning: bool) -> str \| None`; `final_answer(text: str) -> str \| None`; `citations(text: str, n_passages: int) -> tuple[list[int], int]`; `is_declined(final: str \| None) -> bool` |
+| `filings.claude` | `answer_request(model: str, effort: str, prompt: str, max_tokens: int = 16384) -> dict`; `grader_request(grader_prompt: str) -> dict`; `GRADE_SCHEMA`; `consume_stream(events, clock) -> ClaudeResult` |
+| `filings.hostrun` | standard library only; `request_body(run: dict, prompt: str) -> dict`; `read_stream(lines, clock, reasoning: bool) -> StreamResult` (fields `text`, `finish_reason`, `prompt_tokens`, `completion_tokens`, `t_first_token`, `t_first_answer`, `t_end`) |
+| `filings.grade` | `parse_grade(text: str) -> Grade`; `grading_order(keys: list[tuple[str, str, str]], seed: int = 20261215) -> list[tuple[str, str, str]]` |
+| `filings.numeric` | `parse_gold(answer: str) -> GoldNumber \| None`; `question_scale(question: str) -> int`; `candidate_numbers(final: str) -> list[CandidateNumber]`; `check(final: str \| None, gold: GoldNumber, scale: int) -> str` (`correct`, `incorrect`, `declined`, `unparsed`) |
+| `filings.metrics` | `page_recall(retrieved: list[tuple[str, int]], gold: list[tuple[str, int]], k: int) -> float`; `reciprocal_rank(retrieved, gold, k: int = 10) -> float`; `citation_correct(cited: list[int], passage_pages: list[tuple[str, int]], gold) -> bool`; `accuracy(labels: list[str]) -> float`; `nearest_rank(values, p: float) -> float` |
+| `filings.stats` | `Z95 = 1.959963984540054`; `wilson(k: int, n: int, z: float = Z95) -> tuple[float, float]`; `mcnemar_exact(b: int, c: int) -> float`; `paired_bootstrap(a, b, B: int = 100_000, seed: int = 20261215) -> tuple[float, float]` (points); `verdict(lo: float, hi: float, margin: float = 10.0) -> str`; `cohen_kappa(x: list[str], y: list[str], labels: list[str]) -> float`; `flips(x: list[bool], y: list[bool]) -> int` |
+| `filings.cost` | `claude_request_usd(model: str, input_tokens: int, output_tokens: int, cache_creation: int = 0, cache_read: int = 0) -> float`; `per_1000(costs: list[float]) -> float`; `gpu_per_1000(wall_seconds: float, n_questions: int, usd_per_hour: float = 0.8048) -> float` |
+| `filings.freeze` | `question_list_sha256(ids: list[str]) -> str`; `verify_freeze(path: Path) -> dict`; `load_test_questions(...) -> list[Question]` |
+| `filings.backoff` | standard library only; `retry_delay(attempt: int, u: float, base: float = 1.0, cap: float = 60.0) -> float`; `parse_retry_after(value: str, now: datetime) -> float \| None`; `is_retryable_status(status: int) -> bool`; `call_with_backoff(fn, *, max_attempts, sleep, rand, now)`; `acall_with_backoff(...)` |
+| `filings.edgar` | `EdgarClient(user_agent: str, *, stop_file: Path, opener, clock, sleep, now)` with `.get(url: str) -> bytes`; `check_window(now: datetime) -> None`; `split_html_pages(html: str) -> list[str]` |
+| `filings.mcp_server` | the `MCPServer` instance `mcp` with the tools of section 8 |
+| `filings.blind` | `draw_sample(graded: dict[str, list[tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str]]` |
