@@ -10,7 +10,6 @@ import re
 from dataclasses import dataclass
 
 import pytest
-from testsupport import expect_error
 
 from filings.chunk import (
     chunk_key,
@@ -83,8 +82,8 @@ def test_t4_2_chunk_page_with_a_whitespace_tokenizer():
 def test_t4_3_keys_and_chunk_order():
     """T4.3: chunk keys and chunk order (SPEC 4)."""
     assert chunk_key("3M_2018_10K", 59, 0) == "3M_2018_10K:p59:c0"
-    assert parse_chunk_key("EDGAR_66740_0000066740-25-000010:p3:c1") == (
-        "EDGAR_66740_0000066740-25-000010",
+    assert parse_chunk_key("EDGAR_66740_000006674025000010:p3:c1") == (
+        "EDGAR_66740_000006674025000010",
         3,
         1,
     )
@@ -117,8 +116,9 @@ def test_t4_4_form_labels(doc_type, form):
 
 @pytest.mark.parametrize("doc_type", ["10K", "earnings", "10-K", "Form 10-K", "20f", ""])
 def test_t4_4_any_other_doc_type_raises(doc_type):
-    """T4.4: anything else raises (SPEC 4)."""
-    expect_error(form_label, doc_type)
+    """T4.4: anything else raises ValueError (SPEC 4)."""
+    with pytest.raises(ValueError):
+        form_label(doc_type)
 
 
 def test_t4_4_header():
