@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
+import subprocess
+from pathlib import Path
 
 import pgutil
 import psycopg
 import pytest
+from testsupport import spec_block, spec_section
 
 from filings import db
 
@@ -387,3 +391,157 @@ def test_t2_4_create_schema_matches_spec_and_is_idempotent():
             assert version == [("1.0.0",)]
             server_version = conn.execute("SHOW server_version").fetchone()[0]
             assert server_version.startswith("17.12"), server_version
+
+
+# --- T2.5: scripts/db.sh with a fake docker ---------------------------------------------
+
+# SPEC 2: whether the container exists is told by this command.
+INSPECT = "docker inspect --format '{{.State.Status}}' filings-rag-pg"
+FORBIDDEN_WORDS = {"rm", "prune", "--rm"}
+
+
+def _inspect_call() -> list[str]:
+    """The words of the inspect command of SPEC 2, after `docker`."""
+    assert f"`{INSPECT}`" in spec_section("2"), "SPEC 2 gives another inspect command"
+    return shlex.split(INSPECT)[1:]
+
+
+def _create_call() -> list[str]:
+    """The words of the create command, after `docker`, as the sh block of SPEC 2 gives them."""
+    words = shlex.split(spec_block("2", "sh").replace("\\\n", " "))
+    assert words[:2] == ["docker", "run"] and words[-1] == IMAGE, words
+    return words[1:]
+
+
+def _fake_docker(folder: Path, replies: dict[str, tuple[str, int]]) -> Path:
+    """Writes the fake `docker` of T2.5 into `folder` and returns its log, empty.
+
+    Each call appends to the log the number of its arguments, then the arguments, each
+    ended by a NUL byte. To a call whose first argument is a key of `replies`, the fake
+    prints the text given there on stdout and exits with the status given there; to any
+    other call it prints nothing and exits with status 0.
+    """
+    log = folder / "docker.log"
+    log.write_bytes(b"")
+    lines = [
+        "#!/bin/sh",
+        f'printf \'%s\\0\' "$#" "$@" >> {shlex.quote(str(log))}',
+        'case "$1" in',
+    ]
+    for command, (text, status) in replies.items():
+        lines.append(f"  {command}) printf '%s' {shlex.quote(text)}; exit {status} ;;")
+    lines += ["esac", "exit 0", ""]
+    fake = folder / "docker"
+    fake.write_text("\n".join(lines), encoding="utf-8")
+    fake.chmod(0o755)
+    return log
+
+
+def _calls(log: Path) -> list[list[str]]:
+    """The calls that the fake logged, each as the list of its arguments."""
+    items = log.read_bytes().split(b"\0")
+    assert items[-1] == b"", "the log does not end with a NUL byte"
+    items = items[:-1]
+    calls = []
+    while items:
+        count = int(items[0])
+        calls.append([item.decode("utf-8") for item in items[1 : 1 + count]])
+        items = items[1 + count :]
+    return calls
+
+
+def _run_db_sh(
+    repo_root: Path, tmp_path: Path, args: list[str], replies: dict[str, tuple[str, int]]
+) -> tuple[subprocess.CompletedProcess, list[list[str]]]:
+    """Runs `scripts/db.sh <args>` from the repository root, the fake docker first on PATH.
+
+    Returns the finished process and the docker calls; no call has a forbidden word.
+    """
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    log = _fake_docker(folder, replies)
+    env = dict(os.environ)
+    env["PATH"] = os.pathsep.join([str(folder), env.get("PATH", os.defpath)])
+    # Were the real docker reached all the same, it would find no daemon to talk to.
+    env["DOCKER_HOST"] = f"unix://{tmp_path / 'no-daemon.sock'}"
+    result = subprocess.run(
+        ["scripts/db.sh", *args],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=60,
+        check=False,
+    )
+    calls = _calls(log)
+    for call in calls:
+        assert not FORBIDDEN_WORDS & set(call), call
+    return result, calls
+
+
+@pytest.mark.parametrize("args", [[], ["bogus"]], ids=["no_argument", "bogus"])
+def test_t2_5_usage(repo_root, tmp_path, args):
+    """T2.5 (SPEC 2): status 2, the usage on stderr, nothing on stdout, and no docker call."""
+    result, calls = _run_db_sh(repo_root, tmp_path, args, {})
+    assert calls == []
+    assert result.returncode == 2
+    assert result.stderr.strip(), "no usage on stderr"
+    assert result.stdout == ""
+
+
+@pytest.mark.parametrize(
+    ("inspect", "line"),
+    [(("running\n", 0), "running\n"), (("exited\n", 0), "exited\n"), (("", 1), "absent\n")],
+    ids=["running", "exited", "absent"],
+)
+def test_t2_5_status(repo_root, tmp_path, inspect, line):
+    """T2.5 (SPEC 2): `status` makes exactly one call, the inspect command, and prints the
+    state that it prints, or `absent` when it fails; status 0 each time. The `exited` case
+    is SPEC 2's "prints the state that it prints": a script that always printed `running`
+    would pass the other two."""
+    result, calls = _run_db_sh(repo_root, tmp_path, ["status"], {"inspect": inspect})
+    assert calls == [_inspect_call()]
+    assert result.stdout == line
+    assert result.returncode == 0
+
+
+# (the argument, the fake's replies, the calls in order, the status of the script)
+START_STOP_CASES = {
+    "start_absent": (["start"], {"inspect": ("", 1)}, ["inspect", "create"], 0),
+    "start_present": (["start"], {"inspect": ("exited\n", 0)}, ["inspect", "start"], 0),
+    "stop": (["stop"], {}, ["stop"], 0),
+    "start_absent_create_fails": (
+        ["start"],
+        {"inspect": ("", 1), "run": ("", 3)},
+        ["inspect", "create"],
+        3,
+    ),
+    "start_present_start_fails": (
+        ["start"],
+        {"inspect": ("exited\n", 0), "start": ("", 3)},
+        ["inspect", "start"],
+        3,
+    ),
+    "stop_fails": (["stop"], {"stop": ("", 3)}, ["stop"], 3),
+}
+
+
+@pytest.mark.parametrize(
+    ("args", "replies", "expected", "status"),
+    list(START_STOP_CASES.values()),
+    ids=list(START_STOP_CASES),
+)
+def test_t2_5_start_and_stop(repo_root, tmp_path, args, replies, expected, status):
+    """T2.5 (SPEC 2): `start` makes the inspect, then the create command when the inspect
+    fails or `docker start` when it passes, and no other call; `stop` makes exactly one
+    call. When the call after the inspect, or that of `stop`, exits with status 3, the
+    script exits with status 3; when no call fails, with status 0."""
+    words = {
+        "inspect": _inspect_call(),
+        "create": _create_call(),
+        "start": ["start", CONTAINER],
+        "stop": ["stop", CONTAINER],
+    }
+    result, calls = _run_db_sh(repo_root, tmp_path, args, replies)
+    assert calls == [words[name] for name in expected]
+    assert result.returncode == status
