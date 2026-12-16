@@ -246,8 +246,9 @@ These functions are used only to compare texts (the evidence checks of DATA.md a
 
 **Header and indexed text.** The header is `"{company}, {form}, {doc_id}, page {page}"`, for example `3M, Form 10-K, 3M_2018_10K, page 59`.
 
-- `company` is FinanceBench's `company` field.
-- `form` comes from `doc_type`: `10k` gives `Form 10-K`, `10q` gives `Form 10-Q`, `8k` gives `Form 8-K`, and `Earnings` gives `Earnings release`. `form_label` raises `ValueError`, naming the value, for anything else, case and spelling included (`10K`, `earnings`, `Form 10-K`). For EDGAR documents it is the form as filed, for example `Form 10-K`.
+- `company` is FinanceBench's `company` field; for the development set and EDGAR, sections 21 and 19 give it.
+- `form` comes from `doc_type`: `10k` gives `Form 10-K`, `10q` gives `Form 10-Q`, `8k` gives `Form 8-K`, and `Earnings` gives `Earnings release`. `form_label` raises `ValueError`, naming the value, for anything else, case and spelling included (`10K`, `earnings`, `Form 10-K`).
+- An EDGAR document has no `doc_type`. Its form is `"Form "` followed by the form as filed, which the submissions JSON gives (section 19): a filed `10-K` gives `Form 10-K`, the label of a FinanceBench `10k`. It is built without `form_label`, which refuses `10-K` and `Form 10-K` (T4.4).
 
 The text that is embedded and indexed (`embed_text`) is the header, `"\n"`, then the chunk text. With [CLS] and [SEP] it must fit the model's 512 tokens, so at most 510 tokens without them. A longer one is an error; nothing is truncated silently.
 
@@ -269,7 +270,7 @@ The text that is embedded and indexed (`embed_text`) is the header, `"\n"`, then
 
 **Passages and queries.**
 
-- Passages are embedded as `embed_text` with no instruction, in batches of 32, in chunk order.
+- Passages are embedded as `embed_text` with no instruction, one document at a time: its chunks in chunk order, in batches of 32 from its first chunk, the last batch possibly smaller (`filings.ingest`, section 23.1). A batch is padded to its longest text, so the other texts of a batch can change a vector slightly (T5.2); with the batches fixed this way, a document stored again gets the same vectors.
 - A query gets the instruction `Represent this sentence for searching relevant passages: ` in front, as the model card recommends for short queries against passages.
 - A query is counted as `embed_text` is (section 4): the instruction followed by the query, encoded without special tokens, may have at most 510 tokens, which with [CLS] and [SEP] fill the model's 512. A longer one makes `embed_query` raise `ValueError`; nothing is truncated.
 
@@ -1055,7 +1056,7 @@ No amendment can change a `host` entry, since `freeze.json` never changes: a hos
 
 Only these read the FinanceBench file outside the gate:
 
-- `filings.ingest`, which takes the document fields alone (`doc_name`, `company`, `doc_type`, `doc_link`) through `filings.questions.load_documents`;
+- `filings.ingest`, which checks the file's SHA-256 against its pin and then takes the document fields alone (`doc_name`, `company`, `doc_type`, `doc_link`) through `filings.questions.load_documents`;
 - the `data` tests of TESTING 1, 3, 11, 21 and H, which check the data itself; T21.3 and H4 read the question text only to compare it with other text, and print ids and scores only;
 - the data checks in `docs/checks/`, which were run before the code was written (section 0).
 
@@ -1591,7 +1592,12 @@ The meta is `run_meta(["filings.edgar", "fetch"], gate, started, ended)` (sectio
 
 A document with no page break is an error (`split_html_pages` raises `ValueError`), because its page numbers would mean nothing. Pages are numbered from 1 in document order. They are the split's numbers, not the printed page numbers, and the citation label says so.
 
-**Corpus.** `edgar`. The doc_id is `EDGAR_{cik}_{accession}`. The form comes from the submissions JSON. The source URL is the document's URL.
+**Corpus.** `edgar`, stored by `python -m filings.ingest --corpus edgar` from the files that `results/edgar-demo.json` lists (section 23.1):
+
+- The doc_id is `EDGAR_{cik}_{accession}`, with the CIK and the accession as in the document's URL: no leading zeros and no dashes, for example `EDGAR_66740_000006674025000010`.
+- The form is `"Form "` followed by the form that the submissions JSON gives the accession: `Form 10-K` (section 4).
+- The company is the name given above for the CIK: `3M`, `PepsiCo` or `Verizon`.
+- The source URL is the document's URL.
 
 **Tests** use hand-made HTML and JSON fixtures. A guard makes any socket connection in a test fail (T19.8).
 
@@ -1787,6 +1793,31 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 - `check_dsn(dsn: str, environ: Mapping[str, str] | None = None) -> None`, the guard of section 2. It raises `ValueError` at the first check that fails, in the order of section 2, with a message that starts with the field's name and `": "`; `environ` defaults to `os.environ`.
 - `connect(dsn: str | None = None, read_only: bool = False) -> psycopg.Connection` takes `FILINGS_DSN`, or else `DEFAULT_DSN`, when `dsn` is `None`. It calls `check_dsn` before `psycopg.connect`, which T2.2 replaces with a fake. With `read_only`, the session is read-only (T8.6).
 - `create_schema(conn) -> None` runs the statements of 23.2.
+
+**`filings.ingest`** parses, chunks, embeds and stores the documents of one corpus (sections 3 to 5 and 23.2). It reads the FinanceBench file only through `load_documents`, after checking it against its pin, and calls no gate (section 14).
+
+- `IngestDocument`: `doc_id`, `corpus`, `company`, `form`, `source_url`, `path` (the file, a `Path` from the repository root) and `sha256`, the SHA-256 that the file must have: its pin.
+- `corpus_documents(corpus: str, repo: Path) -> list[IngestDocument]` lists the documents of `financebench`, `dev` or `edgar`, sorted by `doc_id` in code-point order, from these files under `repo`. It reads no PDF or HTML document.
+
+  | Corpus | Documents | `doc_id` | `path` | `sha256` | `company` | `form` | `source_url` |
+  |---|---|---|---|---|---|---|---|
+  | `financebench` | `load_documents(Path("data/financebench/financebench_merged.jsonl"))`, the file of `[sources].dataset_file` (23.3) | `doc_name` | `data/financebench/pdfs/<doc_name>.pdf` | its line in `pins/financebench.sha256` | `company` | `form_label(doc_type)` | `doc_link` |
+  | `dev` | `dev/documents.json` (section 21) | `doc_id` | `data/dev/pdfs/<doc_id>.pdf` | its line in `pins/dev.sha256` | `company` | `form_label(doc_type)` | `source_url` |
+  | `edgar` | the document fetches of `results/edgar-demo.json` (below) | `EDGAR_<cik>_<accession>` | `data/edgar/<cik>/<accession>/<name>` | the fetch's `sha256` | `3M`, `PepsiCo` or `Verizon`, by the CIK (section 19) | `"Form "` and the form as filed (below) | the fetch's `url` |
+
+  - **Pins.** A pins file holds the lines that `shasum -a 256` prints: the SHA-256 in 64 lowercase hex digits, two spaces, and the path from the repository root (DATA). A document whose file has no line raises `ValueError`, naming the file. The FinanceBench file is checked first, against its own line, the first of `pins/financebench.sha256`; if it differs, `ValueError` names it before `load_documents` reads it.
+  - **EDGAR.** A document fetch is one whose `url` starts with `https://www.sec.gov/Archives/edgar/data/`. The rest of its URL is `<cik>/<accession>/<name>`, the CIK without leading zeros and the accession without dashes, as `fetch_demo` builds it (section 19), so a doc_id is, for example, `EDGAR_66740_000006674025000010`. The form comes from the submissions JSON `data/edgar/CIK<the CIK in 10 digits>.json`, which is first checked against the `sha256` of its own fetch, `https://data.sec.gov/submissions/CIK<the CIK in 10 digits>.json`. In its `filings.recent`, at the index whose `accessionNumber` without dashes is the accession, `form` is the form as filed: `10-K` gives `Form 10-K` (section 4). A CIK other than the three of section 19, or an accession that `accessionNumber` lacks, raises `ValueError` naming the doc_id; a submissions JSON with no fetch, or whose SHA-256 differs from its fetch's, raises `ValueError` naming the file.
+- `check_files(docs: list[IngestDocument], repo: Path) -> None` reads each document's file in the order of `docs`, and raises `ValueError`, naming the file, at the first that is missing or whose SHA-256 (`hashlib.sha256` of its bytes) is not its `sha256`.
+- `store_document(conn, doc: IngestDocument, pages: list[str], embedder) -> int` stores one document whose clean page texts are `pages` (item i is page i + 1), and returns its number of chunks. `embedder` is an `Embedder`, or a fake with `.tokenizer` and `.embed_passages` (T4.8).
+  - The chunks, page by page, are `chunk_page(doc.doc_id, page, text, embedder.tokenizer)`, and each chunk's text to embed is `embed_text(header(doc.company, doc.form, doc.doc_id, page), chunk.text, embedder.tokenizer)`. Their vectors come from one call of `embedder.embed_passages` on those texts in chunk order, and from no call when the document has no chunk (section 5).
+  - Then, in one transaction that it commits before it returns, it deletes the document's rows from `chunks`, `pages` and `documents`, in that order, and inserts its `documents` row (`pages` is `len(pages)`, `sha256` is `doc.sha256`), a `pages` row for each page, an empty one included (section 3.2), and a `chunks` row for each chunk (section 23.2). Each embedding is the float32 row that `embed_passages` returned, unrounded, through pgvector's adapter `pgvector.psycopg.register_vector`, which it calls on `conn`.
+  - So a document stored again has its rows replaced, the same inputs give the same rows, and no other document's rows change.
+- `main(argv: list[str] | None = None) -> int` takes `--corpus`, required: `financebench`, `dev` or `edgar`. With the working folder as `repo`, it does, in this order:
+  1. `corpus_documents`, then `check_files`, before it reaches the database or loads the model: a file that is missing or differs from its pin raises `ValueError`, and nothing is written.
+  2. One connection, `connect()`, then `create_schema(conn)` (section 23.2); one `Embedder(Path("models/bge-base-en-v1.5"))`.
+  3. For each document, in `doc_id` order: its pages, which are `parse_pdf(repo / doc.path)` for a PDF, and for `edgar` the file decoded as UTF-8 (strict: a file that is not UTF-8 raises `ValueError`, naming it) and split by `split_html_pages` (section 19); then `store_document`, and the INFO line `<doc_id>: <pages> pages, <chunks> chunks`.
+
+  It writes nothing but the rows of its documents and its log lines; the corpus's other documents stay as they are. It returns 0 when every document is stored. By the exit rule above, a command line that argparse refuses exits with status 2, and an error with status 1 and its traceback: the documents stored before the error stay, and running the command again stores the same rows.
 
 **`filings.search`:**
 
