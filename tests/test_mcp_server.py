@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import json
 import logging
 import re
 import sys
@@ -42,10 +41,8 @@ class Recorder:
         raise AssertionError("a fake of Deps was called")
 
 
-def _result(value) -> dict:
-    """A tool's return value as an object. SPEC 8 shows it as JSON; a str is parsed."""
-    if isinstance(value, str):
-        value = json.loads(value)
+def _as_dict(value) -> dict:
+    """A tool's return value: the `dict` of SPEC 8, also when called directly (SPEC 23.1)."""
     assert isinstance(value, dict), type(value)
     return value
 
@@ -106,7 +103,14 @@ def test_t8_1_tool_list():
 @pytest.mark.db
 @pytest.mark.model
 def test_t8_2_search_result_fields(model_dir):
-    """T8.2 (SPEC 8): the fields of a search_filings result on toy rows."""
+    """T8.2 (SPEC 7, 8): a search_filings result on toy rows.
+
+    A dict with the fields of SPEC 8; rank counts from 1; each result's text is its chunk's
+    text, without the header; its score equals, as a float and unrounded, the chunk's score
+    in `fused` of hybrid_search with the same query and scope on the same database; the
+    citation label is the header, and the URL is citation_url of the chunk's document and
+    page.
+    """
     embedder = shared_embedder(model_dir)
     doc_id, corpus, company, form = "TOY_2020_10K", "financebench", "Toyco", "Form 10-K"
     source_url = "https://example.com/toy-annual-report.pdf"
@@ -140,10 +144,12 @@ def test_t8_2_search_result_fields(model_dir):
                     embedding=[float(x) for x in vector],
                     end_char=len(text),
                 )
-        mcp_server.configure(
-            mcp_server.Deps(connect=pgutil.read_only_connector(dsn), embedder=lambda: embedder)
-        )
-        result = _result(mcp_server.search_filings(query))
+        connect = pgutil.read_only_connector(dsn)
+        mcp_server.configure(mcp_server.Deps(connect=connect, embedder=lambda: embedder))
+        result = _as_dict(mcp_server.search_filings(query))
+        with connect() as conn:
+            direct = hybrid_search(conn, embedder, query, Scope(corpus))
+    fused = dict(direct.fused)
 
     assert set(result) == {"query", "scope", "results"}
     assert result["query"] == query
@@ -151,6 +157,7 @@ def test_t8_2_search_result_fields(model_dir):
     results = result["results"]
     assert len(results) == 2  # the vector list holds every chunk of the scope (SPEC 7)
     assert [item["rank"] for item in results] == [1, 2]
+    assert [item["chunk"] for item in results] == [key for key, _ in direct.fused]  # SPEC 8
     for item in results:
         assert set(item) == {
             "rank",
@@ -167,7 +174,8 @@ def test_t8_2_search_result_fields(model_dir):
         assert (item["doc_id"], item["company"], item["form"]) == (doc_id, company, form)
         assert item["chunk"] == f"{doc_id}:p{page}:c0"
         assert isinstance(item["score"], float)
-        assert isinstance(item["text"], str)
+        assert item["score"] == fused[item["chunk"]]
+        assert item["text"] == pages[page - 1]  # the chunk text: here the whole page
         assert set(item["citation"]) == {"label", "url"}
         assert item["citation"]["label"] == f"{company}, {form}, {doc_id}, page {page}"
         assert item["citation"]["url"] == mcp_server.citation_url(corpus, doc_id, page, source_url)
@@ -209,7 +217,10 @@ def test_t8_3_arguments_checked_before_any_connection(call, names):
 @pytest.mark.model
 @pytest.mark.data
 def test_t8_4_tool_and_in_process_search_agree(model_dir, dev_pdfs):
-    """T8.4 (SPEC 8): search_filings and hybrid_search give the same chunks in order."""
+    """T8.4 (SPEC 8): search_filings and hybrid_search give the same chunks in order.
+
+    For each development document and each of the five queries of TESTING section 7.
+    """
     dsn = pgutil.corpus_dsn()
     pgutil.require_dev_corpus(dsn)
     embedder = shared_embedder(model_dir)
@@ -219,7 +230,7 @@ def test_t8_4_tool_and_in_process_search_agree(model_dir, dev_pdfs):
     with pgutil.read_only_connector(dsn)() as conn:
         for doc_id in pgutil.DEV_DOC_IDS:
             for query in pgutil.DEV_QUERIES:
-                tool = _result(mcp_server.search_filings(query, doc_id=doc_id, corpus="dev"))
+                tool = _as_dict(mcp_server.search_filings(query, doc_id=doc_id, corpus="dev"))
                 direct = hybrid_search(conn, embedder, query, Scope("dev", doc_id=doc_id))
                 tool_keys = [item["chunk"] for item in tool["results"]]
                 assert tool_keys == [p.key for p in direct.passages], (doc_id, query)
@@ -230,10 +241,13 @@ def test_t8_4_tool_and_in_process_search_agree(model_dir, dev_pdfs):
 
 @pytest.mark.model
 def test_t8_5_stdio_subprocess(model_dir, repo_root, tmp_path, caplog):
-    """T8.5 (SPEC 8): the server as a stdio subprocess lists its three tools.
+    """T8.5 (SPEC 8, 23): the server as a stdio subprocess lists its three tools.
 
     A stdout line that is not protocol would reach the client's parser, which logs
-    "Failed to parse JSONRPC message from server" (mcp/client/stdio.py, mcp 2.3.0).
+    "Failed to parse JSONRPC message from server" (mcp/client/stdio.py, mcp 2.3.0). The
+    line "filings-search ready", which main logs at INFO once the model has loaded, reaches
+    the server's stderr through main's logging.basicConfig; this is the one test that reads
+    stderr, that of the server's own process (TESTING, "Messages").
     """
     caplog.set_level(logging.ERROR, logger="mcp.client.stdio")
     err_path = tmp_path / "err.txt"
