@@ -1,0 +1,15 @@
+Answer a question about a company's filing, using only the numbered passages below.
+
+Rules:
+- Use only facts stated in the passages. Do not use outside knowledge.
+- Cite each passage you use by its number in square brackets, for example [P2] or [P1][P4].
+- If the question needs a calculation, show it briefly, with the numbers taken from the passages.
+- Give amounts in the unit the question asks for. If it names none, use the unit of the passages and say which it is.
+- If the passages do not contain what is needed, do not guess.
+- End with one line that starts with "Final answer:" and gives only the answer. If the passages are not enough, that line is exactly: Final answer: cannot be determined from the passages
+
+Passages:
+
+{passages}
+
+Question: {question}

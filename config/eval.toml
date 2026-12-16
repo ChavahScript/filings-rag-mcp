@@ -1,0 +1,178 @@
+[sources]  # section 1
+dataset_repo = "PatronusAI/financebench"
+dataset_revision = "e04404e3a97f69f79c14d42f24981a1c9c3bcd18"
+dataset_file = "data/financebench/financebench_merged.jsonl"
+dataset_sha256 = "7a1c81789e0fd2f1c37057a7ec0097756d726b05e7228e68e57db8e18c54fd0b"
+question_list_sha256 = "9c71ec1c9d45ac47ad626fc65c01cfe69ef995d44de380b252be72c389c17693"
+pdfs_repo = "patronus-ai/financebench"
+pdfs_commit = "cc39aeb4afdf33909ee1412188bf89035950c2eb"
+
+[parse]
+parser = "pypdfium2"
+version = "5.15.2"
+
+[chunk]
+size = 384
+stride = 320
+max_embed_tokens = 510
+header = "{company}, {form}, {doc_id}, page {page}"
+
+[embed]
+model = "BAAI/bge-base-en-v1.5"
+revision = "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+onnx_file = "onnx/model.onnx"
+query_instruction = "Represent this sentence for searching relevant passages: "
+intra_op_threads = 4
+inter_op_threads = 1
+batch = 32
+
+[search]
+depth = 50
+rrf_k = 60
+passages = 10
+fts_config = "english"
+rank_normalization = 1
+
+[vllm]
+version = "0.35.0"
+env = "~/work/llm-envs/vllm-0.35.0"
+model_dir = "~/work/models/nemotron-nano-9b-v2-fp8"
+model_repo = "nvidia/NVIDIA-Nemotron-Nano-9B-v2-FP8"
+model_revision = "8bc5eece2eb5514c4bca7f2ec655b91eb554f4c0"
+model_pins = "pins/nemotron-nano-9b-v2-fp8.sha256"
+serve = [  # the command of section 10.1, one argument per item; "~" is the host's home
+  "~/work/llm-envs/vllm-0.35.0/bin/vllm", "serve", "~/work/models/nemotron-nano-9b-v2-fp8",
+  "--served-model-name", "nemotron-fp8", "--dtype", "bfloat16",
+  "--max-model-len", "32768", "--max-num-seqs", "8", "--max-num-batched-tokens", "2048",
+  "--gpu-memory-utilization", "0.90", "--mamba-ssm-cache-dtype", "float32",
+  "--disable-prefix-caching", "--generation-config", "vllm", "--seed", "0",
+  "--host", "127.0.0.1", "--port", "8000",
+]
+base_url = "http://127.0.0.1:8000"
+served_model = "nemotron-fp8"
+max_model_len = 32768
+concurrency = 8
+max_attempts = 3
+sample_fields = "timestamp,utilization.gpu,memory.used,power.draw,clocks.sm,clocks_event_reasons.active"
+
+[claude]
+concurrency = 8
+max_attempts = 6
+
+[runs.nemotron-off]
+engine = "vllm"
+label = "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens, one L4"
+system = "/no_think"
+temperature = 0
+max_tokens = 2048
+seed = 0
+
+[runs.nemotron-on]
+engine = "vllm"
+label = "Nemotron Nano 9B v2 FP8, reasoning on, at most 16,384 output tokens, one L4"
+system = "/think"
+temperature = 0.6
+top_p = 0.95
+max_tokens = 16384
+seed = 0
+
+[runs.nemotron-off-2]  # the optional repeat of nemotron-off (section 15)
+engine = "vllm"
+label = "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens, one L4"
+system = "/no_think"
+temperature = 0
+max_tokens = 2048
+seed = 0
+
+[runs.haiku-1]
+engine = "claude"
+label = "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens"
+model = "claude-haiku-5-5"
+effort = "medium"
+max_tokens = 16384
+
+[runs.haiku-2]  # the second, identical Haiku run
+engine = "claude"
+label = "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens"
+model = "claude-haiku-5-5"
+effort = "medium"
+max_tokens = 16384
+
+[runs.haiku]  # the shared setting's Haiku run
+engine = "claude"
+label = "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens"
+model = "claude-haiku-5-5"
+effort = "medium"
+max_tokens = 16384
+
+[runs.sonnet]
+engine = "claude"
+label = "Claude Sonnet 5.5, adaptive thinking at effort medium, at most 16,384 output tokens"
+model = "claude-sonnet-5-5"
+effort = "medium"
+max_tokens = 16384
+
+[grader]
+model = "claude-opus-5-5"
+effort = "high"
+max_tokens = 8192  # until the amendment of section 11.1
+batch_size = 100
+poll_seconds = 60
+
+[prices]
+date = "2026-11-03"
+batch_factor = 0.5
+
+[prices.claude-haiku-5-5]
+input = 0.10
+output = 0.50
+cache_read = 0.01
+cache_write_5m = 0.125
+cache_write_1h = 0.20
+long_prompt_above = 100000
+long_input = 0.50
+long_output = 2.50
+long_cache_read = 0.05
+long_cache_write_5m = 0.625
+long_cache_write_1h = 1.00
+
+[prices.claude-sonnet-5-5]
+input = 2.00
+output = 10.00
+cache_read = 0.10
+cache_write_5m = 2.50
+cache_write_1h = 4.00
+
+[prices.claude-opus-5-5]
+input = 4.00
+output = 20.00
+cache_read = 0.20
+cache_write_5m = 5.00
+cache_write_1h = 8.00
+
+[gpu]
+instance = "g6.xlarge"
+region = "us-east-1"
+usd_per_hour = 0.8048
+price_date = "2026-12-15"
+clock_policy = "stock"
+clock_fields = "timestamp,clocks.sm,clocks.max.sm,clocks.applications.graphics,clocks.default_applications.graphics,clocks.applications.memory,clocks.default_applications.memory,clocks_event_reasons.active,clocks_event_reasons.applications_clocks_setting"
+
+[stats]
+margin_points = 10
+z = 1.959963984540054
+bootstrap_b = 100000
+max_failed_rows = 5
+disclose_agreement_difference_points = 10
+
+[seeds]
+grading_order = 20261215
+bootstrap = 20261215
+traces = 20261215
+blind_draw = 20261216
+blind_packet = 20261217
+
+[budget]
+cap_usd = 100
+ledger = "results/spend.jsonl"
+lock = "data/api.lock"
