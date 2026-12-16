@@ -826,3 +826,62 @@ In order:
 3. State the commands' exit codes and paths, and the arguments and statuses of scripts/db.sh
 4. State each command's arguments and the files it reads and writes, with rows for a missing ledger and an existing freeze file
 5. Add the log of the sixth fix pass, part b (this entry)
+
+## 2026-12-15: The sixth fix pass, part c
+
+Part b left three things open: the ingest command, the blind score and the planted-bug script. This pass writes them into SPEC and TESTING as they were decided after part b, and says how the development grading fits under the $15. No figure of the spec changed.
+
+**Not run:** no API, GPU, ssh or SEC call, no container, no database, and no network, git included. Three local checks were run in a scratch folder outside the repository: that `git apply` skips a first line before the diff, and applies and reverses the rest; that an `EXIT` trap reverses an applied patch when the script is interrupted; and pytest's exit status for a failing, a skipped and a missing test.
+
+The numbers in brackets are those of the commit list below.
+
+### Ingest
+
+- **SPEC 23.1** has a full entry for `filings.ingest`: `--corpus`, required; `IngestDocument`, `corpus_documents`, `check_files`, `store_document` and `main`; the inputs of each corpus, in a table; the order of the steps; what it writes; and its exit codes. [1]
+- **Pins first.** Every file is checked against its pin before the database is reached or the model loaded. A file that is missing or differs raises `ValueError`, naming it, and nothing is written. The FinanceBench file is checked against its own pin before `load_documents` reads it, and SPEC 14 says so. For `edgar`, the pins are the `sha256` of the fetches in `results/edgar-demo.json`, for the submissions JSON and for each document. [1]
+- **Storing.** `main` calls `create_schema`. Each document is stored in one transaction that deletes its rows and inserts them again, so a second run gives the same rows; the corpus's other documents are left as they are. `documents.sha256` is the SHA-256 of the file's bytes, which is its pin once the check has passed. Passages are embedded one document at a time, in batches of 32 from its first chunk (SPEC 5), so that a document stored again gets the same vectors. [1]
+- **EDGAR.** The doc_id is `EDGAR_<cik>_<accession>`, with the accession without dashes, as in the document's URL. The form is `"Form "` and the form as filed, from the submissions JSON at the accession's index. The company is the name SPEC 19 gives the CIK: `3M`, `PepsiCo` or `Verizon`; the FinanceBench file was not opened to compare these with its `company` values. A document that is not UTF-8 raises `ValueError`. [1]
+- **The form against section 4.** The two read differently. SPEC 4 called the EDGAR form "the form as filed, for example `Form 10-K`", but the form as filed is `10-K`, and `form_label`, the parser of section 4, refuses both `10-K` and `Form 10-K` (T4.4). Now SPEC 4 and 19 both say that the EDGAR form is built as `"Form "` and the form as filed, without `form_label`, which takes only the four `doc_type` values. A filed `10-K` gets the label of a FinanceBench `10k`, `Form 10-K`, and T4.4 is unchanged. [1]
+
+### Blind score
+
+- **Labels.** `packet.csv` is read with `csv.DictReader`, as `utf-8-sig`, in any row order. A label is stripped and lowercased, and must then be `correct`, `incorrect` or `declined`. An empty or unknown label, and a missing, repeated or unknown item, raise `ValueError` naming the item. The grader's label is taken as the draw takes it, and a main run counts as replaced when `grader.jsonl` has rows of its repeat. [3]
+- **`blind-summary.json`** has exactly `meta`, `runs`, `pooled` and `disagreements`. `runs` holds the runs that have items, in the draw's order, each with `discordant`, `stratified` and `all`; `pooled` has the same three over every run. A cell has `value`, `ci95`, `agree`, `n` and `kappa`. A part without items is `null`, and so is a kappa of 0 / 0. A disagreement has `item`, `part`, `run`, `id`, `grader` and `owner`. [3]
+- **Its readers.** The summary takes `blind_agreement` from `pooled.all`, and the grader rule takes `runs.nemotron-off.all` and `runs.haiku-1.all`. SPEC 23.1 adds `read_labels` and `blind_summary`. [3]
+
+### Planted bugs
+
+- **`scripts/planted.sh`** (TESTING P) takes no argument. It exits 2, and applies nothing, unless the tree is clean and the patches are well formed. Bug Pn is `tests/planted/P<n>.patch`, whose first line, `Tests:` and pytest node ids, names the tests that must catch it. For each patch, in order, the script runs `git apply`, the tests, `git apply -R`, and the tests again. A bug is caught when the tests exit with 1 with the patch applied and with 0 once it is reversed. Traps on `EXIT`, `HUP`, `INT` and `TERM` restore the tree however the script ends. [4]
+- **`results/planted.txt`** has one line per patch, `P<n> <outcome> with=<status> after=<status> <node ids>`, then `<k> of <m> caught`. The script exits 0 when every bug is caught, and 1 otherwise. [4]
+- **When it runs.** P4 and P15 are caught only by `db` tests, which are skipped until the database is up at M3. PLAN therefore moves the run that counts, with the check of `results/planted.txt`, from the end of M2 to the end of M3. M2 writes the script and the patches, and its exit allows H8's skip. [4]
+- **Test names.** TESTING now states the rule that the tests already follow (`test_t7_1_…`, `test_t11_5d_…`, `test_h6_…`), so that a node id can be tied to its row. [4]
+
+### The development budget
+
+The $15 stays. The sizing rule of SPEC 15 asks that a command's budget cover its estimate and the bounds of the requests it may have in flight, which the shared $15 may not leave the second pass's grading. One sentence now says that the development commands may get less, and that their grading then sends smaller batches, by the shrink rule. No figure changed. [5]
+
+### TESTING rows
+
+- **New:** T4.7, the pins, and `main` stopping before any connection; T4.8 (db), `store_document` storing a document twice, then with fewer pages; T4.9, the EDGAR documents from handmade files; T4.10 (db, data), the stored rows of the development documents, whose `sha256` is the file's [1]; T11.15, `read_labels`; T11.16, `blind_summary` on six items [3]; H7, the planted patches; H8, `results/planted.txt` [4].
+- **Changed:** the example doc_id of T4.3 loses its dashes, and what the row checks is the same [2]. The list of toy-database tests adds T4.8, and that of development-corpus tests T4.10. Section 4 is now "Chunks and ingest" [1].
+- **Worked out twice:** the kappas of T11.16, 1/3, 7/11 and 5/11, in fractions from the shares of each label and from the confusion matrix, and again in floats, which agree within 1e-15; its `null` kappas both ways.
+
+### Checks
+
+- `uv run ruff check .`: "All checks passed!". `uv run ruff format --check .`: "81 files already formatted".
+- The 3 `python` blocks of the Markdown files, each in its own file: `ruff format --check` passes, and `ruff check` passes but for F821 and F704, as before.
+- `uv lock --check --offline`: 60 packages resolved. `uv.lock`, `pyproject.toml`, `tests/` and `filings/` are as before the pass.
+- `uv run pytest -q`: 492 failed, 36 passed, 25 skipped, 2 deselected, as before the pass: 487 `NotImplementedError` and 5 `FileNotFoundError`.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 93 files read. It found no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more.
+- **The documents:** every table row has its header's number of cells, every relative link and anchor resolves, and the new `json` block of SPEC 11.3 parses. No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this pass has a co-author line.
+
+### Commits
+
+In order:
+
+1. Specify filings.ingest: inputs, pin check, one transaction per document, and exit codes
+2. Write the EDGAR doc_id of T4.3 without dashes, as SPEC 19 now gives it
+3. Specify blind score: label checks and the exact layout of blind-summary.json
+4. Specify scripts/planted.sh, with rows for the patches and results/planted.txt
+5. Say that the development commands may get less than the sizing rule asks
+6. Add the log of the sixth fix pass, part c (this entry)
