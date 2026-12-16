@@ -64,7 +64,8 @@ def test_t12_3_citation_correct(gold, cited, expected):
 
 
 def test_t12_4_nearest_rank():
-    """T12.4 (SPEC 12.4): the value at position ceil(p * n / 100) of the sorted list."""
+    """T12.4 (SPEC 12.4, 23.1): `p` is a percent, 0 < p <= 100 (50 for p50); the value at
+    position ceil(p * n / 100) of the sorted list."""
     values = [5, 1, 4, 2, 3, 10, 9, 8, 7, 6]
     assert nearest_rank(values, 50) == 5
     assert nearest_rank(values, 90) == 9

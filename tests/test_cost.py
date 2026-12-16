@@ -52,11 +52,13 @@ HAIKU_REQUESTS = [(5000, 1200), (6000, 800), (4000, 2000)]
 
 
 def test_t12_5_per_1000():
+    """per_1000 takes the list-price costs and has no batch argument (SPEC 12.6, 23.1)."""
     costs = [claude_request_usd("claude-haiku-5-5", i, o) for i, o in HAIKU_REQUESTS]
     assert_close(per_1000(costs), 1.1666666666666667)  # 7/6
 
-    # The Batch API line is half (SPEC 12.6); the batch price is 50 % of every price (SPEC 1).
-    assert_close(per_1000(costs) * 0.5, 0.5833333333333334)
+    # The Batch API line is 0.5 * per_1000(costs) of the same list-price costs (SPEC 23.1),
+    # which is also per_1000 of the same requests priced with batch=True (SPEC 1: 50 %).
+    assert_close(0.5 * per_1000(costs), 0.5833333333333334)
     batch_costs = [
         claude_request_usd("claude-haiku-5-5", i, o, batch=True) for i, o in HAIKU_REQUESTS
     ]
