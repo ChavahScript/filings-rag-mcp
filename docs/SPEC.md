@@ -890,6 +890,8 @@ The mean input and output tokens per request:
 | `haiku-1`: `no_answer` (no visible text, as when the output tokens run out while thinking) | correct | not correct | not correct |
 | `nemotron-off`: `error`, `no_answer`, `not_run` or `ungraded` | not correct | correct | not correct |
 
+`nemotron-off` rows are never `refused`, since only Claude refuses (section 10.3), so the table has no rule for one: `impute` raises `ValueError` for a `refused` row of `nemotron-off`.
+
 The number of rows imputed in each way is reported next to each verdict. The primary rule makes "passes" hard to reach, but it also lowers U, which makes "inferior" easier to reach; and the 5-row limit below does not cap Haiku's `refused` and `no_answer` rows. That is why `inferior` also needs the rule favouring Nemotron.
 
 **Failed main run.** A run of the main comparison fails if more than 5 of its 150 rows are `error`, `not_run` or `ungraded` once its grading, with the grading retry, has ended.
@@ -1922,7 +1924,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 - `Z95 = 1.959963984540054`; `wilson(k: int, n: int, z: float = Z95) -> tuple[float, float]`; `mcnemar_exact(b: int, c: int) -> float`.
 - `paired_bootstrap(a: Sequence[int], b: Sequence[int], B: int = 100_000, seed: int = 20261215) -> tuple[float, float]` and `tango_interval(n10: int, n01: int, n: int, z: float = Z95) -> tuple[float, float]`, both in points of a − b.
 - `verdict(bootstrap: tuple[float, float], tango: tuple[float, float], margin: float = 10.0) -> str`: `passes`, `inferior` or `inconclusive`.
-- `impute(rows: Sequence[tuple[str, str | None]], side: str, rule: str = "primary") -> tuple[list[int], dict[str, int]]`. Each row is (status, label); `side` is `"a"` (`nemotron-off`) or `"b"` (`haiku-1`); `rule` is `"primary"`, `"favour_nemotron"` or `"refusals_count"` (section 13). It returns the 0 or 1 of each row, and a dict from each kind of imputed row to the number of such rows, with only the kinds that occur. The kind is the row's status (`error`, `no_answer`, `not_run` or `refused`), or `"ungraded"` for an `answered` row labelled `ungraded`; a graded row (`correct`, `incorrect` or `declined`) is not imputed and not counted.
+- `impute(rows: Sequence[tuple[str, str | None]], side: str, rule: str = "primary") -> tuple[list[int], dict[str, int]]`. Each row is (status, label); `side` is `"a"` (`nemotron-off`) or `"b"` (`haiku-1`); `rule` is `"primary"`, `"favour_nemotron"` or `"refusals_count"` (section 13). It returns the 0 or 1 of each row, and a dict from each kind of imputed row to the number of such rows, with only the kinds that occur. The kind is the row's status (`error`, `no_answer`, `not_run` or `refused`), or `"ungraded"` for an `answered` row labelled `ungraded`; a graded row (`correct`, `incorrect` or `declined`) is not imputed and not counted. A `refused` row on side `"a"` raises `ValueError` (section 13).
 - `failed_run(rows: Sequence[tuple[str, str | None]], max_failed: int = 5) -> bool`.
 - `agreement_difference(agree_a: int, n_a: int, agree_b: int, n_b: int, z: float = Z95) -> tuple[float, float, float]`: d, L and U of the grader rule (section 13), in points (T13.11).
 - `checker_labels(grader: dict[str, str], checker: dict[str, str]) -> dict[str, str]`.
