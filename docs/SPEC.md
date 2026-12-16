@@ -743,7 +743,7 @@ This is a to-do. The labels are not a precondition of the verdict: without them 
 1. **Discordant pairs.** D is the sorted list of ids that have a grader label in both `nemotron-off` and `haiku-1`, and are `correct` in exactly one of the two. `rng.sample(D, m)` draws m = min(15, len(D)) ids. Both answers of each drawn id are items, `nemotron-off` first: 2m items, 30 when D holds at least 15 ids.
 2. **Stratified.** Then, for each run in the order `nemotron-off`, `nemotron-on`, `haiku-1`, `haiku-2`, `sonnet` (a run dropped under section 15 has no grades and is skipped), and each question type in sorted order (`domain-relevant`, `metrics-generated`, `novel-generated`): `rng.sample(pool, 2)`, where pool is the sorted ids of that type that have a grader label in that run and were not drawn for that run in step 1. 30 items.
 
-Each item is a tuple (part, run, id), with part `"discordant"` or `"stratified"`, in the order drawn. Ids sort as strings. When a main run has been replaced by its repeat (section 13), the repeat's answers and labels stand in for it under the run's name, and the draw waits until both main runs are final.
+Each item is a tuple (part, run, id), with part `"discordant"` or `"stratified"`, in the order drawn. Ids sort as strings. When a main run has been replaced by its repeat (section 13), the repeat's answers and labels stand in for it under the run's name, and the draw waits until both main runs are final. A main run is replaced when `grader.jsonl` has rows of its repeat, `<run>-repeat`, which is made only for a failed run.
 
 **Packet.** `python -m filings.blind packet` calls `write_packet(sample, answers, Path("private/blind"))` (section 23.1), which writes `packet.csv` and `key.json` there (git-ignored). For each item's run and id, `answers[(run, id)]` is a dict with exactly four keys, all strings: `question`, `answer` (the reference answer), `justification` (the analyst's note, `""` when there is none) and `visible_answer` (the candidate's visible answer).
 
@@ -753,7 +753,38 @@ Each item is a tuple (part, run, id), with part `"discordant"` or `"stratified"`
 
 The packet shows no run or engine name, no part and no grader label. Only the scoring command reads `key.json`.
 
-**Score.** `python -m filings.blind score` writes `results/grades/blind-summary.json`. It reports agreement with the grader as a percent with a Wilson interval and as Cohen's kappa: per run, for each part, and pooled. It lists the disagreements. The agreement of `nemotron-off` and of `haiku-1`, over all their items, feeds the grader rule of section 13.
+**Score.** `python -m filings.blind score` reads `private/blind/key.json`, the owner's `private/blind/packet.csv` and `results/grades/grader.jsonl`, and writes `results/grades/blind-summary.json` (section 23.1: `read_labels` and `blind_summary`).
+
+- **The owner's labels.** `packet.csv` is read with `csv.DictReader`, decoded as `utf-8-sig`, so that a byte-order mark that a spreadsheet adds is skipped. Its rows may come in any order. Each item number of `key.json` must have exactly one row, and each row's `item` must be one of them: a missing, repeated or unknown item number raises `ValueError`, naming it. A label is read stripped of surrounding whitespace and in lower case, and must then be `correct`, `incorrect` or `declined`; an empty label, or any other, raises `ValueError`, naming the item. The `note` column and the texts are not read.
+- **The grader's labels.** An item's grader label is the `label` of its run and id in the `single` setting of `grader.jsonl`, taken as the draw takes it: from the repeat's rows when the run is replaced. An item whose grader label is missing, or is not `correct`, `incorrect` or `declined`, raises `ValueError`, naming the item.
+- **A cell** of agreement, over a set of items, has exactly the keys `value` (agree / n, a fraction), `ci95` (`wilson(agree, n)` of section 13, as a list), `agree`, the number of items whose two labels are equal, and `n`, the number of items, both ints; and `kappa`, `cohen_kappa(<the grader's labels>, <the owner's labels>, ["correct", "incorrect", "declined"])`, or `null` when every label of both lists is one and the same label, where kappa is 0 / 0.
+
+`blind-summary.json` has exactly these keys. Its layout, with every figure `null`:
+
+```json
+{
+  "meta": {"command": ["filings.blind", "score"], "…": "…"},
+  "runs": {
+    "nemotron-off": {
+      "discordant": {"value": null, "ci95": [null, null], "agree": null, "n": null, "kappa": null},
+      "stratified": {"…": "…"},
+      "all": {"…": "…"}
+    },
+    "nemotron-on": {"discordant": null, "stratified": {"…": "…"}, "all": {"…": "…"}}
+  },
+  "pooled": {"discordant": {"…": "…"}, "stratified": {"…": "…"}, "all": {"…": "…"}},
+  "disagreements": [
+    {"item": 7, "part": "stratified", "run": "sonnet", "id": "financebench_id_99901", "grader": "correct", "owner": "incorrect"}
+  ]
+}
+```
+
+- `meta` is that of section 16 for the `score` command.
+- `runs` holds the runs that have items, in the order of the draw: `nemotron-off`, `nemotron-on`, `haiku-1`, `haiku-2`, `sonnet`. Each has exactly the keys `discordant`, `stratified` and `all`: the cell of its items of that part, `null` for a part without items (`nemotron-on` has no discordant item), and the cell of all its items.
+- `pooled` has the same three keys, over the items of all the runs.
+- `disagreements` lists each item whose two labels differ, in item order, with exactly the keys shown; `item` is an int. The file holds no question, answer or note.
+
+**Where it is read.** `filings.summary` takes `grader_checks.blind_agreement` (section 17) from `pooled.all`: its `value`, `ci95`, `agree` and `n`. The blind check of the grader rule (section 13) takes k_a and n_a from `runs.nemotron-off.all` and k_b and n_b from `runs.haiku-1.all`. While the file does not exist, the owner's labels do not exist for sections 13 and 17: `blind_agreement` is `null`, and `final_verdict` gets `blind_labels` false.
 
 If the labels are never made, README says: "The grader was checked against the deterministic numeric checker on the 52 single-number questions only. The planned blind check of answers by a person was not done, so the grader is not validated on the other questions." No blind figure then appears anywhere, and the verdict is marked provisional (section 13).
 
@@ -1917,7 +1948,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`export.website`** (outside the frozen paths, section 18): `main(argv: list[str] | None = None) -> int`, with `--out <dir>`, required, reads only `results/` and writes the files of section 18. `export/__init__.py` makes `export` a package at the repository root, next to `filings/`; `tests/export/` has no `__init__.py`, so that `import export` finds the package and not the tests' folder. It is written at M12, after its tests (section 18, PLAN).
 
-**`filings.blind`:** `draw_sample(grades: dict[str, dict[str, tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str, str]]`, where `grades[run][id]` is (question type, label) and each item is (part, run, id), as section 11.3; `write_packet(sample: list[tuple[str, str, str]], answers: dict[tuple[str, str], dict], out_dir: Path, seed: int = 20261217) -> None` writes `out_dir/packet.csv` and `out_dir/key.json` in the formats of section 11.3, where `answers[(run, id)]` has the four keys given there. `main` takes one argument, `packet` or `score`, and calls the gate for both. `packet` reads `results/grades/grader.jsonl`, the answer rows of the `single` runs and the questions, and writes `private/blind/packet.csv` and `key.json`; `score` reads those two files and `grader.jsonl`, and writes `results/grades/blind-summary.json` (section 11.3).
+**`filings.blind`:** `draw_sample(grades: dict[str, dict[str, tuple[str, str]]], seed: int = 20261216) -> list[tuple[str, str, str]]`, where `grades[run][id]` is (question type, label) and each item is (part, run, id), as section 11.3; `write_packet(sample: list[tuple[str, str, str]], answers: dict[tuple[str, str], dict], out_dir: Path, seed: int = 20261217) -> None` writes `out_dir/packet.csv` and `out_dir/key.json` in the formats of section 11.3, where `answers[(run, id)]` has the four keys given there. `read_labels(path: Path, key: dict[str, list[str]]) -> dict[str, str]` reads the owner's labels from the `packet.csv` at `path`, for the items of `key` (the content of `key.json`), and returns each item number, as a string, with its label, stripped and in lower case; `blind_summary(key: dict[str, list[str]], owner: dict[str, str], grader: dict[tuple[str, str], str]) -> dict` returns the content of `blind-summary.json` without `meta`, where `owner` is what `read_labels` returns and `grader[(run, id)]` is the grader's label of an item's run and id. Both raise `ValueError` as section 11.3 says, naming the item. `main` takes one argument, `packet` or `score`, and calls the gate for both. `packet` reads `results/grades/grader.jsonl`, the answer rows of the `single` runs and the questions, and writes `private/blind/packet.csv` and `key.json`; `score` reads those two files and `grader.jsonl`, and writes `results/grades/blind-summary.json`: the `meta` of section 16, `run_meta(["filings.blind", "score"], gate, started, ended)`, then the keys of `blind_summary` (section 11.3).
 
 **`filings.backoff`** (standard library only): `utc_now() -> datetime`, the default `now`; `Failure`; `RetryAfterError`; `retry_delay(attempt: int, u: float, base: float = 1.0, cap: float = 60.0) -> float`; `parse_retry_after(value: str, now: datetime) -> float | None`; `is_retryable_status(status: int) -> bool`; `http_failure(exc: BaseException) -> Failure`; `call_with_backoff(fn, *, max_attempts: int, classify, now, sleep, rand)`; `async acall_with_backoff(fn, *, max_attempts: int, classify, now, sleep, rand)`, whose `sleep` defaults to `asyncio.sleep`. All as 23.4.
 
