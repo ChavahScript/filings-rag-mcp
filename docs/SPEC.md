@@ -167,6 +167,8 @@ Authentication is `trust`. The database holds only public filings and listens on
 3. `hostaddr` is set neither in the DSN nor in the environment (`PGHOSTADDR`);
 4. `service` is set neither in the DSN nor in the environment (`PGSERVICE`).
 
+A key of the DSN or a variable of the environment counts as set when it is present, even with the empty string as its value: `PGHOSTADDR=` in the environment fails check 3, and `PGSERVICE=` fails check 4.
+
 libpq would use `hostaddr` or `service` to pick the server. A DSN with several faults is refused for the first: `service=filings`, which has no host, is refused for `host`.
 
 `scripts/db.sh` holds the exact commands. It is executable and runs as `scripts/db.sh <argument>` from the repository root, and it calls `docker` by that name, as `PATH` finds it. It takes one argument, `start`, `status` or `stop`; with none or another, it writes its usage to stderr and nothing to stdout, and exits with status 2 before any docker command. Whether the container exists is told by the inspect command, `docker inspect --format '{{.State.Status}}' filings-rag-pg`: it exists when that command exits with status 0, and is absent when it fails.
