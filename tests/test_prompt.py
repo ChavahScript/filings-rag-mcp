@@ -64,15 +64,11 @@ def test_t9_3_nemotron_messages():
 
 
 def test_t9_4_grader_template_file(repo_root):
-    """T9.4: prompts/grader.txt equals the text block of SPEC 11.1.
-
-    TESTING does not say whether the file ends with a newline after the block's last line
-    (T9.1 says so for answer.txt), so both forms of the same block are accepted here.
-    """
+    """T9.4: prompts/grader.txt equals the SPEC 11.1 block, byte for byte, with one final
+    newline."""
     block = spec_block("11.1", "text", 0)
     assert block.endswith("\n") and not block.endswith("\n\n")
-    text = (repo_root / "prompts" / "grader.txt").read_bytes()
-    assert text in (block.encode("utf-8"), block[:-1].encode("utf-8"))
+    assert (repo_root / "prompts" / "grader.txt").read_bytes() == block.encode("utf-8")
 
 
 def test_t9_5_grader_prompt_with_empty_justification():
