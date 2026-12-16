@@ -450,10 +450,11 @@ ELSEWHERE_REL = "data/elsewhere/questions-under-test.jsonl"
 def test_t14_2_grade_checks_the_dataset_that_eval_toml_names(tmp_path, monkeypatch):
     """T14.2 (SPEC 11.1, 14, 23.1): grade's main, with the gate passing and the dataset changed.
 
-    The gated commands pass [sources].dataset_file of config/eval.toml as the dataset
-    (SPEC 23.1). Here it names a file in another folder, and nothing is at the usual path,
-    so that a command reading any other path would not stop at rule "dataset" naming it.
-    grade's main takes the lock, then calls the gate and loads the questions (SPEC 11.1).
+    The five commands that load the questions, grade among them, pass
+    [sources].dataset_file of config/eval.toml as the dataset (SPEC 14, 23.1). Here it
+    names a file in another folder, and nothing is at the usual path, so that a command
+    reading any other path would not stop at rule "dataset" naming it. grade's main takes
+    the lock, then calls the gate and loads the questions (SPEC 11.1).
     """
     repo = build_repo(tmp_path / "repo", dataset_rel=ELSEWHERE_REL)
     assert not (repo.path / DATASET_REL).exists()
@@ -716,6 +717,10 @@ def test_t14_8_commits_outside_the_frozen_paths_pass(frozen):
 # --- T14.9 -------------------------------------------------------------------------------
 
 # SPEC 14: the commands behind the gate, with the arguments of their rows in SPEC 16.
+# retrieve, grade, numeric, blind packet and summary load the questions through
+# load_test_questions, which calls the gate before it opens the dataset; packet,
+# run_claude, collect and blind score call gate(repo) alone and read no question file.
+# Either way, rule 1 stops each one before the question file is opened.
 GATED_COMMANDS = [
     ("retrieve", ["--setting", "single"]),
     ("packet", ["--setting", "single"]),
