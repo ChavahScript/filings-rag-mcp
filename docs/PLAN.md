@@ -140,11 +140,11 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 
 ## The owner's to-dos
 
-1. **Claude API sign-in and budget** (before M5).
-   - Sign in from your own terminal with `ant auth login` (a Claude Console account), or set `ANTHROPIC_API_KEY` in the shell. Nothing here reads either.
-   - Approve the API budget. The planning estimate is $25 to $73, about $58 with 2,500 output tokens an answer and 3,000 a grade, and about $86 in the worst case with both main runs repeated and 4,000 output tokens a grade (SPEC 15). The cap is $100, kept by the spend ledger. If the worst case measured at M5 exceeds $100, runs are dropped before the freeze in the order SPEC 15 gives.
+1. **Claude API sign-in and budget** (before M5). Done on 2026-12-15.
+   - Sign in from your own terminal with `ant auth login` (a Claude Console account), or set `ANTHROPIC_API_KEY` in the shell. Nothing here reads either. Done on 2026-12-15: you signed in with `ant auth login`, and no API key is used.
+   - Approve the API budget. The planning estimate is $25 to $73, about $58 with 2,500 output tokens an answer and 3,000 a grade, and about $86 in the worst case with both main runs repeated and 4,000 output tokens a grade (SPEC 15). The cap is $100, kept by the spend ledger. If the worst case measured at M5 exceeds $100, runs are dropped before the freeze in the order SPEC 15 gives. Done on 2026-12-15: you approved the Claude budget under the $100 cap, as planned.
 2. **`.env` for the EDGAR demo** (before M13). Copy `.env.example` to `.env` and fill `SEC_USER_AGENT` with your name and a contact e-mail address, as the SEC asks. `.env` is git-ignored and is read only through `uv run --env-file .env`.
-3. **Start Docker Desktop** (before M3). It is not started for you.
+3. **Start Docker Desktop** (before M3). It is not started for you. Done on 2026-12-15: Docker Desktop is running.
 4. **Blind labels** (after M9). Fill the `label` column (correct, incorrect or declined) of the 60 rows in `private/blind/packet.csv` without opening `private/blind/key.json`, then say so. If this is not done, README says the grader was checked against the numeric checker only (SPEC 11.3).
 5. **Display name** (before M12): the title the website shows for this project (`title` in `site-export/project.json`).
 6. **Publishing decision** (before anything leaves the Mac):
@@ -153,6 +153,8 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
    - the license of the code.
 
    FinanceBench is CC BY-NC 4.0, and the PDFs state no license (DATA, NOTICE). You confirmed on 2026-12-15 that your website is non-commercial, so publishing there is non-commercial use (SPEC 18).
+
+7. **The verdict rule** (SPEC 13). Done on 2026-12-15: you approved the verdict rule as written, the "inferior" rule included.
 
 Outside this repository, the GPU host is started for M5 (at most 45 minutes) and for M8 (at most 2 hours), and stopped after each. A third session of at most 1 hour is needed only if `nemotron-off` fails in a way the M8 session cannot repeat (SPEC 13). Every session starts with step 0 of M5.
 
