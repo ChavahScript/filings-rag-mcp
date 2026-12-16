@@ -1,0 +1,42 @@
+# SPEC 22: lint, format check, tests with the database, and the README check.
+# CI has no API credentials, no models, no PDFs and no GPU: the tests that need them skip,
+# with the reason, and the gpu tests are deselected by addopts in pyproject.toml.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        # PostgreSQL 17.12 with pgvector 1.0.0: the image of SPEC 1, by its digest.
+        image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+        env:
+          POSTGRES_DB: filings
+          POSTGRES_USER: filings
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5435:5432
+        options: >-
+          --health-cmd "pg_isready -U filings -d filings"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the whole history, for the commit-message check of TESTING H1
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.8"
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run pytest -q
+      - run: uv run python -m filings.readme --check README.md
