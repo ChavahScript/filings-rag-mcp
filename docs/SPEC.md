@@ -845,7 +845,7 @@ The mean input and output tokens per request:
 
 **Claude.**
 
-- An attempt costs `claude_request_usd` of the usage it reported: its input, output, cache-read and cache-write tokens, each at its price in section 1 (no cache tokens are expected). The prices are those of the model the request named, whatever `model` the response gives: an attempt that fails as `model_mismatch` is settled at the requested model's price, the batch price for a batch grade.
+- An attempt costs `claude_request_usd` of the usage it reported: its input, output, cache-read and cache-write tokens, each at its price in section 1 (no cache tokens are expected). The cache writes are split by duration as `usage.cache_creation` gives them, `ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`; a usage without that breakdown has all its `cache_creation_input_tokens` priced as 5-minute writes. The prices are those of the model the request named, whatever `model` the response gives: an attempt that fails as `model_mismatch` is settled at the requested model's price, the batch price for a batch grade.
 - The Haiku rate card is chosen per attempt by its prompt tokens, which are its input, cache-read and cache-write tokens together: up to 100,000 gives the lower prices.
 - A request costs the sum of its attempts (section 15). That is its row's `cost_usd`.
 - Cost per 1,000 = the mean request cost over the requests that succeeded × 1,000, at list price, retried attempts included.
