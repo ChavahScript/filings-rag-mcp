@@ -335,7 +335,7 @@ The text that is embedded and indexed (`embed_text`) is the header, `"\n"`, then
 - `default_deps(model_dir: Path = Path("models/bge-base-en-v1.5")) -> Deps`: its `connect` returns `filings.db.connect(read_only=True)`, and its `embedder` loads `Embedder(model_dir)` at its first call and returns that same object at every later call.
 - Each tool call opens one connection with `deps.connect()` and closes it before it returns. Only `search_filings` calls `deps.embedder()`.
 - A tool called before `configure` raises `RuntimeError`.
-- Tests pass their own `Deps`: fakes that record their calls (T8.3, T8.7), a fake connection with the shared `Embedder` (T8.10), or a connection to the test database with a shared `Embedder` (T8.2, T8.4, T8.9). A database that is down is a `connect` that raises; the DSN guard of section 2 allows no other way to reach a server that is not there.
+- Tests pass their own `Deps`: fakes that record their calls (T8.3, T8.7), a fake connection with the shared `Embedder` (T8.10), or a connection to the test database with the shared `Embedder` (T8.2, T8.4) or with a fake one (T8.8, T8.9). A database that is down is a `connect` that raises; the DSN guard of section 2 allows no other way to reach a server that is not there.
 
 Three tools. Their type hints are the schemas. Each returns a `dict`, the object shown or listed below, with `None` for JSON's `null`; a direct call from Python, as in the tests, gives that `dict`, since `@mcp.tool` returns the function unchanged in mcp 2.3.0. All three are registered with `@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))`, `ToolAnnotations` from `mcp.types`.
 
@@ -378,7 +378,7 @@ https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf890
 - `source_url` is FinanceBench's `doc_link` for a FinanceBench document, and the GitHub URL above without the fragment for a development document (section 21).
 - The page link is not built on `doc_link`: 21 of the 84 `doc_link` values do not point straight at a PDF file, and 4 of those are Adobe viewer pages (DATA, "Where `doc_link` points"), so a `#page=` fragment on them may lead nowhere.
 - A PDF viewer may ignore the fragment; the label names the page either way.
-- An EDGAR document's URL is the filing document's URL without a fragment; its label adds "(page of the HTML as split here)" (section 19).
+- An EDGAR document's URL is the filing document's URL without a fragment. Its label is the header of section 4 followed by `" (page of the HTML as split here)"`, with its leading space, for example `3M, Form 10-K, EDGAR_66740_000006674025000010, page 3 (page of the HTML as split here)` (section 19).
 
 **Errors** come back as tool errors whose message says what to fix. A tool raises `ToolError(message)`, from `mcp.server.mcpserver.exceptions`; in mcp 2.3.0 the server returns it to the client as a tool result with `isError` set and the message as its text. The checks run in this order, and the first that fails raises:
 
