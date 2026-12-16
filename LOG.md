@@ -1118,3 +1118,87 @@ In order:
 23. Say in H7 that an empty folder in tests/planted/ is not counted
 24. Date the expected values that the eighth fix pass adds
 25. Add the log of the eighth fix pass (this entry)
+
+## 2026-12-16: The eighth fix pass, part b
+
+The eighth fix pass wrote rules into SPEC that no row of TESTING checked. A ruling of 2026-12-16 asked for rows, or cases on existing rows, for them, and this part adds them. On the way, SPEC 13 now says what it was silent on: a d or a bound that rounds to −0.0 is written `0.0`. Ruling 3, the gate called before the dataset path is read, needs no row, since the tests of the gate coming first cover it. No expected value already in TESTING changed. `tests/`, `filings/` and the frozen paths are as at c82813d.
+
+**Not run:** no network, API, GPU, ssh or SEC call, and no container. PostgreSQL was down, so the `db` tests were skipped. Nothing was written outside the repository: pytest ran with its temporary folders under the git-ignored `.pytest_cache/`, ruff with no cache, and the new cases were run against the code in memory or, when they need files, in folders there, made with the tests' own helpers or by hand and removed afterwards.
+
+The numbers in brackets are those of the commit list below. Each ruling keeps its number from the eighth fix pass.
+
+### The rows and cases
+
+- Ruling 4: T11.5 (d), seven rows: `5% million` is 5 percent and `5bn million` is 5 × 10^9, the next word unread; `(2022)` is a bare year, while `(2,022)`, `(2022) million` and `($2022)` are candidates, each negative; `$(2022)` is no number. [1]
+- Ruling 5: T13.5: `impute` raises `ValueError` for a `refused` row of side `"a"`, under each of the three rules. [2]
+- Ruling 6: T11.6: `cohen_kappa` raises when both raters give every row `correct`, so that p_e = 1, and gives 0 when one gives `correct` and the other `incorrect` to every row, so that p_e = 0. T11.16: its `None` kappas are those of cells where p_e = 1, and with item 3's labels both `correct`, the `all` cell of `nemotron-off`, of two items, is `None` too. [3]
+- Ruling 7: T10.9: a line ended by CRLF with tabs around the answer, two final lines split at U+2028, and a line led by U+3000 with no-break spaces around the answer. T10.10: `[P7][P7]` with n = 5 counts 2. [4]
+- Ruling 10: T2.1: `hostaddr=''` and `?service=` in a DSN, and `PGHOSTADDR` and `PGSERVICE` set to `""` in the environment, are each refused. [5]
+- Ruling 11: T10.2: 2,000 cache-write tokens without `cache_creation` cost 0.000285 at the 5-minute price, and a split of 500 and 1,500 costs 0.0003975. T11.3's new case prices a grade's 1,000 such tokens at the batch price: 0.0055. [6, 7]
+- Ruling 12: T10.5: the 400's reason, `BadRequestError 400`, and three clients that always fail, whose rows end as `OverloadedError 529`, `APIStatusError 529` and `APIConnectionError`. [8]
+- Ruling 13: T11.3: a request with no entry in its batch's results, and one whose entry has the type `"unknown"`, are each `errored`, settled at 0, logged as a WARNING and retried. T11.17, new: `blind packet` and `grade --repeat` raise `RuntimeError` while `haiku-1` is not final, in each of the three ways that SPEC 11.3 names, and reach the draw once a graded repeat stands in for it. [7, 9]
+- Ruling 14: T10.21, new: a GPU stream that ends before `data: [DONE]` is retried as a network error, and its row ends as `ConnectionError` after 3 attempts; an HTTP 500 each time ends as `HTTPError 500`. T19.7: three documents, for runs of `\s` whitespace, a break inside a hidden element, and empty pages. T14.10: the meta's `command` and `stop_at_utc` without a stop line and with two stop lines, and what `verify_packet` returns. [10, 11, 12]
+- Ruling 16: T14.13: each error of `build_freeze` with its rule, `"2"` or `"dataset"`. T14.8: five commits after F that leave `docs/amendments.json` missing or malformed, each failing rule 2. [13]
+
+**−0.0.** `filings.summary` writes each d and bound of the verdict's wording with `format(x, ".1f")`, and writes `-0.0` as `0.0`. SPEC 13 now says so, and SPEC 23.1 names the function, `points`, so that T13.12, new, can check it. The code has it today under a private name, `_points`. [14, 15]
+
+**How the values were computed,** each twice:
+
+- T11.5 (d): by hand from SPEC 11.2, and by a second implementation of the candidate rule written from SPEC's text alone.
+- T10.9 and T10.10: by hand, and by a second implementation from SPEC 10.3's text that ends lines where Python's documentation of `str.splitlines()` says and strips by `str.isspace()`.
+- T11.6 and T11.16: in exact fractions, and by hand.
+- T2.1: by SPEC 2's rule, and from psycopg's `conninfo_to_dict`, which keeps both empty keys.
+- T10.2 and T11.3: from the prices of SPEC 1, in exact fractions and in floats.
+- T10.5: by SPEC 16's rule, and from the SDK's own choice of class for a status, `BadRequestError` for 400 and `OverloadedError` for 529.
+- T10.21: the delays of SPEC 20, u × 2^k, in fractions and in floats; the reasons by SPEC 16.
+- T11.17: by SPEC 11.3's definition of a final run, and by counting the rows, 6 `error` rows against the 5 allowed.
+- T19.7: by hand from SPEC 19 and 3.2, and by a second splitter written apart from `filings/edgar.py`.
+- T14.10: with datetimes, and in exact fractions rounded half up.
+- T13.12: with `format`, and in exact decimals rounded half to even.
+- T14.8 and T14.13 hold rules, not computed values, read from SPEC 14.
+
+Every new row and case passes against the code at c82813d, but T13.12, which needs the public name.
+
+### What the tests can be brought to
+
+- T2.1, T10.2, T10.5, T10.9, T10.10, T11.3, T11.5 (d), T11.6, T11.16, T13.5, T14.8, T14.10, T14.13 and T19.7: the new cases. T10.21 and T11.17, new. All pass against today's code.
+- T13.12, new: it fails until `filings.summary` has `points`.
+
+### What the code can be brought to
+
+- `filings.summary`: `points`, the public name of `_points`.
+
+### Left open
+
+- README's block shows no kappa, and `grader_checks.numeric_kappa` of `results/summary.json` is computed only inside `filings.summary.main`, which no row runs from end to end. The summary's other figures that the eighth fix pass pinned are in the same place: the repeat ending before the full stop, the sign of d, and the GPU hours from the meta. Their parts outside the summary are checked: `cohen_kappa` (T11.6) and `wall_seconds` (T16.2).
+- With no `results/grades/grader.jsonl` at all, `blind packet` and `grade --repeat` raise `FileNotFoundError` from reading it, not the `RuntimeError` of SPEC 11.3, which does not name that case. Each case of T11.17 has the file.
+
+### Checks
+
+- `ruff check --no-cache .`: "All checks passed!". `ruff format --check --no-cache .`: "83 files already formatted".
+- `pytest -q -p no:cacheprovider`, with `TMPDIR` under `.pytest_cache/`: 579 passed, 28 skipped, 3 deselected, as before. The skips are the 15 `db` tests, with PostgreSQL down, the 9 `model` tests, the 3 tests of the development questions, and H8.
+- `uv.lock`, `pyproject.toml`, `tests/`, `filings/` and the frozen paths are as at c82813d: `git diff` prints nothing for them.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 134 files read, and nothing found.
+- **The documents:** every table row has its header's number of cells, and every relative link and anchor resolves. SPEC, TESTING and LOG have as many code blocks as before. No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this part has a co-author line.
+
+### Commits
+
+In order:
+
+1. Check the candidate rules of a suffix that takes no scale word and of a bare year in parentheses
+2. Check that impute raises for a refused row of nemotron-off
+3. Check that kappa is undefined when p_e is 1, in cohen_kappa and in the blind summary
+4. Check how final_answer splits lines and strips whitespace, and that each bad citation counts
+5. Check that the DSN guard refuses an empty hostaddr or service, in the DSN or the environment
+6. Check that an answer's cache writes without a duration split are priced as 5-minute writes
+7. Check that a missing batch result, or one of an unknown type, counts as errored
+8. Check the reason of a Claude error row: the class, and the status when there is one
+9. Add T11.17: the blind packet and grade --repeat wait until both main runs are final
+10. Add T10.21: a GPU stream that ends before [DONE] is retried as a network error
+11. Check that the EDGAR split collapses any whitespace, counts a hidden break, and keeps empty pages
+12. Check the GPU run's command and stop time, rebuilt from the clocks, and what verify_packet returns
+13. Check the rules of build_freeze's errors and of a missing or malformed amendments file
+14. Say that a d or bound that rounds to -0.0 is written 0.0, by a points function of filings.summary
+15. Add T13.12: the wording's points, with -0.0 written 0.0
+16. Date the expected values that part b of the eighth fix pass adds
+17. Add the log of part b of the eighth fix pass (this entry)
