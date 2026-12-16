@@ -2,7 +2,7 @@
 
 Every test has a number and cites the [SPEC](SPEC.md) section it checks. Its expected values come from SPEC and this file, never from a run of the code.
 
-Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the question and has no test; SPEC 22 (CI) runs the tests below; SPEC 23 is the interface the tests call. Two sections have letters, so that they do not collide with SPEC 22 and 23: H (repository hygiene, H1 to H6) and P (planted bugs, P1 to P33).
+Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the question and has no test; SPEC 22 (CI) runs the tests below; SPEC 23 is the interface the tests call. Two sections have letters, so that they do not collide with SPEC 22 and 23: H (repository hygiene, H1 to H8) and P (planted bugs, P1 to P33).
 
 - Changing an expected value or a tolerance needs a derivation from SPEC, in its own commit, with the reason.
 - Seeds are fixed below and are never drawn again after a failure.
@@ -27,6 +27,8 @@ Those scripts are not part of the repository, so no reference implementation sit
 | `gpu` | the GPU host with the vLLM server up; runs only there, with `-m gpu` |
 
 A test whose needs are missing is **skipped**, with the reason, and never passed. `pyproject.toml` has `-m "not gpu"` in `addopts`, so a plain run deselects the `gpu` tests; a `-m` given on the command line replaces it. There is no `api` marker: no test calls the Anthropic API.
+
+**Test names.** A test function's name is `test_`, then the number of the row it checks, in lower case with `_` for the dot, then `_` and words: `test_t7_1_rrf_two_lists` checks T7.1, `test_t11_5d_candidate_number` part (d) of T11.5, and `test_h6_…` H6. H7 matches the tests named by each planted bug (P) to its row by this prefix.
 
 **No network.** A guard in `tests/conftest.py` stops every test from reaching the network (T19.8):
 
@@ -806,10 +808,39 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | H4 (data) | FinanceBench text in the committed files outside `results/` (`git ls-files`), with the method of `docs/checks/committed_text.py`. Every text, whether a question, an answer or a file, is first normalised: each run of whitespace (Python's `\s+`) becomes one space, the ends are stripped, and the text is put in lower case. A word is then what lies between two spaces, and a 6-word run is 6 consecutive words. A file that is not UTF-8 is skipped | no question's text, no 6-word run of a question or of a reference answer, and no whole reference answer of 8 or more characters (counted after normalising) in any file. The test prints ids and paths only |
 | H5 | the pins in `config/eval.toml`, which repeat SPEC 1 | every value of `[sources]`, the `model` and `revision` of `[embed]`, and the `version`, `env`, `model_dir`, `model_repo`, `model_revision` and `model_pins` of `[vllm]` appears verbatim in SPEC 1: the text of `docs/SPEC.md` from its heading `## 1. Sources and pins` to the next heading that starts with `## ` |
 | H6 | imports of the website export (SPEC 14, 18): every `.py` file under the frozen paths, read with `ast` | no `import export` or `import export.<module>`, no `from export import …` or `from export.<module> import …`, and no call of `importlib.import_module` or `__import__` whose first argument is the string `"export"` or starts with `"export."`. Run on a temporary folder whose `filings/x.py` holds `from export import website`, the check reports `filings/x.py` |
+| H7 | the planted patches (TESTING P) | `tests/planted/` holds exactly `P1.patch` to `P33.patch`, one for each row of P, and nothing else. The first line of each is `Tests:` followed by at least one node id, each after one space, of the form `tests/<file>.py::<function>`, where `tests/<file>.py` is tracked and defines `<function>` at its top level (read with `ast`). By the test names (above), every function is a test of one of the row's "Must fail" entries, and every entry has at least one function; an entry with a part, such as T11.5 (d), is matched only by the functions of that part. No `diff --git` line of the patch names a file under `tests/`, and `git apply --check` accepts the patch |
+| H8 | `results/planted.txt` (TESTING P); skipped, with the reason, while the file does not exist | one line for each patch of `tests/planted/`, in the order of n: `P<n> caught with=1 after=0` and the node ids of the patch's first line, in its order, each after one space; then the last line `<m> of <m> caught`, where m is the number of patches; nothing else, and every line ends with `\n` |
 
 ## P. Planted bugs (mutation check)
 
-`scripts/planted.sh` applies each patch in `tests/planted/`, runs the tests named for it, expects at least one of them to fail, and restores the tree. It writes `results/planted.txt`. Every planted bug must be caught. A bug that is not caught means a test is too weak: the test is fixed, not the patch.
+`scripts/planted.sh` checks that the tests catch each planted bug below. M2 writes it and the patches; the run that counts is made at the end of M3 (PLAN). Every planted bug must be caught. A bug that is not caught means a test is too weak: the test is fixed, not the patch.
+
+- **Patches.** Bug Pn is the patch `tests/planted/P<n>.patch`, with n written without leading zeros, and the folder holds nothing else. Its first line is `Tests:` followed by the pytest node ids of the tests that must catch it, each after one space, for example `Tests: tests/test_search.py::test_t7_1_rrf_two_lists`. A node id is a test file and a test function, without parameters, so that every case of the function runs; the functions are those of the row's "Must fail" column (H7). The rest of the file is a diff for `git apply`, which skips the first line as it skips any text before the first `diff` line.
+- **Start.** The script runs from the repository root and takes no argument. Before it applies anything, it exits with status 2, writing the reason to stderr, when it is given an argument, when the tree is not clean, or when `tests/planted/` holds no patch, a file named otherwise, or a patch whose first line is not as above. The tree is clean when `git status --porcelain --untracked-files=all -- . ':(exclude)results/planted.txt'` prints nothing.
+- **Each patch**, in the order of n:
+  1. If `git apply --check` refuses it, its outcome is `unapplied`, and its tests are not run.
+  2. Otherwise `git apply` applies it, and `uv run pytest -q <node ids>` runs its tests: `with` is pytest's exit status.
+  3. `git apply -R` reverses it, and the same command runs the tests again: `after` is their status. If reversing fails, or the tree is not clean once the patch is reversed, the script writes so to stderr, naming the patch, and exits with status 1.
+- **Caught.** A bug is caught when `with` is 1, a named test having failed with the patch applied, and `after` is 0, the named tests all passing once it is reversed. Any other pair is `missed`. A skipped test does not fail, so a bug whose tests are all skipped is missed; and a status other than 1, such as that of tests that cannot be collected (a broken import, or a node id that does not exist), is not a catch.
+- **Restoring the tree.** A trap on `EXIT` reverses, with `git apply -R`, a patch that is applied and not yet reversed, and traps on `HUP`, `INT` and `TERM` exit with status 1, which runs it. So the tree is restored however the script ends: at its end, on an error, or when it is interrupted. Only a `SIGKILL`, which no trap sees, can leave a patch applied; the next run then finds the tree not clean and exits with status 2.
+- **`results/planted.txt`**, which has no meta (SPEC 16). The script empties it, creating `results/` if needed, before the first patch. It adds each patch's line once that patch is done, and the last line once every patch is done, so a run that stops early leaves no last line. The file is UTF-8, each line ends with `\n`, and its lines are:
+
+  ```text
+  P<n> <outcome> with=<status> after=<status> <node id> [<node id> …]
+  <k> of <m> caught
+  ```
+
+  `<outcome>` is `caught`, `missed` or `unapplied`; `<status>` is pytest's exit status, or `-` for a run not made (both, for `unapplied`); the node ids are those of the patch's first line, in its order, each after one space; k is the number of `caught` lines and m the number of patches. For example, for three patches of which one is caught:
+
+  ```text
+  P1 caught with=1 after=0 tests/test_search.py::test_t7_1_rrf_two_lists
+  P2 missed with=0 after=0 tests/test_data.py::test_t1_3_load_questions_synthetic_row
+  P3 unapplied with=- after=- tests/test_chunk.py::test_t4_1_window_bounds
+  1 of 3 caught
+  ```
+
+- **Exit status.** 0 when every bug is caught; 1 when one is missed or unapplied, when the tree could not be restored, or when the script is interrupted; 2 as above.
+- **The database.** P4 and P15 are caught by `db` tests (T6.1, T6.4 and T7.7), which are skipped while PostgreSQL is down. The run that counts is therefore made with the database up, at the end of PLAN M3, and H8 checks its file.
 
 | # | Planted bug | Must fail |
 |---|---|---|

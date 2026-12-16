@@ -20,11 +20,11 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 ## M2. Implementation (SPEC 2 to 23)
 
 - **Writes:** the modules of SPEC 23 except `export.website`, which M12 adds outside the frozen paths; `scripts/db.sh`, `prompts/answer.txt`, `prompts/grader.txt`, `config/eval.toml` (not yet frozen) and the CI workflow (SPEC 22).
-- **Then:** the planted bugs of TESTING P, as patches in `tests/planted/` with `scripts/planted.sh`.
+- **Then:** the planted bugs of TESTING P, as patches in `tests/planted/` with `scripts/planted.sh`. Two of them, P4 and P15, are caught only by `db` tests, so the run that counts waits for the database (M3).
 - **Exit:**
-  - `uv run pytest -q` is green, with skips only for a missing database, model, data or GPU;
+  - `uv run pytest -q` is green, with skips only for a missing database, model, data or GPU, and for H8 until the planted run;
   - ruff is clean;
-  - `results/planted.txt` shows every planted bug caught.
+  - the 33 patches are written, and H7 passes.
 
 ## M3. Data prep (SPEC 1 to 7, DATA)
 
@@ -35,7 +35,8 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
   3. Start the database and ingest the 84 + 6 documents.
   4. Repeat the evidence check on the clean text (188 of 189 expected).
   5. Write the counts (pages, chunks, tokens, time) into LOG.
-- **Exit:** the `db`, `model` and `data` tests of TESTING 1 to 8 pass. T2.4 among them finds PostgreSQL 17.12 and pgvector 1.0.0.
+  6. With the database up, run `scripts/planted.sh` from a clean tree, and commit `results/planted.txt`.
+- **Exit:** the `db`, `model` and `data` tests of TESTING 1 to 8 pass. T2.4 among them finds PostgreSQL 17.12 and pgvector 1.0.0. `results/planted.txt` shows every planted bug caught (TESTING P, H8).
 
 ## M4. Development set (SPEC 21)
 
