@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import subprocess
 import sys
@@ -399,7 +400,8 @@ def test_h6_the_check_reports_each_form(tmp_path):
 
 # --- H7 and H8: the planted patches (TESTING P) ------------------------------------------
 
-PLANTED = ROOT / "tests" / "planted"
+PLANTED_REL = "tests/planted/"
+PLANTED = ROOT / PLANTED_REL
 PLANTED_RESULTS = ROOT / "results" / "planted.txt"
 PATCH_NAME = re.compile(r"P([1-9][0-9]*)\.patch")
 FIRST_LINE = re.compile(r"Tests:((?: tests/[^\s:]+\.py::[A-Za-z_][A-Za-z0-9_]*)+)")
@@ -447,13 +449,35 @@ def diff_git_paths(line: str) -> list[str]:
     return paths
 
 
+def git_visible(root: Path, folder: str) -> list[str]:
+    """The paths under `folder` that git sees in the repository at `root`, sorted: those
+    that `git ls-files --cached --others --exclude-standard` lists, tracked or untracked,
+    a hidden file and a file in a folder below included, but not a file that the ignore
+    rules exclude (H7)."""
+    out = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", folder],
+        cwd=root,
+        capture_output=True,
+        check=True,
+    ).stdout
+    return sorted({path for path in out.decode("utf-8").split("\0") if path})
+
+
+def planted_paths() -> list[str]:
+    """What git sees in tests/planted/ (H7). Finder's .DS_Store, which .gitignore excludes,
+    is not among them. FileNotFoundError while the folder does not exist."""
+    if not PLANTED.is_dir():
+        raise FileNotFoundError(f"{PLANTED_REL} does not exist yet (TESTING P)")
+    return git_visible(ROOT, PLANTED_REL)
+
+
 def planted_patches() -> list[tuple[int, Path]]:
-    """The patches P<n>.patch of tests/planted/, in the order of n."""
+    """The patches P<n>.patch that git sees in tests/planted/, in the order of n."""
     found = []
-    for path in PLANTED.iterdir():
-        match = PATCH_NAME.fullmatch(path.name)
+    for rel in planted_paths():
+        match = PATCH_NAME.fullmatch(rel.removeprefix(PLANTED_REL))
         if match:
-            found.append((int(match.group(1)), path))
+            found.append((int(match.group(1)), ROOT / rel))
     return sorted(found)
 
 
@@ -499,7 +523,7 @@ def test_h7_the_rule_of_the_test_names():
         row_prefix("T11.5 d")
 
 
-def test_h7_the_reading_of_a_patch():
+def test_h7_the_reading_of_a_patch(tmp_path):
     """H7: the reading of a first line and of a `diff --git` line (a check of the reading)."""
     one = "tests/test_search.py::test_t7_1_rrf_two_lists"
     two = "tests/test_edgar.py::test_t19_4_a_403_stops_every_client"
@@ -507,6 +531,12 @@ def test_h7_the_reading_of_a_patch():
     assert node_ids(f"Tests: {one} {two}") == [one, two]
     for line in ("Tests:", f"Tests:  {one}", f"Tests: {one} ", f"Tests: {one}[x]", one):
         assert node_ids(line) is None
+    # A first line that ends in a carriage return, as in a file with \r\n line ends, fails.
+    assert node_ids(f"Tests: {one}\r") is None
+    crlf = tmp_path / "P1.patch"
+    crlf.write_bytes(f"Tests: {one}\r\ndiff --git a/x b/x\r\n".encode())
+    assert first_line(crlf) == f"Tests: {one}\r"
+    assert node_ids(first_line(crlf)) is None
     assert diff_git_paths("diff --git a/tests/test_x.py b/tests/test_x.py") == [
         "tests/test_x.py",
         "tests/test_x.py",
@@ -517,12 +547,45 @@ def test_h7_the_reading_of_a_patch():
     ]
 
 
+def test_h7_the_reading_of_the_folder(tmp_path, monkeypatch):
+    """H7: what git sees in a folder, in a repository made here with the project's
+    .gitignore and no global or system git configuration: a tracked file, untracked ones,
+    a hidden one and one in a folder below, but not .DS_Store (a check of the reading)."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))  # no global ignore file
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    repo = tmp_path / "repo"
+    files = {
+        ".gitignore": (ROOT / ".gitignore").read_text(encoding="utf-8"),
+        f"{PLANTED_REL}P1.patch": "tracked\n",
+        f"{PLANTED_REL}P2.patch": "untracked\n",
+        f"{PLANTED_REL}.DS_Store": "ignored\n",
+        f"{PLANTED_REL}.notes": "hidden\n",
+        f"{PLANTED_REL}more/P3.patch": "in a folder below\n",
+        "tests/test_other.py": "outside the folder\n",
+    }
+    for rel, text in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text, encoding="utf-8")
+    for args in (["init", "-q", "-b", "main"], ["add", "--", f"{PLANTED_REL}P1.patch"]):
+        subprocess.run(["git", *args], cwd=repo, capture_output=True, check=True)
+    assert git_visible(repo, PLANTED_REL) == [
+        f"{PLANTED_REL}.notes",
+        f"{PLANTED_REL}P1.patch",
+        f"{PLANTED_REL}P2.patch",
+        f"{PLANTED_REL}more/P3.patch",
+    ]
+
+
 def test_h7_one_patch_for_each_row_of_p():
-    """H7: tests/planted/ holds exactly P1.patch to P33.patch, one for each row of P, and
-    nothing else (a hidden file is something else)."""
-    entries = sorted(PLANTED.iterdir())
-    assert sorted(path.name for path in entries) == sorted(f"{row}.patch" for row in planted_rows())
-    assert [path.name for path in entries if not path.is_file()] == []
+    """H7: of what git sees in tests/planted/, the paths that `git ls-files --cached
+    --others --exclude-standard` lists, there are exactly P1.patch to P33.patch, one for
+    each row of P, and nothing else: another file, a hidden one included, or a file in a
+    folder below fails, while a file that .gitignore excludes, such as Finder's .DS_Store,
+    is not counted."""
+    assert planted_paths() == sorted(f"{PLANTED_REL}{row}.patch" for row in planted_rows())
 
 
 def test_h7_the_first_line_names_tests():
