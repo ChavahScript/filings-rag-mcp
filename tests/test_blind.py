@@ -1,12 +1,18 @@
-"""TESTING T11.7: the blind sample and its packet (SPEC 11.3), on a synthetic fixture."""
+"""TESTING T11.7, T11.15 and T11.16: the blind sample, its packet, the owner's labels and
+the blind summary (SPEC 11.3), on synthetic fixtures."""
 
 from __future__ import annotations
 
 import csv
 import json
 import random
+import re
+from pathlib import Path
 
-from filings.blind import draw_sample, write_packet
+import pytest
+
+from filings.blind import blind_summary, draw_sample, read_labels, write_packet
+from filings.stats import wilson
 
 RUNS = ["nemotron-off", "nemotron-on", "haiku-1", "haiku-2", "sonnet"]
 IDS = [f"q{n:03d}" for n in range(150)]
@@ -61,9 +67,10 @@ def test_t11_7_draw_sample():
     assert len(discordant(grades)) == 75  # TESTING's premise: D has 75 ids
     assert len(FULL_DRAW) == 60
 
-    sample = [tuple(item) for item in draw_sample(grades)]
+    sample = draw_sample(grades)
 
     assert len(sample) == 60
+    assert all(type(item) is tuple for item in sample)  # SPEC 11.3: each item is a tuple
     assert sample[:30] == FULL_DRAW[:30]
     assert sample == FULL_DRAW
     assert len({(run, qid) for _, run, qid in sample}) == 60
@@ -77,8 +84,9 @@ def test_t11_7_few_discordant_ids():
         grades["haiku-1"][qid] = (qtype, flip[label] if qid in swapped else label)
     assert discordant(grades) == ["q001", "q002", "q050", "q149"]
 
-    sample = [tuple(item) for item in draw_sample(grades)]
+    sample = draw_sample(grades)
 
+    assert all(type(item) is tuple for item in sample)
     assert sample[:8] == [
         (part, run, qid)
         for qid in ("q001", "q002", "q149", "q050")
@@ -90,7 +98,9 @@ def test_t11_7_few_discordant_ids():
 def test_t11_7_a_dropped_run():
     grades = fixture_grades()
     del grades["sonnet"]
-    assert [tuple(item) for item in draw_sample(grades)] == FULL_DRAW[:54]
+    sample = draw_sample(grades)
+    assert all(type(item) is tuple for item in sample)
+    assert sample == FULL_DRAW[:54]
 
 
 def test_t11_7_packet(tmp_path):
@@ -148,3 +158,156 @@ def test_t11_7_packet(tmp_path):
     for row in rows:
         line = ",".join(row)
         assert not [word for word in hidden if word in line]
+
+
+# --- T11.15 ------------------------------------------------------------------------------
+
+LABEL_KEY = {
+    "1": ["discordant", "nemotron-off", "q1"],
+    "2": ["discordant", "haiku-1", "q1"],
+    "3": ["stratified", "sonnet", "q4"],
+}
+LABEL_ROWS = {  # item: its row of packet.csv, with made-up texts and notes and the owner's label
+    "1": ["1", "Question one?", "Reference, one", 'Note "one"', "Answer one", "incorrect", ""],
+    "2": ["2", "Question two?", "Reference two", "", "Answer\ntwo", "DECLINED", "a note, here"],
+    "3": ["3", "Question three?", "Reference three", "Note three", "Answer three", " Correct ", ""],
+}
+ROW_4 = ["4", "Question four?", "Reference four", "", "Answer four", "correct", ""]
+
+
+def write_labels(path: Path, rows: list[list[str]], *, bom: bool = False) -> None:
+    """packet.csv as csv.writer writes it: the header of SPEC 11.3, then the rows."""
+    with path.open("w", encoding="utf-8-sig" if bom else "utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(PACKET_HEADER.split(","))
+        writer.writerows(rows)
+
+
+def with_label(row: list[str], label: str) -> list[str]:
+    return [*row[:5], label, row[6]]
+
+
+def names_item(exc: Exception, item: int) -> bool:
+    """Whether the message names the item: its number, standing alone."""
+    return re.search(rf"\b{item}\b", str(exc)) is not None
+
+
+@pytest.mark.parametrize("bom", [False, True], ids=["no_bom", "bom"])
+def test_t11_15_read_labels(tmp_path, bom):
+    path = tmp_path / "packet.csv"
+    write_labels(path, [LABEL_ROWS["3"], LABEL_ROWS["1"], LABEL_ROWS["2"]], bom=bom)
+    assert path.read_bytes().startswith(b"\xef\xbb\xbf") is bom
+
+    assert read_labels(path, LABEL_KEY) == {"1": "incorrect", "2": "declined", "3": "correct"}
+
+
+ITEM_2_FAULTS = {
+    "label_empty": [LABEL_ROWS["3"], LABEL_ROWS["1"], with_label(LABEL_ROWS["2"], "")],
+    "label_maybe": [LABEL_ROWS["3"], LABEL_ROWS["1"], with_label(LABEL_ROWS["2"], "maybe")],
+    "row_left_out": [LABEL_ROWS["3"], LABEL_ROWS["1"]],
+    "row_twice": [LABEL_ROWS["3"], LABEL_ROWS["1"], LABEL_ROWS["2"], LABEL_ROWS["2"]],
+}
+
+
+@pytest.mark.parametrize("rows", list(ITEM_2_FAULTS.values()), ids=list(ITEM_2_FAULTS))
+def test_t11_15_a_fault_of_item_2(tmp_path, monkeypatch, rows):
+    # A relative path, so that the message holds no digit of the temporary folder.
+    monkeypatch.chdir(tmp_path)
+    write_labels(Path("packet.csv"), rows)
+    with pytest.raises(ValueError) as excinfo:
+        read_labels(Path("packet.csv"), LABEL_KEY)
+    assert names_item(excinfo.value, 2), str(excinfo.value)
+
+
+def test_t11_15_a_row_for_an_unknown_item(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    write_labels(Path("packet.csv"), [LABEL_ROWS["3"], LABEL_ROWS["1"], LABEL_ROWS["2"], ROW_4])
+    with pytest.raises(ValueError) as excinfo:
+        read_labels(Path("packet.csv"), LABEL_KEY)
+    assert names_item(excinfo.value, 4), str(excinfo.value)
+
+
+# --- T11.16 ------------------------------------------------------------------------------
+
+SUMMARY_ITEMS = {  # item: ((part, run, id), the grader's label, the owner's label)
+    "1": (("discordant", "nemotron-off", "q1"), "correct", "correct"),
+    "2": (("discordant", "haiku-1", "q1"), "incorrect", "correct"),
+    "3": (("stratified", "nemotron-off", "q2"), "incorrect", "incorrect"),
+    "4": (("stratified", "haiku-1", "q3"), "correct", "correct"),
+    "5": (("stratified", "sonnet", "q4"), "declined", "declined"),
+    "6": (("stratified", "sonnet", "q5"), "correct", "incorrect"),
+}
+SUMMARY_KEY = {k: list(item) for k, (item, _, _) in SUMMARY_ITEMS.items()}
+SUMMARY_OWNER = {k: owner for k, (_, _, owner) in SUMMARY_ITEMS.items()}
+SUMMARY_GRADER = {(item[1], item[2]): grader for item, grader, _ in SUMMARY_ITEMS.values()}
+
+# (agree, n, kappa) of the cells discordant, stratified and all; None alone: no cell.
+SUMMARY_CELLS = {
+    "nemotron-off": [(1, 1, None), (1, 1, None), (2, 2, 1)],
+    "haiku-1": [(0, 1, 0), (1, 1, None), (1, 2, 0)],
+    "sonnet": [None, (1, 2, 0.3333333333333333), (1, 2, 0.3333333333333333)],
+}
+SUMMARY_POOLED = [(1, 2, 0), (3, 4, 0.6363636363636364), (4, 6, 0.45454545454545453)]
+PARTS = ("discordant", "stratified", "all")
+
+
+def check_cell(cell, expected) -> None:
+    if expected is None:
+        assert cell is None
+        return
+    agree, n, kappa = expected
+    assert set(cell) == {"value", "ci95", "agree", "n", "kappa"}
+    assert (cell["agree"], cell["n"]) == (agree, n)
+    assert type(cell["agree"]) is int  # SPEC 11.3: both ints
+    assert type(cell["n"]) is int
+    assert cell["value"] == agree / n
+    assert cell["ci95"] == list(wilson(agree, n))
+    if kappa is None:
+        assert cell["kappa"] is None
+    else:
+        assert abs(cell["kappa"] - kappa) <= 1e-15
+
+
+def test_t11_16_blind_summary():
+    summary = blind_summary(SUMMARY_KEY, SUMMARY_OWNER, SUMMARY_GRADER)
+
+    assert set(summary) == {"runs", "pooled", "disagreements"}
+    assert list(summary["runs"]) == ["nemotron-off", "haiku-1", "sonnet"]
+    for run, cells in SUMMARY_CELLS.items():
+        assert set(summary["runs"][run]) == set(PARTS)
+        for part, expected in zip(PARTS, cells, strict=True):
+            check_cell(summary["runs"][run][part], expected)
+    assert set(summary["pooled"]) == set(PARTS)
+    for part, expected in zip(PARTS, SUMMARY_POOLED, strict=True):
+        check_cell(summary["pooled"][part], expected)
+    assert summary["disagreements"] == [
+        {
+            "item": 2,
+            "part": "discordant",
+            "run": "haiku-1",
+            "id": "q1",
+            "grader": "incorrect",
+            "owner": "correct",
+        },
+        {
+            "item": 6,
+            "part": "stratified",
+            "run": "sonnet",
+            "id": "q5",
+            "grader": "correct",
+            "owner": "incorrect",
+        },
+    ]
+    assert all(type(entry["item"]) is int for entry in summary["disagreements"])
+
+
+@pytest.mark.parametrize("label", [None, "ungraded"], ids=["lacking", "ungraded"])
+def test_t11_16_an_item_without_a_grader_label(label):
+    grader = dict(SUMMARY_GRADER)
+    if label is None:
+        del grader[("sonnet", "q5")]
+    else:
+        grader[("sonnet", "q5")] = label
+    with pytest.raises(ValueError) as excinfo:
+        blind_summary(SUMMARY_KEY, SUMMARY_OWNER, grader)
+    assert names_item(excinfo.value, 6), str(excinfo.value)

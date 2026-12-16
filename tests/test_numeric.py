@@ -61,18 +61,21 @@ def test_t11_5a_the_pattern_picks_the_52_ids(financebench_file):
         ("$2468.00", 2468.00, 2, False, False),
         ("-0.04", -0.04, 2, False, True),
         ("58.3%", 58.3, 1, True, False),
-        ("0", 0, 0, False, False),
-        ("1,234", 1234, 0, False, False),
+        ("0", 0.0, 0, False, False),
+        ("1,234", 1234.0, 0, False, False),
         ("(4.6)", -4.6, 1, False, True),
     ],
 )
 def test_t11_5b_parse_gold(answer, value, decimals, percent, negative):
     gold = parse_gold(answer)
     assert gold is not None
-    assert float(gold.value) == value
+    # SPEC 23.1: value: float, decimals: int, percent: bool, negative: bool.
+    assert isinstance(gold.value, float)
+    assert gold.value == value
+    assert isinstance(gold.decimals, int)
     assert gold.decimals == decimals
-    assert bool(gold.percent) is percent
-    assert bool(gold.negative) is negative
+    assert gold.percent is percent
+    assert gold.negative is negative
 
 
 def test_t11_5b_parse_gold_of_words_is_none():
@@ -98,35 +101,35 @@ def test_t11_5c_question_scale(question, scale):
 
 # --- T11.5 (d) ---------------------------------------------------------------------------
 #
-# "scale word" in TESTING's column marks a multiplier of thousand to trillion (bn
-# included); the type of CandidateNumber.scale_word is not stated, so only its truth
-# value is checked.
+# value: a float equal (==) to the number shown; percent and scale_word: True where the
+# table says "percent" or "scale word", else False (TESTING T11.5 (d), SPEC 23.1).
 
 
 @pytest.mark.parametrize(
     ("final", "value", "percent", "scale_word"),
     [
-        ("$2,468 million", 2_468_000_000, False, True),
+        ("$2,468 million", 2468e6, False, True),
         ("In FY2022, the ratio was 31.42.", 31.42, False, False),
         ("Q4 2022: 7.5%", 7.5, True, False),
         ("(4.6)", -4.6, False, False),
-        ("-$582 million", -582_000_000, False, True),
-        ("$6.2bn", 6_200_000_000, False, True),
+        ("-$582 million", -582e6, False, True),
+        ("$6.2bn", 6.2e9, False, True),
         ("7.5 %", 7.5, True, False),
-        ("$2022", 2022, False, False),
-        ("1,900", 1900, False, False),
-        ("**$3,141 million**", 3_141_000_000, False, True),
+        ("$2022", 2022.0, False, False),
+        ("1,900", 1900.0, False, False),
+        ("**$3,141 million**", 3141e6, False, True),
         ("a decrease of 0.04", 0.04, False, False),
-        ("$-582", -582, False, False),
-        ("31,415", 31415, False, False),
+        ("$-582", -582.0, False, False),
+        ("31,415", 31415.0, False, False),
     ],
 )
 def test_t11_5d_candidate_number(final, value, percent, scale_word):
     candidate = candidate_number(final)
     assert candidate is not None
-    assert float(candidate.value) == value
-    assert bool(candidate.percent) is percent
-    assert bool(candidate.scale_word) is scale_word
+    assert isinstance(candidate.value, float)
+    assert candidate.value == value
+    assert candidate.percent is percent
+    assert candidate.scale_word is scale_word
 
 
 @pytest.mark.parametrize("final", ["9X's capex was $2,468M", "2022", "3,14"])
