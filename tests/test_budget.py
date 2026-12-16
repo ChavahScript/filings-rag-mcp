@@ -230,13 +230,16 @@ def test_t15_8_fits(tmp_path):
 # --- T15.9 -------------------------------------------------------------------------------
 
 
-def test_t15_9_a_missing_ledger(tmp_path):
+@pytest.mark.parametrize("command", [None, "filings.grade"], ids=["default", "given"])
+def test_t15_9_a_missing_ledger(tmp_path, command):
+    """T15.9, as the row gives it (no command), then with a command given to Budget."""
     path = tmp_path / "results" / "spend.jsonl"  # neither the file nor its folder exists
 
     assert ledger_total(path) == 0
     assert open_reservations(path) == []
 
-    budget = Budget(limit_usd=1, ledger=path, now=fake_now)
+    given = {} if command is None else {"command": command}
+    budget = Budget(limit_usd=1, ledger=path, now=fake_now, **given)
     assert not path.parent.exists()  # the reservation is what creates the folder
     assert budget.reserve("k#1", 0.2) is True
 
@@ -247,4 +250,5 @@ def test_t15_9_a_missing_ledger(tmp_path):
     assert set(line) == {"time", "command", "key", "kind", "usd"}  # the line format of SPEC 15
     assert line["time"] == "2026-12-20T10:00:00Z"  # now(), truncated to the second (SPEC 23)
     assert (line["key"], line["kind"], line["usd"]) == ("k#1", "reserve", 0.2)
-    assert isinstance(line["command"], str)
+    # SPEC 15: the string given to Budget as command, as it is; "", the default, when none is.
+    assert line["command"] == ("" if command is None else command)

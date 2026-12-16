@@ -233,6 +233,7 @@ def test_t15_4_the_budget_stops_a_claude_run(tmp_path, repo_root):
         assert row["id"] == qid
         assert row["prompt_sha256"] == hashlib.sha256(prompt.encode("utf-8")).hexdigest()
     assert [row["status"] for row in rows] == ["answered"] * 3 + ["not_run"] * 2
+    assert [row["reason"] for row in rows[3:]] == ["budget", "budget"]  # SPEC 15, 23.1
     assert flags == {"budget_stopped": True}
     lines = read_ledger(ledger)
     keys = [f"single/haiku-1/q{i}#1" for i in (1, 2, 3)]
@@ -241,7 +242,12 @@ def test_t15_4_the_budget_stops_a_claude_run(tmp_path, repo_root):
     assert [line["key"] for line in reserves] == keys
     for line in reserves:
         assert abs(line["usd"] - 0.0082192) <= 1e-12
-    assert sorted(line["key"] for line in lines if line["kind"] == "settle") == keys
+    # Settled in the order the requests end, which SPEC does not fix, each at the cost of
+    # its usage at list price: 100 x $0.10 + 50 x $0.50 per million.
+    settles = [line for line in lines if line["kind"] == "settle"]
+    assert sorted(line["key"] for line in settles) == keys
+    for line in settles:
+        assert abs(line["usd"] - 0.000035) <= 1e-12
     assert len(lines) == 6
 
 
