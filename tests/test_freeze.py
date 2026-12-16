@@ -21,9 +21,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from testsupport import expect_error, spec_block
+from testsupport import spec_block
 
-from filings import freeze, hostrun
+from filings import freeze, grade, hostrun
 from filings.freeze import FreezeError
 from filings.hostrun import PacketError
 from filings.questions import DocumentInfo, load_documents
@@ -179,12 +179,13 @@ def change_dataset_byte(path: Path) -> None:
 
 
 def names(err: BaseException, rel: str) -> bool:
-    """Whether the error names `rel`: as its path attribute, or in its message."""
-    found = getattr(err, "path", None)
-    if found is not None:
-        text = str(found).replace(os.sep, "/")
-        if text == rel or text.endswith("/" + rel):
-            return True
+    """Whether the error names `rel`: as its path (or an OSError's filename), or in its text."""
+    for attr in ("path", "filename"):
+        found = getattr(err, attr, None)
+        if found is not None:
+            text = str(found).replace(os.sep, "/")
+            if text == rel or text.endswith("/" + rel):
+                return True
     return rel in str(err) or rel in str(getattr(err, "message", ""))
 
 
@@ -244,9 +245,12 @@ def list_sha256(ids: list[str]) -> str:
 # --- Files of a temporary repository -----------------------------------------------------
 
 
-def eval_toml(dataset_sha: str, list_sha: str) -> str:
+def eval_toml(dataset_sha: str, list_sha: str, dataset_rel: str = DATASET_REL) -> str:
     """config/eval.toml as SPEC 23.3 gives it, with [sources] pinning the invented dataset."""
     text = spec_block("23.3", "toml")
+    text, n_path = re.subn(
+        r'^dataset_file = "[^"\n]*"$', f'dataset_file = "{dataset_rel}"', text, flags=re.M
+    )
     text, n_file = re.subn(
         r'^dataset_sha256 = "[0-9a-f]{64}"$', f'dataset_sha256 = "{dataset_sha}"', text, flags=re.M
     )
@@ -256,7 +260,8 @@ def eval_toml(dataset_sha: str, list_sha: str) -> str:
         text,
         flags=re.M,
     )
-    assert (n_file, n_list) == (1, 1)
+    assert (n_path, n_file, n_list) == (1, 1, 1)
+    assert tomllib.loads(text)["sources"]["dataset_file"] == dataset_rel
     return text
 
 
@@ -274,10 +279,10 @@ def make_home(root: Path) -> Path:
     return home
 
 
-def repo_files(dataset_sha: str, list_sha: str) -> dict[str, str]:
+def repo_files(dataset_sha: str, list_sha: str, dataset_rel: str = DATASET_REL) -> dict[str, str]:
     return {
         ".gitignore": "data/\n",
-        "config/eval.toml": eval_toml(dataset_sha, list_sha),
+        "config/eval.toml": eval_toml(dataset_sha, list_sha, dataset_rel),
         "dev/questions.jsonl": '{"dev_id": "dev-01", "question": "A synthetic question?"}\n',
         "pins/bge-base-en-v1.5.sha256": f"{'1' * 64}  onnx/model.onnx\n",
         "pins/dev.sha256": f"{'2' * 64}  SYNTH_2022_10K.pdf\n",
@@ -294,7 +299,9 @@ def repo_files(dataset_sha: str, list_sha: str) -> dict[str, str]:
     }
 
 
-def freeze_object(repo: Path, dataset_sha: str, list_sha: str) -> dict:
+def freeze_object(
+    repo: Path, dataset_sha: str, list_sha: str, dataset_rel: str = DATASET_REL
+) -> dict:
     """config/freeze.json with the keys and types of SPEC 14."""
     return {
         "schema": "filings-rag-mcp/freeze/1",
@@ -302,7 +309,7 @@ def freeze_object(repo: Path, dataset_sha: str, list_sha: str) -> dict:
         "dataset": {
             "repo": "PatronusAI/financebench",
             "revision": "e04404e3a97f69f79c14d42f24981a1c9c3bcd18",
-            "file": DATASET_REL,
+            "file": dataset_rel,
             "sha256": dataset_sha,
             "question_list_sha256": list_sha,
         },
@@ -338,18 +345,21 @@ class TempRepo:
     freeze_commit: str | None
 
 
-def build_repo(path: Path, *, frozen: bool = True) -> TempRepo:
-    """A git repository with the ten files of mac_files; with `frozen`, the freeze commit F."""
-    dataset = path / DATASET_REL
+def build_repo(path: Path, *, frozen: bool = True, dataset_rel: str = DATASET_REL) -> TempRepo:
+    """A git repository with the ten files of mac_files; with `frozen`, the freeze commit F.
+
+    The dataset is at `dataset_rel`, which `[sources].dataset_file` of config/eval.toml names.
+    """
+    dataset = path / dataset_rel
     ids = write_dataset(dataset, DATASET_ROWS)
     dataset_sha, list_sha = sha256_file(dataset), list_sha256(ids)
-    for rel, text in repo_files(dataset_sha, list_sha).items():
+    for rel, text in repo_files(dataset_sha, list_sha, dataset_rel).items():
         write(path / rel, text)
     git(path, "init", "-q", "-b", "main")
     commit_all(path, "Add the synthetic repository")
     if not frozen:
         return TempRepo(path, dataset, None)
-    obj = freeze_object(path, dataset_sha, list_sha)
+    obj = freeze_object(path, dataset_sha, list_sha, dataset_rel)
     write(path / FREEZE_REL, json.dumps(obj, indent=2) + "\n")
     write(path / "docs/amendments.json", "[]\n")
     return TempRepo(path, dataset, commit_all(path, "Freeze"))
@@ -388,15 +398,28 @@ def amend(repo: Path, amendment_id: str, files: dict[str, str | None]) -> None:
     commit_all(repo, f"Add amendment {amendment_id}")
 
 
+def no_sleep(seconds: float) -> None:
+    """The fake sleep of TESTING's "No waiting": nothing waits."""
+
+
+class UnusedClient:
+    """The client given to grade's main where it must stop before it uses one."""
+
+    def __getattr__(self, name: str):
+        raise AssertionError(f"grade used its client ({name}) before it stopped")
+
+
 # --- T14.1 -------------------------------------------------------------------------------
 
 
-def test_t14_1_no_freeze_file_raises(tmp_path, monkeypatch):
-    """T14.1 (SPEC 14): load_test_questions with no config/freeze.json raises."""
+def test_t14_1_no_freeze_file_fails_rule_1(tmp_path, monkeypatch):
+    """T14.1 (SPEC 14, rule 1): load_test_questions with no config/freeze.json."""
     repo = build_repo(tmp_path / "repo", frozen=False)
     monkeypatch.chdir(repo.path)
     assert not (repo.path / FREEZE_REL).exists()
-    expect_error(freeze.load_test_questions, repo.path, repo.dataset)
+    with pytest.raises(FreezeError) as info:
+        freeze.load_test_questions(repo.path, repo.dataset)
+    assert_rule(info.value, "1")
 
 
 # --- T14.2 -------------------------------------------------------------------------------
@@ -418,6 +441,28 @@ def test_t14_2_a_changed_dataset_fails_before_any_question(frozen):
     with pytest.raises(FreezeError) as info:
         freeze.load_test_questions(frozen.path, frozen.dataset)
     assert_rule(info.value, "dataset", "financebench_merged.jsonl")
+
+
+# A dataset path that only [sources].dataset_file of config/eval.toml names.
+ELSEWHERE_REL = "data/elsewhere/questions-under-test.jsonl"
+
+
+def test_t14_2_grade_checks_the_dataset_that_eval_toml_names(tmp_path, monkeypatch):
+    """T14.2 (SPEC 11.1, 14, 23.1): grade's main, with the gate passing and the dataset changed.
+
+    The gated commands pass [sources].dataset_file of config/eval.toml as the dataset
+    (SPEC 23.1). Here it names a file in another folder, and nothing is at the usual path,
+    so that a command reading any other path would not stop at rule "dataset" naming it.
+    grade's main takes the lock, then calls the gate and loads the questions (SPEC 11.1).
+    """
+    repo = build_repo(tmp_path / "repo", dataset_rel=ELSEWHERE_REL)
+    assert not (repo.path / DATASET_REL).exists()
+    monkeypatch.chdir(repo.path)
+    freeze.gate(repo.path)
+    change_dataset_byte(repo.dataset)
+    with pytest.raises(FreezeError) as info:
+        grade.main(["--budget-usd", "70"], client=UnusedClient(), sleep=no_sleep)
+    assert_rule(info.value, "dataset", ELSEWHERE_REL)
 
 
 # --- T14.3 -------------------------------------------------------------------------------
@@ -679,22 +724,28 @@ GATED_COMMANDS = [
     ("grade", ["--budget-usd", "70"]),
     ("numeric", []),
     ("blind", ["packet"]),
+    ("blind", ["score"]),
     ("summary", []),
+]
+GATED_IDS = [
+    f"{module}-{argv[0]}" if module == "blind" else module for module, argv in GATED_COMMANDS
 ]
 
 
-@pytest.mark.parametrize(("module", "argv"), GATED_COMMANDS, ids=[m for m, _ in GATED_COMMANDS])
+@pytest.mark.parametrize(("module", "argv"), GATED_COMMANDS, ids=GATED_IDS)
 def test_t14_9_commands_call_the_gate_before_the_question_file(tmp_path, monkeypatch, module, argv):
     """T14.9 (SPEC 14): no config/freeze.json, and a question file that cannot be opened."""
     repo = build_repo(tmp_path / "repo", frozen=False)
     main = importlib.import_module(f"filings.{module}").main
+    # grade's main takes a client and a sleep (SPEC 23.1; TESTING, No waiting).
+    fakes = {"client": UnusedClient(), "sleep": no_sleep} if module == "grade" else {}
     os.chmod(repo.dataset, 0)
     try:
         if os.access(repo.dataset, os.R_OK):
             pytest.skip("mode 000 does not keep this user from reading the file")
         monkeypatch.chdir(repo.path)
         with pytest.raises(FreezeError) as info:
-            main(argv)
+            main(argv, **fakes)
     finally:
         os.chmod(repo.dataset, 0o644)
     assert_rule(info.value, "1")
@@ -803,7 +854,11 @@ def make_sampler(calls: list):
 
 
 def test_t14_10_run_setting_checks_the_packet_first(tmp_path, monkeypatch):
-    """T14.10 (SPEC 14, 16, 23.1): run_setting with wrong, then matching, packet hashes."""
+    """T14.10 (SPEC 14, 16, 23.1): run_setting with wrong, then matching, packet hashes.
+
+    The working folder is another temporary folder, so that only `repo` locates the
+    packet's files and config/eval.toml.
+    """
     repo = tmp_path / "repo"
     files = {
         ".gitignore": "data/\n",
@@ -830,7 +885,9 @@ def test_t14_10_run_setting_checks_the_packet_first(tmp_path, monkeypatch):
     write(server_log, "A synthetic start-up line.\n" + MAX_CONCURRENCY_LINE + "\n")
     git(repo, "init", "-q", "-b", "main")
     head = commit_all(repo, "Add the synthetic repository")
-    monkeypatch.chdir(repo)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
 
     good = {
         "setting": "single",
@@ -848,18 +905,19 @@ def test_t14_10_run_setting_checks_the_packet_first(tmp_path, monkeypatch):
     def run(server: FakeServer, calls: list) -> dict:
         return hostrun.run_setting(
             packet,
+            repo,
             "nemotron-off",
             out_dir,
             get_json=server.get_json,
             post_json=server.post_json,
             open_stream=server.open_stream,
-            clock=Clock(),
-            sleep=lambda seconds: calls.append(("sleep", seconds)),
-            rand=lambda: 0.5,
-            now=lambda: datetime(2027, 1, 5, 10, 0, 0, tzinfo=UTC),
             run_cmd=host_run_cmd,
             sampler=make_sampler(calls),
             server_log=server_log,
+            clock=Clock(),
+            now=lambda: datetime(2027, 1, 5, 10, 0, 0, tzinfo=UTC),
+            sleep=lambda seconds: calls.append(("sleep", seconds)),
+            rand=lambda: 0.5,
         )
 
     wrong_files = dict(good["files"], **{"config/eval.toml": "0" * 64})
@@ -883,7 +941,7 @@ def test_t14_10_run_setting_checks_the_packet_first(tmp_path, monkeypatch):
     for row in rows:
         assert set(row) == ROW_KEYS
     meta = json.loads((out_dir / "meta.json").read_text(encoding="utf-8"))
-    assert set(meta) >= META_KEYS | GPU_META_KEYS
+    assert set(meta) == META_KEYS | GPU_META_KEYS  # SPEC 16: "A GPU run's meta.json adds:"
     assert meta["packet_sha256"] == sha256_file(packet)
     assert meta["head"] == head
     assert meta["vllm_version"] == "0.35.0"
@@ -1018,18 +1076,23 @@ def test_t14_12_load_documents(tmp_path):
 FREEZE_KEYS = ["schema", "frozen_utc", "dataset", "pdfs", "embedding", "mac_files", "host"]
 
 
+def record_of_t14_13(repo: Path, home: Path) -> dict:
+    """The host record of record_host on the fakes of T14.11."""
+    return hostrun.record_host(
+        repo,
+        home=home,
+        run_cmd=RecordingRunCmd(),
+        now=lambda: datetime(2026, 12, 20, 9, 0, 0, tzinfo=UTC),
+    )
+
+
 def test_t14_13_build_freeze(tmp_path, monkeypatch):
     """T14.13 (SPEC 14, Writing it): build_freeze on the host record of record_host."""
     home = make_home(tmp_path)
     built = build_repo(tmp_path / "repo", frozen=False)
     repo, dataset = built.path, built.dataset
     monkeypatch.chdir(repo)
-    record = hostrun.record_host(
-        repo,
-        home=home,
-        run_cmd=RecordingRunCmd(),
-        now=lambda: datetime(2026, 12, 20, 9, 0, 0, tzinfo=UTC),
-    )
+    record = record_of_t14_13(repo, home)
 
     obj = freeze.build_freeze(repo, dataset, record, "2027-01-04T15:00:00Z")
     assert list(obj) == FREEZE_KEYS
@@ -1086,3 +1149,27 @@ def test_t14_13_build_freeze(tmp_path, monkeypatch):
     with pytest.raises(FreezeError) as info:
         freeze.build_freeze(repo, dataset, record, "2027-01-04T15:00:00Z")
     assert names(info.value, "financebench_merged.jsonl")
+
+
+# --- T14.14 ------------------------------------------------------------------------------
+
+HOST_RECORD_REL = "data/host/host-record.json"  # SPEC 14, The host record
+
+
+def test_t14_14_write_keeps_an_existing_freeze_file(tmp_path, monkeypatch):
+    """T14.14 (SPEC 23.1): --write while config/freeze.json exists writes nothing."""
+    home = make_home(tmp_path)
+    built = build_repo(tmp_path / "repo", frozen=False)
+    repo = built.path
+    monkeypatch.chdir(repo)
+    record = record_of_t14_13(repo, home)
+    write(repo / HOST_RECORD_REL, json.dumps(record, indent=2) + "\n")
+    ids = [row["financebench_id"] for row in DATASET_ROWS]
+    existing = freeze_object(repo, sha256_file(built.dataset), list_sha256(ids))
+    write(repo / FREEZE_REL, json.dumps(existing, indent=2) + "\n")
+    before = (repo / FREEZE_REL).read_bytes()
+
+    with pytest.raises(FileExistsError) as info:
+        freeze.main(["--write", "--host-record", HOST_RECORD_REL])
+    assert names(info.value, FREEZE_REL), f"the error does not name {FREEZE_REL}: {info.value!r}"
+    assert (repo / FREEZE_REL).read_bytes() == before

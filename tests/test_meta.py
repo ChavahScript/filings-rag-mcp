@@ -7,7 +7,6 @@ import importlib.metadata
 import json
 import os
 import platform
-import re
 import socket
 import tomllib
 from datetime import UTC, datetime
@@ -87,10 +86,9 @@ def test_t16_3_run_meta_keys_and_values(repo_root):
     assert meta["python"] == platform.python_version()
 
     pyproject = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
-    names = [
-        re.split(r"[\s\[<>=!~;@]", dep, maxsplit=1)[0]
-        for dep in pyproject["project"]["dependencies"]
-    ]
+    dependencies = pyproject["project"]["dependencies"]
+    assert all("==" in dep for dep in dependencies), dependencies
+    names = [dep.split("==", 1)[0] for dep in dependencies]  # as written, not normalised
     assert meta["packages"] == {name: importlib.metadata.version(name) for name in names}
 
     assert set(meta["machine"]) == {"system", "release", "machine", "cpus"}
