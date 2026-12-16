@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 from pathlib import Path
 
 import pypdfium2
 import pytest
-from testsupport import expect_error
 
 from filings.parse import parse_pdf
 from filings.textnorm import alnum_stream
@@ -85,14 +85,18 @@ def _three_page_pdf(path: Path) -> Path:
 
 
 def test_t3_7_a_page_whose_text_call_raises(tmp_path, monkeypatch):
-    """T3.7: a page whose text call raises makes parse_pdf raise; no page is skipped (SPEC 3.1).
+    """T3.7: RuntimeError naming the file and page 2, from the test's own exception (SPEC 3.1).
 
     The raw text of a page is page.get_textpage().get_text_bounded() (SPEC 3.1); the
-    fake makes that call raise for page 2.
+    fake makes that call raise for page 2 only, with an exception of the test's own
+    class whose message holds no digit, so that a "2" in parse_pdf's message comes from
+    the page number. No page is skipped: without the fake the file gives three pages.
     """
-    path = _three_page_pdf(tmp_path / "three.pdf")
+    monkeypatch.chdir(tmp_path)
+    path = _three_page_pdf(Path("three.pdf"))
     original = pypdfium2.PdfTextPage.get_text_bounded
     calls = []
+    raised = []
 
     class PageTextError(Exception):
         pass
@@ -101,12 +105,25 @@ def test_t3_7_a_page_whose_text_call_raises(tmp_path, monkeypatch):
         width = round(self.page.get_size()[0])
         calls.append(width)
         if width == 300:
-            raise PageTextError("the text call of page 2 fails")
+            error = PageTextError("the fake text call fails")
+            raised.append(error)
+            raise error
         return original(self, *args, **kwargs)
 
     monkeypatch.setattr(pypdfium2.PdfTextPage, "get_text_bounded", get_text_bounded)
-    expect_error(parse_pdf, path)
+    with pytest.raises(RuntimeError) as info:
+        parse_pdf(path)
+    if isinstance(info.value, NotImplementedError):  # a RuntimeError too, but not SPEC 3.1's
+        raise info.value
     assert 300 in calls, "parse_pdf did not ask for the text of page 2"
+    assert len(raised) == 1
+    assert info.value.__cause__ is raised[0]
+    message = str(info.value)
+    assert path.name in message, message
+    rest = message
+    for form in (str(path.resolve()), str(Path.cwd() / path), str(path), path.name):
+        rest = rest.replace(form, "")
+    assert re.search(r"(?<![0-9])2(?![0-9])", rest), message
 
     monkeypatch.setattr(pypdfium2.PdfTextPage, "get_text_bounded", original)
     # The same file without the fake: three pages, each with empty clean text (SPEC 3.2).
