@@ -1,4 +1,8 @@
-"""Section 20: the backoff helper (TESTING T20.1 to T20.8; SPEC 20, 23.4)."""
+"""Section 20: the backoff helper (TESTING T20.1 to T20.8; SPEC 20, 23.4).
+
+Every call of the helper gets a fake sleep, rand and now (SPEC 23: time, sleep and jitter),
+and the retry lines are read as log records of `filings.backoff` (SPEC 20; SPEC 23: messages).
+"""
 
 from __future__ import annotations
 
@@ -27,6 +31,18 @@ from filings.claude import claude_failure
 NOW = datetime(2026, 10, 21, 7, 27, 30, tzinfo=UTC)
 REQUEST = httpx2.Request("POST", "http://127.0.0.1/v1/messages")
 
+# T20.7: headers of the 503 that no log record may hold, by name or by value.
+PROBE_HEADERS = {"X-Hygiene-Probe": "probe-value-7f3a", "Set-Cookie": "session=cookie-value-91c2"}
+
+# T20.7: the five retry lines of T20.4, exactly as TESTING writes them (SPEC 20).
+RETRY_LINES_503 = [
+    "retry 1 of 5: status 503, waiting 0.50 s",
+    "retry 2 of 5: status 503, waiting 1.00 s",
+    "retry 3 of 5: status 503, waiting 2.00 s",
+    "retry 4 of 5: status 503, waiting 4.00 s",
+    "retry 5 of 5: status 503, waiting 8.00 s",
+]
+
 
 class FakeError(Exception):
     """The error a fake function raises; each instance is told apart by its number."""
@@ -38,6 +54,14 @@ def fixed_now() -> datetime:
 
 def half() -> float:
     return 0.5
+
+
+def http_error(code: int, headers: dict[str, str] | None = None) -> urllib.error.HTTPError:
+    """An HTTPError of a server on the loopback, with these headers."""
+    message = email.message.Message()
+    for name, value in (headers or {}).items():
+        message[name] = value
+    return urllib.error.HTTPError("http://127.0.0.1:8000/x", code, "status", message, None)
 
 
 # --- T20.1, T20.2, T20.3 -----------------------------------------------------------------
@@ -132,22 +156,40 @@ def test_t20_4_gives_up_after_max_attempts():
     assert info.value is errors[-1]
 
 
+def always_429():
+    """A function that always fails with status 429 and Retry-After: 301, and its errors."""
+    errors: list[urllib.error.HTTPError] = []
+
+    def fn():
+        errors.append(http_error(429, {"Retry-After": "301"}))
+        raise errors[-1]
+
+    return fn, errors
+
+
+def classify_429(exc: BaseException) -> Failure:
+    """The Failure of SPEC 23.4's HTTPError row for the 429 of T20.5."""
+    return Failure(429, retry_after="301")
+
+
 def test_t20_5_retry_after_above_300_gives_up_at_once():
-    """T20.5: Retry-After 301 raises RetryAfterError at once, with no sleep (SPEC 23.4)."""
-    fn, errors = always_503()
+    """T20.5: a 429 with Retry-After 301 raises RetryAfterError at once, from the 429, with
+    the message of SPEC 20 and no sleep (SPEC 23.4)."""
+    fn, errors = always_429()
     sleeps: list[float] = []
     with pytest.raises(RetryAfterError) as info:
         call_with_backoff(
             fn,
             max_attempts=6,
-            classify=lambda exc: Failure(503, retry_after="301"),
+            classify=classify_429,
             sleep=sleeps.append,
             rand=half,
             now=fixed_now,
         )
     assert len(errors) == 1
+    assert str(info.value) == "Retry-After of 301 s is above 300 s"
+    assert info.value.__cause__ is errors[0]
     assert sleeps == []
-    assert str(info.value).strip()  # an error that says why (its wording is not defined)
 
 
 def async_always_503():
@@ -155,6 +197,16 @@ def async_always_503():
 
     async def fn():
         errors.append(FakeError(len(errors) + 1))
+        raise errors[-1]
+
+    return fn, errors
+
+
+def async_always_429():
+    errors: list[urllib.error.HTTPError] = []
+
+    async def fn():
+        errors.append(http_error(429, {"Retry-After": "301"}))
         raise errors[-1]
 
     return fn, errors
@@ -191,75 +243,82 @@ def test_t20_6_async_gives_up_after_max_attempts():
 
 def test_t20_6_async_retry_after_above_300_gives_up_at_once():
     """T20.6: T20.5 holds for acall_with_backoff."""
-    fn, errors = async_always_503()
+    fn, errors = async_always_429()
     sleep, sleeps = async_sleeper()
     with pytest.raises(RetryAfterError) as info:
         asyncio.run(
             acall_with_backoff(
                 fn,
                 max_attempts=6,
-                classify=lambda exc: Failure(503, retry_after="301"),
+                classify=classify_429,
                 sleep=sleep,
                 rand=half,
                 now=fixed_now,
             )
         )
     assert len(errors) == 1
+    assert str(info.value) == "Retry-After of 301 s is above 300 s"
+    assert info.value.__cause__ is errors[0]
     assert sleeps == []
-    assert str(info.value).strip()
 
 
 # --- T20.7 -------------------------------------------------------------------------------
 
 
-def test_t20_7_the_retry_log_line(capsys, caplog):
-    """T20.7: the retry line holds the status and the delay, and no header (SPEC 20).
+def backoff_warnings(caplog) -> list[str]:
+    """The messages of the WARNING records of the logger filings.backoff, in order."""
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "filings.backoff" and record.levelno == logging.WARNING
+    ]
 
-    SPEC 20 says each retry is logged to stderr; it does not say whether through
-    `logging` or a direct write, so both stderr and the log records are read.
-    """
+
+def test_t20_7_the_retry_lines_of_a_503(caplog):
+    """T20.7: T20.4, with headers on the 503, logs five exact WARNING lines of
+    filings.backoff, and no record holds a header's name or value (SPEC 20)."""
     caplog.set_level(logging.DEBUG)
-    headers = email.message.Message()
-    headers["X-Hygiene-Probe"] = "probe-value-7f3a"
-    headers["Set-Cookie"] = "session=cookie-value-91c2"
-    calls: list[int] = []
 
     def fn():
-        calls.append(1)
-        if len(calls) == 1:
-            raise urllib.error.HTTPError(
-                "http://127.0.0.1:8000/v1/models", 503, "Service Unavailable", headers, None
-            )
-        return "done"
+        raise http_error(503, PROBE_HEADERS)
 
-    sleeps: list[float] = []
-    result = call_with_backoff(
-        fn,
-        max_attempts=3,
-        classify=lambda exc: Failure(503),
-        sleep=sleeps.append,
-        rand=half,
-        now=fixed_now,
-    )
-    assert result == "done"
-    assert sleeps == [0.5]
-    logged = "\n".join(
-        [capsys.readouterr().err, *(record.getMessage() for record in caplog.records)]
-    )
-    retry_lines = [line for line in logged.splitlines() if "503" in line and "0.5" in line]
-    assert retry_lines, "no line with the status 503 and the delay 0.5"
-    for header_text in ("x-hygiene-probe", "probe-value-7f3a", "set-cookie", "cookie-value-91c2"):
-        assert header_text not in logged.lower()
+    with pytest.raises(urllib.error.HTTPError):
+        call_with_backoff(
+            fn,
+            max_attempts=6,
+            classify=lambda exc: Failure(503),
+            sleep=lambda seconds: None,
+            rand=half,
+            now=fixed_now,
+        )
+    assert backoff_warnings(caplog) == RETRY_LINES_503
+    texts = [caplog.text, *(record.getMessage() for record in caplog.records)]
+    for text in texts:
+        for header_text in (*PROBE_HEADERS, *PROBE_HEADERS.values(), "cookie-value-91c2"):
+            assert header_text.lower() not in text.lower()
+
+
+def test_t20_7_a_network_error_is_named(caplog):
+    """T20.7: the same with a ConnectionError in place of the 503: the first line is
+    `retry 1 of 5: network error, waiting 0.50 s` (SPEC 20)."""
+    caplog.set_level(logging.DEBUG)
+
+    def fn():
+        raise ConnectionError("connection reset")
+
+    with pytest.raises(ConnectionError):
+        call_with_backoff(
+            fn,
+            max_attempts=6,
+            classify=lambda exc: Failure(None, None, True),
+            sleep=lambda seconds: None,
+            rand=half,
+            now=fixed_now,
+        )
+    assert backoff_warnings(caplog)[:1] == ["retry 1 of 5: network error, waiting 0.50 s"]
 
 
 # --- T20.8 -------------------------------------------------------------------------------
-
-
-def http_error(code: int, retry_after: str | None = None) -> urllib.error.HTTPError:
-    headers = email.message.Message()
-    if retry_after is not None:
-        headers["Retry-After"] = retry_after
-    return urllib.error.HTTPError("http://127.0.0.1:8000/x", code, "status", headers, None)
 
 
 def status_error(status: int, error_type: str, retry_after: str | None = None):
@@ -273,7 +332,7 @@ def status_error(status: int, error_type: str, retry_after: str | None = None):
 @pytest.mark.parametrize(
     ("exc", "expected"),
     [
-        (http_error(429, "7"), Failure(429, "7")),
+        (http_error(429, {"Retry-After": "7"}), Failure(429, "7")),
         (http_error(404), Failure(404)),
         (ValueError("anything else"), Failure(None)),
     ],
@@ -294,8 +353,8 @@ def test_t20_8_http_failure(exc, expected):
     ids=["url-error", "connection-error", "timeout-error"],
 )
 def test_t20_8_http_failure_network(exc):
-    """T20.8: URLError, ConnectionError and TimeoutError give network=True (SPEC 23.4)."""
-    assert http_failure(exc).network is True
+    """T20.8: URLError, ConnectionError and TimeoutError give Failure(None, None, True)."""
+    assert http_failure(exc) == Failure(None, None, True)
 
 
 @pytest.mark.parametrize(
@@ -304,8 +363,9 @@ def test_t20_8_http_failure_network(exc):
     ids=["api-connection-error", "api-timeout-error"],
 )
 def test_t20_8_claude_failure_network(exc):
-    """T20.8: APIConnectionError, which includes APITimeoutError, gives network=True."""
-    assert claude_failure(exc).network is True
+    """T20.8: APIConnectionError, which includes APITimeoutError, gives
+    Failure(None, None, True) (SPEC 23.4)."""
+    assert claude_failure(exc) == Failure(None, None, True)
 
 
 @pytest.mark.parametrize(
