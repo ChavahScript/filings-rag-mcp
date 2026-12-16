@@ -885,3 +885,81 @@ In order:
 4. Specify scripts/planted.sh, with rows for the patches and results/planted.txt
 5. Say that the development commands may get less than the sizing rule asks
 6. Add the log of the sixth fix pass, part c (this entry)
+
+## 2026-12-15: Tests brought to the sixth fix pass (PLAN M1b)
+
+The sixth fix pass, in its parts a to c, settled in SPEC and TESTING the places that the tests of M1 had left open. The tests and the stubs now follow those decisions, row by row. As at M1, the tests were written separately, before the code was seen, from SPEC, TESTING and DATA.
+
+**Not run:** no network, API, GPU, ssh or SEC call. No container or database: Docker Desktop is running on the Mac and was left alone, nothing listens on 127.0.0.1:5435, so the `db` tests skip. The embedding model is not downloaded, so the `model` tests skip.
+
+The numbers in brackets are those of the commit list below.
+
+### The harness and the stubs
+
+- The network guard is installed for the whole session and never lifted; the `api` lines of `tests/conftest.py` are gone. T19.8 now runs a copy of the harness on a test marked `api` and `slow` under `-m api`, `-m "api or db"` and `-m "not gpu"`, and the guard holds in each. [1]
+- The stubs follow SPEC 23 as it now reads. [2]
+  - `FreezeError`, `PacketError`, `PreflightError`, `RetryAfterError` and `EdgarStopped` subclass `RuntimeError`.
+  - The time rule: `clock`, `now`, `sleep` and `rand` are keyword-only, with the defaults of SPEC 23. `filings.backoff.utc_now` exists, and raises `NotImplementedError` like the other code.
+  - `run_setting(packet, repo, run_name, out_dir, …)`; `grade_all` takes `batch_log` and no `clock`; `filings.grade.main` takes `client`, `now`, `sleep` and `rand`; `Budget`, `answer_one`, `run_prompts`, `preflight`, `run_requests`, `collect` and `EdgarClient` take `now`; `read_stream` takes `clock` by keyword.
+  - The three tools are annotated `-> dict`, which gives them no output schema in mcp 2.3.0; their registration is unchanged.
+  - The types of SPEC 23.1, and the new names of `filings.ingest` and `filings.blind`.
+
+### Rows
+
+- **Changed:** T1.4 (the pins from the repository root) [3]; T2.1 (the checks in order, the field first in the message), T2.2 (`ValueError`), T2.3 (the pinned digest), T2.4 (PostgreSQL 17.12 and pgvector 1.0.0) [4]; T3.7 (`RuntimeError` naming the file and the page; T3's inputs are written as `\u` escapes, as TESTING writes them) [5]; T4.3 (the key without dashes), T4.4 (`ValueError`) [6]; T5.6 (510 tokens pass, 511 raise) [7]; T7.8 (the passages are the fused list cut at k, in order) [8]; T8.2 (the chunk text and the unrounded fused score) and every direct call of a tool, which returns a dict [9]; T9.4 (one final newline) [10]; T10.7, T10.12 (`PreflightError`, naming `/v1/models` or the prompt), T10.13 (the line of `data/runs/server.log`, x ≥ 8), T10.16 and T10.19 (the logged `application-clock setting found: …`) [11]; T11.2 (`pydantic.ValidationError`), T11.3 (432 bytes, $0.082984; f settles at $0.003), T11.10 to T11.12 (417 bytes, $0.082954, a fake `now`) [12]; T11.5 (b) and (d) (floats and bools) [13]; T12.4 and T12.5 as reworded [14]; T13.5 (the counts by status, `ungraded` included) [15]; T14.1 (rule `"1"`), T14.9 (`blind score` too), T14.10 (`run_setting` with its repository, from another working folder), T16.3 [16]; T15.4 (172 bytes, $0.0082192, the limit $0.0287672, the answer rows' keys), T15.6 (both `main` stop at the lock, before the gate) [17]; T16.1 (the id and the runs at fault) [18]; T19.1, T19.2, T19.4, T19.7 and T19.9 [19]; T20.5 to T20.8 (the exact messages, `Failure(None, None, True)`) [20]; H2 [21].
+- **New:** T4.7 to T4.10 [6]; T10.13's line of the server log [11]; T11.13 and T11.14 [12]; T11.15 and T11.16 [13]; T13.5's own example [15]; T14.14 [16]; T15.9 [17]; H7 and H8 [21].
+- Every test passes a fake `sleep` wherever a function takes one, and fakes of `now`, `clock` and `rand` where a checked value depends on them. Messages are read with `caplog`, by logger, level and text.
+
+### Two decisions written in
+
+- **SPEC 23.1**, at the end of the entry for `filings.freeze`: "The gated commands pass `[sources].dataset_file` of `config/eval.toml` as `dataset`." [22] T14.2 checks it, in `test_t14_2_grade_checks_the_dataset_that_eval_toml_names`: a frozen temporary repository names its dataset at a path of its own, and once one byte of that file changes, `filings.grade` stops with `FreezeError`, rule `"dataset"`, naming that path. Only `grade` is run, since SPEC 11.1 gives its order (lock, gate, `load_test_questions`) and no section orders the other commands' work after the gate.
+- **PLAN**, the owner's to-dos: 1 (the sign-in with `ant auth login`, no API key, and the budget under the $100 cap) and 3 (Docker Desktop running) are done on 2026-12-15, and a new item 7 records the verdict rule, approved as written the same day. [23]
+
+### Checks
+
+- `uv run pytest -q`: 525 failed, 41 passed, 28 skipped, 3 deselected.
+  - 515 failures are `NotImplementedError` from a stub.
+  - 10 are `FileNotFoundError` for what M2 writes: `scripts/db.sh` (T2.3), `config/eval.toml` (T14.4, H5), `prompts/answer.txt` (T9.1), `prompts/grader.txt` (T9.4), and `tests/planted/` (5 tests of H7).
+  - None fails for another reason.
+- The 41 that pass need no code: T1.1 and T1.2, `DEFAULT_DSN`, T8.1 (the tools as registered), T10.11 (4), the schema of T11.1, T11.8, numpy's stream in T13.3, T19.8 (8), and H1 to H4, H6 and three checks of H7's own reading of TESTING P (22).
+- Skipped: 15 `db` tests, 9 `model` tests, T21.1 to T21.3 until M4, and H8 until `results/planted.txt` exists (M3). Deselected: the 3 `gpu` tests; with `-m gpu` they skip, as `nvidia-smi` is not on PATH.
+- `uv run ruff check .`: "All checks passed!". `uv run ruff format --check .`: "82 files already formatted".
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 94 files read. It found no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more.
+- A pytest output file written by mistake to `/tmp` while the tests were checked was deleted; it held test names and failure lines only.
+
+### Still open
+
+- **Which gated commands load the questions.** SPEC says so for `grade`, `retrieve` and `blind packet`. `collect` reads no `config/eval.toml`, so it cannot pass `[sources].dataset_file`; the others are only said to call the gate.
+- **`run_cmd`'s default.** The prose of `verify_host` gives one, but the signatures of 23.1 do not; the stubs require it.
+- **Small points the tests read one way:** whether `server_lines` and `vllm_pip_freeze` keep their newline (T14.10 strips it); whether `collect` adds keys to the meta (T16.2 checks a superset); where `run_meta` reads `pyproject.toml` (T11.13 and T11.14 put a copy in the repository); the form in which a message names a page or an item (T3.7, T11.15, T11.16 look for the number as a word); the ledger line's `command` (T15.9 checks its type); the order and amounts of T15.4's settlements and the reason of its `not_run` rows (not checked).
+- **`scripts/db.sh`'s arguments and statuses** (SPEC 2) have no row, so no test checks them.
+- **Kept stricter than the row's words, from SPEC:** T19.2 (the user agent's address appears nowhere else either), T15.6 (the folder holds only `data/api.lock`), T8.2 (the results in fused order), H7 (nothing else in `tests/planted/`).
+
+### Commits
+
+In order:
+
+1. Never lift the network guard, and check T19.8 under any mark and -m
+2. Bring the stubs to SPEC 23 of the sixth fix pass: RuntimeError bases, the time rule and the new names
+3. Check T1.4's pins from the repository root, as SPEC now states
+4. Bring section 2's tests to the ordered DSN checks, ValueError and the pinned image
+5. Expect T3.7's RuntimeError naming the file and the page, and write T3's inputs as escapes
+6. Add T4.7 to T4.10 for ingest, expect T4.4's ValueError, and take T4.3's key without dashes
+7. Test T5.6 at the query limit of 510 tokens with the instruction
+8. Check T7.8's passages against the fused list cut at k
+9. Expect the MCP tools to return a dict, and T8.2's chunk text and unrounded score
+10. Expect prompts/grader.txt to end with one newline (T9.4)
+11. Bring section 10's tests to the stream, preflight, concurrency and clock-message rules
+12. Bring the grading tests to exact bounds and a fake now, and add T11.13 and T11.14
+13. Type the numeric checker's numbers, and add T11.15 and T11.16 for blind score
+14. Write T12.4's percent and T12.5's batch line as the rows now state them
+15. Check T13.5's counts of imputed rows, ungraded included
+16. Bring section 14's tests to rule 1, blind score, run_setting's repository and dataset_file, and add T14.14
+17. Bring section 15's tests to the byte count, the lock before the gate and a fake now, and add T15.9
+18. Name the id and the runs at fault in T16.1, and give collect a fake now
+19. Bring section 19's tests to ValueError, logged messages and the folders the code makes
+20. Check the exact retry and Retry-After messages, and a network failure as Failure(None, None, True)
+21. Add H7 and H8 for the planted bugs, and allow test@example.com in any file (H2)
+22. Say that the gated commands pass [sources].dataset_file as the dataset
+23. Mark the owner's sign-in, budget, Docker and verdict-rule decisions done on 2026-12-15
+24. Add the log of M1b (this entry)
