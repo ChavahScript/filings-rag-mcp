@@ -584,13 +584,13 @@ Left out:
 
 ### 10.3 Reading an answer (all engines)
 
-**`final_answer(text)`** looks at every line. It strips spaces and the characters `*`, `_`, `#`, `>` and backtick from the start of the line, then checks whether the line starts with `final answer:` (case ignored). For the last line that does, it returns the rest of that line with spaces, `*`, `_` and backticks stripped from both ends. If no line does, it returns `None`.
+**`final_answer(text)`** looks at every line, the lines being those that `text.splitlines()` gives. It strips whitespace (Python's `\s`, so a tab or a no-break space too) and the characters `*`, `_`, `#`, `>` and backtick from the start of the line, then checks whether the line starts with `final answer:` (case ignored). For the last line that does, it returns the rest of that line with whitespace, `*`, `_` and backticks stripped from both ends. If no line does, it returns `None`.
 
 **`citations(text, n)`:**
 
 - n is the number of passages in the answer's prompt, `passage_count(prompt)`. It counts only the passage headers of section 9: the lines of the prompt (split at `"\n"`) that are whole in the form `[P<i>] <company>, <form>, <doc_id>, page <page>`, that is, that match `\[P([0-9]+)\] .+, .+, \S+, page [0-9]+` with `re.fullmatch`. A line that starts with `[P2] ` but is not in this form, such as a line of a chunk's text, is not counted. The headers must be numbered 1, 2, … n in order: the k-th must start with `[P<k>] `. Otherwise `passage_count` raises `ValueError`, naming the first header out of order. Neither `rows.jsonl` nor the run packet holds n: `run_claude` counts it in each prompt it sends, and `collect` in the prompts of `prompts.jsonl` (section 16).
 - Every bracket group whose content is one or more `P<number>` separated by `,` or `;` (spaces allowed) cites those numbers. Examples: `[P2]`, `[P1, P4]`, `[P1;P3]`.
-- Numbers outside 1 … n are left out and counted as bad citations.
+- Numbers outside 1 … n are left out and counted as bad citations, once for each time they are cited: `[P7][P7]` with n = 5 counts 2.
 - The result is the sorted set, with the bad count.
 
 **Declined.** `final_answer` is declined when its `norm_text` contains `cannot be determined`.
