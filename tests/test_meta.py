@@ -75,8 +75,13 @@ def test_t14_5_run_meta_records_what_the_gate_returned():
     assert meta["amendments"] == []
 
 
-def test_t16_3_run_meta_keys_and_values(repo_root):
-    """T16.3 (SPEC 16): the keys and values of the meta, and nothing about the machine's user."""
+def test_t16_3_run_meta_keys_and_values(repo_root, tmp_path, monkeypatch):
+    """T16.3 (SPEC 16): the keys and values of the meta, and nothing about the machine's user.
+
+    The pyproject.toml read is the one beside the filings package, whatever the working
+    folder (SPEC 16, `packages`): here an empty temporary folder, which has none.
+    """
+    monkeypatch.chdir(tmp_path)
     gate = GateInfo("f" * 40, "e" * 40, "d" * 64, ("A1",))
     meta = as_json(run_meta(["filings.summary"], gate, STARTED, ENDED))
     assert set(meta) == META_KEYS

@@ -946,7 +946,9 @@ def test_t14_10_run_setting_checks_the_packet_first(tmp_path, monkeypatch):
     assert meta["head"] == head
     assert meta["vllm_version"] == "0.35.0"
     assert meta["driver"] == "550.00"
-    assert [line.rstrip("\n") for line in meta["server_lines"]] == [MAX_CONCURRENCY_LINE]
+    # SPEC 16: the lines without their line ends.
+    assert meta["vllm_pip_freeze"] == ["vllm==0.35.0"]
+    assert meta["server_lines"] == [MAX_CONCURRENCY_LINE]
     assert json.loads(json.dumps(returned)) == meta
 
 

@@ -364,8 +364,10 @@ def test_t16_2_collect_checks_then_writes(tmp_path, monkeypatch, isolated_git):
         for name in set(CLOCKS) - INT_CLOCKS:
             assert type(values[name]) is str, (side, name)
 
-    collected = written["collected"]  # the run_meta of collect, for the development set
-    assert set(collected) >= META_KEYS
+    # The run_meta of collect, for the development set, with no further keys (SPEC 16).
+    collected = written["collected"]
+    assert set(collected) == META_KEYS
+    assert collected["command"] == ["filings.collect", "--setting", "dev", "--run", "nemotron-off"]
     assert collected["freeze_commit"] is None
     assert collected["freeze_sha256"] is None
     assert collected["amendments"] == []
