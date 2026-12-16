@@ -963,3 +963,60 @@ In order:
 22. Say that the gated commands pass [sources].dataset_file as the dataset
 23. Mark the owner's sign-in, budget, Docker and verdict-rule decisions done on 2026-12-15
 24. Add the log of M1b (this entry)
+
+## 2026-12-15: The seventh fix pass
+
+M1b left six points open ("Still open", above). Six rulings of 2026-12-15 settled them, and this pass writes them into SPEC and TESTING. No command does more than the rulings say, and no figure of the spec changed. `tests/`, `filings/` and the frozen paths are as M1b left them.
+
+**Not run:** no network, API, GPU, ssh or SEC call, no container and no database. Nothing was written outside the repository: pytest ran with its temporary folders under the git-ignored `.pytest_cache/`, and ruff with no cache.
+
+The numbers in brackets are those of the commit list below.
+
+### The rulings
+
+1. **Which gated commands load the questions**, decided per command from what it reads (SPEC 14, "Commands behind the gate"). `retrieve`, `grade`, `numeric`, `summary` and `blind packet` read a question or a reference answer, so they load the questions only through `load_test_questions(repo, dataset)`, with `dataset` the path that `[sources].dataset_file` of `config/eval.toml` gives. `packet`, `run_claude`, `collect` and `blind score` read none, so they call `gate(repo)` alone, for the `GateInfo` that their results record. The sentence that M1b added at the end of 23.1's `filings.freeze` entry named every gated command; it now names exactly the five. [1]
+2. **`run_cmd` has no default.** It stays a required keyword argument of `record_clocks`, `verify_host`, `record_host` and `run_setting`, as the stubs have it, and `hostrun.main` passes a function that returns `subprocess.run(args, capture_output=True, check=True).stdout`. This replaces "the default is …" in the entry of `verify_host`. [2]
+3. **Small points the tests read one way.** The tests' readings stand, and SPEC now states them:
+   - `vllm_pip_freeze` and `server_lines` hold each line without its line end (SPEC 16). T14.10 accepts both forms for `server_lines`, and no test reads `vllm_pip_freeze` as `hostrun` writes it; this form is the simpler, and the one of T16.2's fixture. [3]
+   - `collect` adds exactly `gpu_clocks`, `gpu_samples` and `collected`, and leaves the other keys of `meta.json` as they are, as T16.2 checks. `collected` is `run_meta(["filings.collect", "--setting", …, "--run", …], …)` with no further keys; T16.2 checks only that it has at least the ten keys of the meta. [3]
+   - `run_meta` reads the `pyproject.toml` beside the `filings` package, `Path(filings.__file__).parent.parent`, and not that of the working folder. T16.2 runs `collect`, and so `run_meta`, from a temporary repository that has no `pyproject.toml`, so this is the only reading under which every test can pass. The copies that T11.13 and T11.14 put in their repositories are then not needed, and do no harm. [3]
+   - A message names a page as `page <n>`, counted from 1, and an item of the blind packet as `item <k>` (SPEC 23, Messages). T3.7, T11.15 and T11.16 look for the number as a word of its own, which these forms give. [4]
+   - A ledger line's `command` is the `command` given to `Budget`, as it is: `"filings.run_claude"` or `"filings.grade"` from those commands, and `""`, the default, otherwise (SPEC 15, 23.1). T11.13 already checks `"filings.grade"`; T15.9, whose `Budget` has no `command`, checks only that it is a string. [5]
+   - In a Claude run, each attempt settles at the cost of its usage when it ends, so the settle lines of requests in flight come in the order their attempts end, which SPEC does not fix; and the rows that the budget keeps from running are `not_run` with the reason `budget` (SPEC 10.3, 15, 23.1). T15.4 checks the settlements' keys in any order, and neither their amounts nor the reason. Its row now gives the amounts, 0.000035 each, (100 × $0.10 + 50 × $0.50) per million, worked out in fractions and in floats, in its own commit. [5, 6]
+4. **The dataset pins of T11.14.** T11.14's repository pins the real dataset in `[sources]` of `config/eval.toml`, and the handmade one in `freeze.json`. SPEC 14 was right as it stood: at run time `load_test_questions` compares the dataset with `freeze.json` only, and `[sources]` is compared once, by `build_freeze`. A sentence now says so, so that a test repository may pin a handmade dataset, of any number of questions, in `freeze.json` while its `config/eval.toml` holds the values of SPEC. [7]
+5. **`scripts/db.sh`** gets a row, T2.5, which needs no Docker: a fake `docker` first on `PATH` logs its arguments and answers as the test tells it. SPEC 2 now pins what the row needs. The script runs as `scripts/db.sh <argument>` and finds `docker` on `PATH`. The inspect command of `status` also tells `start` whether the container exists, and its failure means only that the container is absent. `start` then runs `docker start filings-rag-pg`, or the create command and nothing else; `stop` runs `docker stop filings-rag-pg`. Any other docker command that fails ends the script with its status, and the usage case writes nothing to stdout and calls no docker. T2.5 runs in the default suite, with no `db` marker, and TESTING's note on messages adds it to the tests that read stderr. [8, 9]
+6. **Stricter readings the tests kept**, confirmed. Their rows now say what the tests check: T19.2, neither the user agent nor its e-mail address on its own appears anywhere else; T15.6, the folder holds nothing but `data/api.lock`; T8.2, the results come in `fused` order (SPEC 8); H7, nothing else sits in `tests/planted/`, and a first line that ends in a carriage return fails. [10]
+
+A pytest output file was written by mistake to `/tmp` during M1b, and deleted, as M1b's entry says. From now on, the stages write no file outside the repository.
+
+### What the tests can be brought to
+
+- T2.5, new.
+- T14.10: `server_lines` without line ends. T16.2: `collected` with exactly the ten keys of the meta.
+- T15.4: rows 4 and 5 with the reason `budget`, and each settlement of 0.000035. T15.9: `command` `""`.
+- T3.7, T11.15 and T11.16: the forms `page 2`, and `item 2`, `item 4` and `item 6`.
+
+### Checks
+
+- `ruff check --no-cache .`: "All checks passed!". `ruff format --check --no-cache .`: "82 files already formatted".
+- The 4 `python` blocks of the Markdown files, read through stdin: `ruff format --check` passes, and `ruff check` passes but for F821 and F704.
+- `pytest -q -p no:cacheprovider`, with `TMPDIR` under `.pytest_cache/`: 525 failed, 41 passed, 28 skipped, 3 deselected, as after M1b: 515 `NotImplementedError` from a stub and 10 `FileNotFoundError` for what M2 writes. H1 to H4, H6 and the three checks of H7's own reading pass.
+- `uv.lock`, `pyproject.toml`, `tests/`, `filings/` and the frozen paths are as at the last commit of M1b: `git diff` prints nothing for them. `uv lock --check` was not run, since uv keeps its cache outside the repository.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 94 files read. It found no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more.
+- **The documents:** every table row has its header's number of cells, and every relative link and anchor resolves. SPEC and TESTING have as many code blocks as before, so the tests that read a block by its index read the same one. No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this pass has a co-author line.
+
+### Commits
+
+In order:
+
+1. Say which gated commands load the questions and which call the gate alone
+2. Give run_cmd no default: hostrun.main passes the subprocess function
+3. Fix three points of the meta: line ends, collect's keys, and the pyproject.toml read
+4. Say how a message names a page or an item
+5. Fix the ledger's command, the order of settle lines and the reason of a budget's not_run rows
+6. Give T15.4's settlement amounts, their order and the reason of its not_run rows
+7. Say that at run time the dataset is compared with freeze.json only
+8. Pin scripts/db.sh's calls and statuses, and add T2.5 with a fake docker
+9. Name the failing calls of T2.5 plainly
+10. Word T19.2, T15.6, T8.2 and H7 as strictly as their tests check
+11. Add the log of the seventh fix pass (this entry)
