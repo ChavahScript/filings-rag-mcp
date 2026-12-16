@@ -81,27 +81,31 @@ def test_t5_5_a_sanity_check_of_meaning(embedder):
     assert _cosine(q, on_topic) > _cosine(q, off_topic)
 
 
-def test_t5_6_a_query_over_510_tokens_raises(embedder, model_dir):
-    """T5.6: a query of more than 510 tokens with its instruction raises (SPEC 5, 23.1).
+def test_t5_6_query_limit_of_510_tokens(embedder, model_dir):
+    """T5.6: QUERY_INSTRUCTION and the query may have 510 tokens, not 511 (SPEC 5, 23.1).
 
-    One query has 511 tokens with its instruction, not counting [CLS] and [SEP], so it is
-    over 510 whether or not those two are counted; the other is far over.
+    n is the number of tokens of QUERY_INSTRUCTION, encoded without special tokens by
+    tokenizers.Tokenizer.from_file on the model's tokenizer.json, with truncation and
+    padding off.
     """
     from tokenizers import Tokenizer
+
+    from filings.embed import QUERY_INSTRUCTION
 
     count = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
     count.no_truncation()
     count.no_padding()
 
-    def n_tokens(query: str) -> int:
-        return len(count.encode(INSTRUCTION + query, add_special_tokens=False).ids)
+    def n_tokens(text: str) -> int:
+        return len(count.encode(text, add_special_tokens=False).ids)
 
-    words = 1
-    while n_tokens(" ".join(["a"] * words)) < 511:
-        words += 1
-    just_over = " ".join(["a"] * words)
-    assert n_tokens(just_over) == 511
+    n = n_tokens(QUERY_INSTRUCTION)
+    fits = " ".join(["a"] * (510 - n))
+    assert n_tokens(QUERY_INSTRUCTION + fits) == 510
+    vector = embedder.embed_query(fits)
+    assert vector.shape == (768,)
+
+    over = " ".join(["a"] * (511 - n))
+    assert n_tokens(QUERY_INSTRUCTION + over) == 511
     with pytest.raises(ValueError):
-        embedder.embed_query(just_over)
-    with pytest.raises(ValueError):
-        embedder.embed_query(" ".join(["revenue"] * 2000))
+        embedder.embed_query(over)
