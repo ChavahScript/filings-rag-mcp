@@ -32,6 +32,7 @@ cd "$(dirname "$0")/.." || cannot_start "cannot enter the repository root"
 tree_is_clean || cannot_start "the tree is not clean: commit or stash the changes first"
 
 # What git sees in tests/planted/: since the tree is clean, the tracked files there.
+[ -d "$PLANTED" ] || cannot_start "$PLANTED holds no patch"
 files=$(git ls-files --cached --others --exclude-standard -- "$PLANTED") ||
     cannot_start "git ls-files failed on $PLANTED"
 [ -n "$files" ] || cannot_start "$PLANTED holds no patch"
