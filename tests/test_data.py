@@ -205,27 +205,38 @@ def test_t1_3_load_questions_bad_rows(tmp_path, make_row, field):
 
 @pytest.mark.model
 def test_t1_4_model_files(repo_root, model_dir):
-    """T1.4: the model files hash as pins/bge-base-en-v1.5.sha256 says (SPEC 1; DATA.md).
+    """T1.4: pins/bge-base-en-v1.5.sha256 names the six model files from the root (DATA.md).
 
-    DATA.md does not say whether the file names in the pins file are relative to the
-    repository root or to the model folder; either is accepted here.
+    Six lines in the format `shasum -a 256` prints (64 lowercase hex digits, two spaces,
+    the path), each path `models/bge-base-en-v1.5/...`, as in pins/financebench.sha256;
+    `shasum -a 256 -c` run from the root finds all six OK; the line of onnx/model.onnx
+    has the SHA-256 of SPEC 1.
     """
-    assert _sha256(model_dir / "onnx" / "model.onnx") == MODEL_ONNX_SHA256
-
     pins = repo_root / "pins" / "bge-base-en-v1.5.sha256"
     assert pins.is_file(), "pins/bge-base-en-v1.5.sha256 is missing (DATA.md, step 2)"
+    lines = pins.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 6
     listed: dict[str, str] = {}
-    for line in pins.read_text(encoding="utf-8").splitlines():
-        match = re.fullmatch(r"([0-9a-f]{64}) [ *](.+)", line)
-        assert match, f"not a shasum line: {line!r}"
-        expected, name = match.groups()
-        path = repo_root / name if (repo_root / name).is_file() else model_dir / name
-        assert path.is_file(), f"{name}: no such file"
-        rel = path.resolve().relative_to(model_dir.resolve()).as_posix()
-        assert rel not in listed, f"{rel} is listed twice"
-        listed[rel] = expected
-        assert _sha256(path) == expected, f"{name}: SHA-256 differs from the pins file"
-    assert set(listed) == MODEL_FILES
+    for line in lines:
+        match = re.fullmatch(r"([0-9a-f]{64})  (models/bge-base-en-v1\.5/.+)", line)
+        assert match, f"not a shasum line naming a model file from the root: {line!r}"
+        digest, name = match.groups()
+        assert name not in listed, f"{name} is listed twice"
+        listed[name] = digest
+    assert set(listed) == {f"models/bge-base-en-v1.5/{name}" for name in MODEL_FILES}
+    assert listed["models/bge-base-en-v1.5/onnx/model.onnx"] == MODEL_ONNX_SHA256
+
+    result = subprocess.run(
+        ["shasum", "-a", "256", "-c", "pins/bge-base-en-v1.5.sha256"],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    ok = [line for line in result.stdout.splitlines() if line.endswith(": OK")]
+    assert len(ok) == 6
+    assert len(result.stdout.splitlines()) == 6
 
 
 # --- T1.5 ----------------------------------------------------------------------------
