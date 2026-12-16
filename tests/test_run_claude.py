@@ -8,7 +8,9 @@ the fake of T10.12. Nothing reaches the network. Every text is synthetic.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import anthropic
@@ -35,6 +37,11 @@ def empty_ledger(tmp_path, name: str = "spend.jsonl"):
 
 def eval_config(repo_root) -> dict:
     return load_eval(repo_root / "config" / "eval.toml")
+
+
+def fake_now() -> datetime:
+    """The fake now of TESTING (harness): timezone-aware, in UTC."""
+    return datetime(2026, 12, 20, 10, 0, 0, tzinfo=UTC)
 
 
 class FakeClock:
@@ -163,17 +170,47 @@ class FakeAsyncClient:
 
 # --- T15.4 -------------------------------------------------------------------------------
 
+HAIKU = "claude-haiku-5-5"
+# The keys of the answer rows of SPEC 16, which run_prompts returns exactly (SPEC 23.1).
+ANSWER_ROW_KEYS = {
+    "id",
+    "prompt_sha256",
+    "status",
+    "reason",
+    "attempts",
+    "visible_answer",
+    "final_answer",
+    "citations",
+    "bad_citations",
+    "declined",
+    "flags",
+    "stop_reason",
+    "refusal_category",
+    "model",
+    "response_id",
+    "input_tokens",
+    "output_tokens",
+    "cache_write_5m",
+    "cache_write_1h",
+    "cache_read",
+    "ttfa",
+    "total",
+    "cost_usd",
+}
+
 
 def test_t15_4_the_budget_stops_a_claude_run(tmp_path, repo_root):
     run = run_config(eval_config(repo_root), "haiku-1")
+    assert (run["model"], run["effort"], run["max_tokens"]) == (HAIKU, "medium", 16384)
     prompts = [(f"q{i}", f"P{i}") for i in range(1, 6)]
-    body = answer_request(run["model"], run["effort"], "P1", run["max_tokens"])
-    bound = request_bound_usd(
-        run["model"], len(json.dumps(body).encode("utf-8")), run["max_tokens"]
-    )
+    for _, prompt in prompts:
+        body = answer_request(HAIKU, "medium", prompt, 16384)
+        assert len(json.dumps(body).encode("utf-8")) == 172
+    # (172 + 100) x $0.10 + 16,384 x $0.50 per million.
+    assert abs(request_bound_usd(HAIKU, 172, 16384) - 0.0082192) <= 1e-12
     ledger = empty_ledger(tmp_path)
-    budget = Budget(limit_usd=3.5 * bound, ledger=ledger)  # admits 3 bounds
-    client = FakeAsyncClient([succeeding_stream(run["model"], pause=True)] * 5)
+    budget = Budget(limit_usd=0.0287672, ledger=ledger, now=fake_now)  # 3.5 bounds
+    client = FakeAsyncClient([succeeding_stream(HAIKU, pause=True)] * 5)
 
     rows, flags = asyncio.run(
         run_prompts(
@@ -183,6 +220,7 @@ def test_t15_4_the_budget_stops_a_claude_run(tmp_path, repo_root):
             budget,
             setting="single",
             clock=FakeClock(),
+            now=fake_now,
             sleep=recording_async_sleep([]),
             rand=lambda: 0.5,
         )
@@ -190,12 +228,21 @@ def test_t15_4_the_budget_stops_a_claude_run(tmp_path, repo_root):
 
     assert len(client.calls) == 3
     assert len(rows) == 5
+    for row, (qid, prompt) in zip(rows, prompts, strict=True):
+        assert set(row) == ANSWER_ROW_KEYS
+        assert row["id"] == qid
+        assert row["prompt_sha256"] == hashlib.sha256(prompt.encode("utf-8")).hexdigest()
     assert [row["status"] for row in rows] == ["answered"] * 3 + ["not_run"] * 2
-    assert flags["budget_stopped"] is True
+    assert flags == {"budget_stopped": True}
     lines = read_ledger(ledger)
     keys = [f"single/haiku-1/q{i}#1" for i in (1, 2, 3)]
-    assert sorted(line["key"] for line in lines if line["kind"] == "reserve") == keys
+    reserves = [line for line in lines if line["kind"] == "reserve"]
+    # The first attempts are reserved in prompt order, each at the bound (SPEC 23.1).
+    assert [line["key"] for line in reserves] == keys
+    for line in reserves:
+        assert abs(line["usd"] - 0.0082192) <= 1e-12
     assert sorted(line["key"] for line in lines if line["kind"] == "settle") == keys
+    assert len(lines) == 6
 
 
 # --- T15.5 -------------------------------------------------------------------------------
@@ -217,6 +264,7 @@ def run_answer_one(client, budget):
             client,
             dict(SONNET_BODY),
             clock=FakeClock(),
+            now=fake_now,
             sleep=recording_async_sleep([]),
             rand=lambda: 0.5,
             max_attempts=6,
@@ -233,7 +281,7 @@ def keys_and_kinds(lines: list[dict]) -> list[tuple[str, str]]:
 
 def test_t15_5_each_attempt_is_reserved_and_settled(tmp_path):
     ledger = empty_ledger(tmp_path)
-    budget = Budget(limit_usd=1, ledger=ledger)
+    budget = Budget(limit_usd=1, ledger=ledger, now=fake_now)
     client = FakeAsyncClient([failing_stream(SONNET), succeeding_stream(SONNET)])
 
     result = run_answer_one(client, budget)
@@ -261,7 +309,7 @@ def test_t15_5_each_attempt_is_reserved_and_settled(tmp_path):
 
 def test_t15_5_six_failing_attempts(tmp_path):
     ledger = empty_ledger(tmp_path)
-    budget = Budget(limit_usd=1, ledger=ledger)
+    budget = Budget(limit_usd=1, ledger=ledger, now=fake_now)
     client = FakeAsyncClient([failing_stream(SONNET)] * 6)
 
     result = run_answer_one(client, budget)
@@ -281,7 +329,7 @@ def test_t15_5_six_failing_attempts(tmp_path):
 
 def test_t15_5_the_budget_refuses_the_retry(tmp_path):
     ledger = empty_ledger(tmp_path)
-    budget = Budget(limit_usd=0.0101, ledger=ledger)
+    budget = Budget(limit_usd=0.0101, ledger=ledger, now=fake_now)
     client = FakeAsyncClient([failing_stream(SONNET), succeeding_stream(SONNET)])
 
     result = run_answer_one(client, budget)
@@ -414,6 +462,7 @@ def test_t15_7_the_stop_line(repo_root):
         post_json=post_json,
         open_stream=open_stream,
         clock=clock,
+        now=fake_now,
         sleep=sleep,
         rand=lambda: 0.5,
         stop_at=10.0,

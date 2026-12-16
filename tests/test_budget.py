@@ -8,10 +8,19 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
+from filings import grade, run_claude
 from filings.budget import Budget, api_lock, ledger_total, open_reservations, request_bound_usd
+from filings.freeze import FreezeError
+
+
+def fake_now() -> datetime:
+    """The fake now of TESTING (harness): timezone-aware, in UTC, with a fraction of a second."""
+    return datetime(2026, 12, 20, 10, 0, 0, 123456, tzinfo=UTC)
 
 
 def entry(key: str, kind: str, usd: float, time: str = "2026-12-15T00:00:00Z") -> dict:
@@ -83,7 +92,7 @@ def test_t15_2_budget_after_a_crash(tmp_path):
     write_ledger(path, LEDGER_3[:1])
     assert abs(ledger_total(path) - 0.30) <= 1e-12
 
-    budget = Budget(limit_usd=1, ledger=path)
+    budget = Budget(limit_usd=1, ledger=path, now=fake_now)
     # T0 is 0.30, so the limit is min(0.30 + 1, 100) = 1.30.
     assert budget.fits(0.99) is True
     assert budget.fits(1.01) is False
@@ -101,14 +110,14 @@ def test_t15_2_budget_after_a_crash(tmp_path):
 def test_t15_3_the_cap(tmp_path, total, allowed):
     path = tmp_path / "spend.jsonl"
     write_ledger(path, [entry("x#1", "reserve", total), entry("x#1", "settle", total)])
-    budget = Budget(limit_usd=10, ledger=path)
+    budget = Budget(limit_usd=10, ledger=path, now=fake_now)
     assert budget.reserve("k#1", 0.20404) is allowed  # 100.00404 > 100; 99.99404
 
 
 def test_t15_3_the_limit(tmp_path):
     path = tmp_path / "spend.jsonl"
     path.write_text("", encoding="utf-8")
-    budget = Budget(limit_usd=0.5, ledger=path)
+    budget = Budget(limit_usd=0.5, ledger=path, now=fake_now)
     assert budget.reserve("k1#1", 0.20404) is True
     assert budget.reserve("k2#1", 0.20404) is True
     assert budget.reserve("k3#1", 0.20404) is False  # 0.61212 > 0.5
@@ -138,7 +147,65 @@ def test_t15_6_a_second_api_command_exits_before_any_request(tmp_path, repo_root
         )
     assert second.returncode != 0
     assert "RuntimeError" in second.stderr
+    assert lock.name in second.stderr  # SPEC 23.1: the error names the path
     assert "request sent" not in second.stdout
+
+
+class RecordingClient:
+    """A fake Claude client: any call through it, such as messages.batches.create, is recorded."""
+
+    def __init__(self, calls: list[str], path: str = "client") -> None:
+        self._calls = calls
+        self._path = path
+
+    def __getattr__(self, name: str) -> RecordingClient:
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return RecordingClient(self._calls, f"{self._path}.{name}")
+
+    def __call__(self, *args, **kwargs):
+        self._calls.append(self._path)
+        raise AssertionError(f"{self._path} was called")
+
+
+def runtime_error_of(main, *args, **kwargs) -> RuntimeError:
+    """The RuntimeError that main raises. NotImplementedError, itself a RuntimeError, is
+    raised again, so that a stub fails."""
+    try:
+        main(*args, **kwargs)
+    except NotImplementedError:
+        raise
+    except RuntimeError as exc:
+        return exc
+    raise AssertionError(f"{main.__module__}.main did not raise")
+
+
+def test_t15_6_each_main_stops_at_the_lock(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # an empty temporary folder
+    calls: list[str] = []
+    sleeps: list[float] = []
+    with api_lock(Path("data/api.lock")):
+        errors = [
+            runtime_error_of(
+                run_claude.main, ["--setting", "single", "--run", "haiku-1", "--budget-usd", "1"]
+            ),
+            runtime_error_of(
+                grade.main,
+                ["--budget-usd", "1"],
+                client=RecordingClient(calls),
+                now=fake_now,
+                sleep=sleeps.append,
+                rand=lambda: 0.5,
+            ),
+        ]
+    for error in errors:
+        assert not isinstance(error, FreezeError)  # the lock comes before the gate
+        assert "data/api.lock" in str(error)  # SPEC 23.1: the error names the path
+    assert calls == []
+    assert sorted(path.relative_to(tmp_path).as_posix() for path in tmp_path.rglob("*")) == [
+        "data",
+        "data/api.lock",
+    ]
 
 
 # --- T15.8 -------------------------------------------------------------------------------
@@ -147,7 +214,7 @@ def test_t15_6_a_second_api_command_exits_before_any_request(tmp_path, repo_root
 def test_t15_8_fits(tmp_path):
     path = tmp_path / "spend.jsonl"
     path.write_text("", encoding="utf-8")
-    budget = Budget(limit_usd=0.5, ledger=path)
+    budget = Budget(limit_usd=0.5, ledger=path, now=fake_now)
 
     assert budget.fits(0.3) is True
     assert budget.reserve("k1", 0.3) is True
@@ -158,3 +225,26 @@ def test_t15_8_fits(tmp_path):
     assert budget.reserve("k2", 0.45) is False
     assert budget.stopped is True
     assert budget.fits(0.01) is False
+
+
+# --- T15.9 -------------------------------------------------------------------------------
+
+
+def test_t15_9_a_missing_ledger(tmp_path):
+    path = tmp_path / "results" / "spend.jsonl"  # neither the file nor its folder exists
+
+    assert ledger_total(path) == 0
+    assert open_reservations(path) == []
+
+    budget = Budget(limit_usd=1, ledger=path, now=fake_now)
+    assert not path.parent.exists()  # the reservation is what creates the folder
+    assert budget.reserve("k#1", 0.2) is True
+
+    assert path.is_file()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    line = json.loads(lines[0])
+    assert set(line) == {"time", "command", "key", "kind", "usd"}  # the line format of SPEC 15
+    assert line["time"] == "2026-12-20T10:00:00Z"  # now(), truncated to the second (SPEC 23)
+    assert (line["key"], line["kind"], line["usd"]) == ("k#1", "reserve", 0.2)
+    assert isinstance(line["command"], str)
