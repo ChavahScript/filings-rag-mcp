@@ -50,8 +50,8 @@ def _toy_fts_rows(conn: psycopg.Connection) -> dict[str, str]:
 def test_t6_1_query_text():
     """T6.1 (SPEC 6): the OR query of a question, as PostgreSQL prints it.
 
-    CHECK on PostgreSQL 17 (TESTING): if it differs, find out which side is wrong before
-    changing anything.
+    CHECK on PostgreSQL 17.12 (TESTING): if it differs, find out which side is wrong
+    before changing anything.
     """
     with pgutil.temp_database() as dsn, psycopg.connect(dsn) as conn:
         text = fts_query_text(conn, "What was the revenue growth in 2022?")
@@ -215,10 +215,10 @@ def _chunk_order(key: str) -> tuple[str, int, int]:
 def test_t7_6_vector_list_matches_brute_force(model_dir):
     """T7.6 (SPEC 7): the vector list against a float64 brute-force cosine search.
 
-    Five queries over the development documents (scope: corpus dev). At every rank
-    i <= 50 the float64 distance of the database's key and the reference distance at rank i
-    differ by at most 1e-6, and two keys swap places only if their reference distances
-    differ by at most 1e-6.
+    The five queries of TESTING section 7, each over Scope("dev"). At every rank i <= 50
+    the float64 distance of the database's key and the reference distance at rank i differ
+    by at most 1e-6, and two keys swap places only if their reference distances differ by
+    at most 1e-6.
     """
     dsn = pgutil.corpus_dsn()
     pgutil.require_dev_corpus(dsn)
@@ -284,9 +284,11 @@ def test_t7_7_equal_vectors_in_chunk_order():
 @pytest.mark.model
 @pytest.mark.data
 def test_t7_8_hybrid_search_on_each_development_document(model_dir, dev_pdfs):
-    """T7.8 (SPEC 7, 23.1): at most 10 passages, all from that document, labelled P1 ... Pn.
+    """T7.8 (SPEC 7, 23.1): hybrid_search over each development document, five queries.
 
-    The passages are P1 ... Pn in order, so they are the first n keys of the fused list.
+    At most 10 passages, all from D; `fused` has as many entries, and the passages' keys
+    are its keys in order, so that passages[i] is P(i + 1); for each passage,
+    header + "\\n" + text equals its chunk's stored embed_text.
     """
     dsn = pgutil.corpus_dsn()
     pgutil.require_dev_corpus(dsn)
@@ -299,4 +301,10 @@ def test_t7_8_hybrid_search_on_each_development_document(model_dir, dev_pdfs):
                 assert len(passages) <= 10, (doc_id, query)
                 assert all(p.doc_id == doc_id for p in passages), (doc_id, query)
                 fused = [key for key, _ in result.fused]
-                assert [p.key for p in passages] == fused[: len(passages)], (doc_id, query)
+                assert len(fused) == len(passages), (doc_id, query)
+                assert [p.key for p in passages] == fused, (doc_id, query)
+                for passage in passages:
+                    stored = conn.execute(
+                        "SELECT embed_text FROM chunks WHERE key = %s", (passage.key,)
+                    ).fetchall()
+                    assert stored == [(passage.header + "\n" + passage.text,)], passage.key
