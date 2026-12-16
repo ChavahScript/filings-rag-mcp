@@ -722,8 +722,8 @@ The checker is deterministic and uses no model. It applies to the 52 questions w
 - Otherwise F is split at whitespace into words. From both ends of each word, the characters `"`, `'`, `*`, `_`, `“`, `”`, `‘` and `’` are stripped, and from its end also `.`, `,`, `;`, `:`, `!` and `?`, until none is left.
 - A word is a number if it fully matches `\(?(?P<s1>[-−])?\$?(?P<s2>[-−])?(?P<num>\d{1,3}(?:,\d{3})+|\d+)(?P<frac>\.\d+)?(?P<suf>%|bn)?\)?` (case ignored), with the parentheses either both present or both absent. So `Q4`, `FY2022`, `9X's` and `$2,468M` are not numbers.
 - A number is negative if `s1` or `s2` matched, or if it is in parentheses.
-- The next word, stripped the same way and lowercased, is its scale word if it is one of `%`, `percent`, `thousand(s)`, `million(s)`, `billion(s)`, `bn` and `trillion(s)`.
-- A number is a bare year, and is skipped, if it is an integer from 1900 to 2100 with no comma, sign, `$`, suffix or scale word. The first number that is not a bare year is the candidate number. If there is none, the label is `unparsed`.
+- The next word, stripped the same way and lowercased, is its scale word if it is one of `%`, `percent`, `thousand(s)`, `million(s)`, `billion(s)`, `bn` and `trillion(s)`. A number with the suffix `%` or `bn` takes no scale word: its suffix is its scale, and the next word is not read, so `5% million` is 5 percent and `5bn million` is 5 × 10^9.
+- A number is a bare year, and is skipped, if it is an integer from 1900 to 2100 with no comma, sign, `$`, suffix or scale word. Parentheses alone do not stop it: `(2022)` is a bare year, while `(2,022)`, `(2022) million` and `($2022)` are not. `$(2022)` is not a number at all, since the pattern puts `(` before `$`. The first number that is not a bare year is the candidate number. If there is none, the label is `unparsed`.
 - **Value.** v = sign × num.frac × the multiplier of the scale (thousand 10^3, million 10^6, billion and bn 10^9, trillion 10^12; `%` and `percent` make it a percent).
 
 **Values tried:**
