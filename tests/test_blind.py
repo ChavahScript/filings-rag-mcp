@@ -188,8 +188,9 @@ def with_label(row: list[str], label: str) -> list[str]:
 
 
 def names_item(exc: Exception, item: int) -> bool:
-    """Whether the message names the item: its number, standing alone."""
-    return re.search(rf"\b{item}\b", str(exc)) is not None
+    """Whether the message names the item as SPEC 23 (Messages) does: `item <k>`, the
+    number a word of its own."""
+    return re.search(rf"(?<!\w)item {item}(?!\w)", str(exc)) is not None
 
 
 @pytest.mark.parametrize("bom", [False, True], ids=["no_bom", "bom"])

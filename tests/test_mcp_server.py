@@ -364,7 +364,9 @@ def test_t8_8_citation_url_dev_and_edgar():
 
 @pytest.mark.db
 def test_t8_9_unknown_scope_and_page():
-    """T8.9 (SPEC 8): unknown doc_id or company, and a page past the end, name the value."""
+    """T8.9 (SPEC 8): unknown doc_id or company, and a page past the end, name the value;
+    the page is named as SPEC 23 (Messages) names one, `page <n>`, and the page count as
+    a number of its own."""
     doc_id, pages = "TOY_2020_10K", 7
     with pgutil.toy_database() as dsn:
         with psycopg.connect(dsn) as conn:
@@ -398,7 +400,10 @@ def test_t8_9_unknown_scope_and_page():
             ),
             (lambda: mcp_server.search_filings("revenue", company="Nosuch Corp"), ["Nosuch Corp"]),
             (lambda: mcp_server.list_documents(company="Nosuch Corp"), ["Nosuch Corp"]),
-            (lambda: mcp_server.get_page(doc_id, pages + 1), [str(pages + 1), str(pages)]),
+            (
+                lambda: mcp_server.get_page(doc_id, pages + 1),
+                [f"page {pages + 1}", str(pages)],
+            ),
         ]
         for call, named in cases:
             with pytest.raises(ToolError) as info:

@@ -89,8 +89,9 @@ def test_t3_7_a_page_whose_text_call_raises(tmp_path, monkeypatch):
 
     The raw text of a page is page.get_textpage().get_text_bounded() (SPEC 3.1); the
     fake makes that call raise for page 2 only, with an exception of the test's own
-    class whose message holds no digit, so that a "2" in parse_pdf's message comes from
-    the page number. No page is skipped: without the fake the file gives three pages.
+    class whose message holds no digit. parse_pdf's message names the page as SPEC 23
+    (Messages) does, `page 2`, the number a word of its own. No page is skipped: without
+    the fake the file gives three pages.
     """
     monkeypatch.chdir(tmp_path)
     path = _three_page_pdf(Path("three.pdf"))
@@ -123,7 +124,7 @@ def test_t3_7_a_page_whose_text_call_raises(tmp_path, monkeypatch):
     rest = message
     for form in (str(path.resolve()), str(Path.cwd() / path), str(path), path.name):
         rest = rest.replace(form, "")
-    assert re.search(r"(?<![0-9])2(?![0-9])", rest), message
+    assert re.search(r"(?<!\w)page 2(?!\w)", rest), message
 
     monkeypatch.setattr(pypdfium2.PdfTextPage, "get_text_bounded", original)
     # The same file without the fake: three pages, each with empty clean text (SPEC 3.2).
