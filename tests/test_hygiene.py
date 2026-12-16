@@ -1,8 +1,9 @@
-"""H1 to H6: repository hygiene (TESTING H; SPEC 14, 18, 22).
+"""H1 to H8: repository hygiene (TESTING H; SPEC 14, 18, 22; TESTING P for H7 and H8).
 
 The checks read the tracked files (`git ls-files`). The wording patterns of H1 and the
 key patterns of H2 are written with character classes, so this file does not contain
-the phrases they look for.
+the phrases they look for. H7 reads the planted patches of `tests/planted/` and H8 the
+file `results/planted.txt`, which `scripts/planted.sh` writes (TESTING P).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from testsupport import TESTING, doc_section
 
 ROOT = Path(__file__).resolve().parent.parent
 SELF = Path(__file__).resolve()
@@ -137,7 +139,7 @@ def test_h1_no_co_author_line_in_git_log():
 
 HOME_PATH = re.compile(r"/(Users|home)/[A-Za-z0-9._-]+/")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
-ALLOWED_EMAILS = {"test@example.com"}  # the address of the test fixtures
+ALLOWED_EMAILS = {"test@example.com"}  # which any file may contain (TESTING H2)
 KEY_PATTERNS = [
     re.compile(r"[s]k-ant-[A-Za-z0-9_-]{20,}"),  # Anthropic
     re.compile(r"\b[s]k-(?:proj-)?[A-Za-z0-9]{32,}"),  # OpenAI-style
@@ -171,7 +173,8 @@ def test_h2_no_home_path():
     assert sorted(rel for rel, text in texts.items() if HOME_PATH.search(text)) == []
 
 
-def test_h2_no_email_address_but_the_fixtures_one():
+def test_h2_no_email_address_other_than_test_example_com():
+    """H2: no e-mail address in a tracked file other than test@example.com."""
     found = {
         rel: sorted(set(EMAIL.findall(text)) - ALLOWED_EMAILS)
         for rel, text in tracked_text_all().items()
@@ -392,3 +395,215 @@ def test_h6_the_check_reports_each_form(tmp_path):
         "filings/d.py",
         "scripts/e.py",
     ]
+
+
+# --- H7 and H8: the planted patches (TESTING P) ------------------------------------------
+
+PLANTED = ROOT / "tests" / "planted"
+PLANTED_RESULTS = ROOT / "results" / "planted.txt"
+PATCH_NAME = re.compile(r"P([1-9][0-9]*)\.patch")
+FIRST_LINE = re.compile(r"Tests:((?: tests/[^\s:]+\.py::[A-Za-z_][A-Za-z0-9_]*)+)")
+ENTRY = re.compile(r"T([0-9]+)\.([0-9]+)(?: \(([a-z])\))?|H([0-9]+)")
+UNESCAPED_BAR = re.compile(r"(?<!\\)\|")
+DIFF_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|\S+')
+
+
+def planted_rows() -> dict[str, list[str]]:
+    """The rows of TESTING P, by id (P1, P2, ...), with the entries of their "Must fail"."""
+    rows = {}
+    for line in doc_section(TESTING, "P").splitlines():
+        cells = [cell.strip() for cell in UNESCAPED_BAR.split(line)[1:-1]]
+        if len(cells) == 3 and re.fullmatch(r"P[0-9]+", cells[0]):
+            rows[cells[0]] = cells[2].split(", ")
+    return rows
+
+
+def row_prefix(entry: str) -> str:
+    """The prefix of the names of the tests of a "Must fail" entry (TESTING, Test names):
+    T7.1 gives test_t7_1_, T11.5 (d) gives test_t11_5d_, and H6 gives test_h6_."""
+    match = ENTRY.fullmatch(entry)
+    if match is None:
+        raise ValueError(f"not a row of TESTING: {entry!r}")
+    section, row, part, hygiene = match.groups()
+    if hygiene is not None:
+        return f"test_h{hygiene}_"
+    return f"test_t{section}_{row}{part or ''}_"
+
+
+def node_ids(line: str) -> list[str] | None:
+    """The node ids of a first line `Tests: <node id> [<node id> ...]`, each after one
+    space, or None when the line is not of that form."""
+    match = FIRST_LINE.fullmatch(line)
+    return match.group(1)[1:].split(" ") if match else None
+
+
+def diff_git_paths(line: str) -> list[str]:
+    """The paths of a `diff --git` line, without quotes and without their a/ or b/ prefix."""
+    paths = []
+    for token in DIFF_TOKEN.findall(line[len("diff --git ") :]):
+        if len(token) >= 2 and token[0] == token[-1] == '"':
+            token = token[1:-1]
+        paths.append(token[2:] if token[:2] in ("a/", "b/") else token)
+    return paths
+
+
+def planted_patches() -> list[tuple[int, Path]]:
+    """The patches P<n>.patch of tests/planted/, in the order of n."""
+    found = []
+    for path in PLANTED.iterdir():
+        match = PATCH_NAME.fullmatch(path.name)
+        if match:
+            found.append((int(match.group(1)), path))
+    return sorted(found)
+
+
+def first_line(path: Path) -> str:
+    return path.read_bytes().split(b"\n", 1)[0].decode("utf-8", "replace")
+
+
+def top_level_functions(rel: str) -> set[str]:
+    """The functions defined at the top level of a file of the repository, read with ast."""
+    tree = ast.parse((ROOT / rel).read_bytes(), filename=rel)
+    return {
+        node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+
+
+def test_h7_the_rows_of_p():
+    """H7: the table of TESTING P is read as rows P1 to P33, and each entry of a "Must
+    fail" column is a row of TESTING (a check of the reading itself)."""
+    rows = planted_rows()
+    assert list(rows) == [f"P{n}" for n in range(1, 34)]
+    assert rows["P5"] == ["T11.5 (d)"]
+    assert rows["P10"] == ["T20.3", "T19.4"]
+    assert rows["P15"] == ["T6.4", "T7.7"]
+    assert rows["P30"] == ["T13.9"]  # its middle cell holds escaped bars
+    assert rows["P33"] == ["H6"]
+    for entries in rows.values():
+        for entry in entries:
+            assert row_prefix(entry).startswith("test_")
+
+
+def test_h7_the_rule_of_the_test_names():
+    """H7: a function matches an entry by the prefix of TESTING's test names, and an entry
+    with a part only by the functions of that part (a check of the rule itself)."""
+    assert row_prefix("T7.1") == "test_t7_1_"
+    assert row_prefix("T11.5 (d)") == "test_t11_5d_"
+    assert row_prefix("H6") == "test_h6_"
+    assert "test_t7_1_rrf_two_lists".startswith(row_prefix("T7.1"))
+    assert "test_t11_5d_candidate_number".startswith(row_prefix("T11.5 (d)"))
+    assert not "test_t11_5b_candidate_number".startswith(row_prefix("T11.5 (d)"))
+    assert not "test_t11_5_numeric_checker".startswith(row_prefix("T11.5 (d)"))
+    assert not "test_t1_31_x".startswith(row_prefix("T1.3"))
+    with pytest.raises(ValueError):
+        row_prefix("T11.5 d")
+
+
+def test_h7_the_reading_of_a_patch():
+    """H7: the reading of a first line and of a `diff --git` line (a check of the reading)."""
+    one = "tests/test_search.py::test_t7_1_rrf_two_lists"
+    two = "tests/test_edgar.py::test_t19_4_a_403_stops_every_client"
+    assert node_ids(f"Tests: {one}") == [one]
+    assert node_ids(f"Tests: {one} {two}") == [one, two]
+    for line in ("Tests:", f"Tests:  {one}", f"Tests: {one} ", f"Tests: {one}[x]", one):
+        assert node_ids(line) is None
+    assert diff_git_paths("diff --git a/tests/test_x.py b/tests/test_x.py") == [
+        "tests/test_x.py",
+        "tests/test_x.py",
+    ]
+    assert diff_git_paths('diff --git "a/filings/a b.py" "b/filings/a b.py"') == [
+        "filings/a b.py",
+        "filings/a b.py",
+    ]
+
+
+def test_h7_one_patch_for_each_row_of_p():
+    """H7: tests/planted/ holds exactly P1.patch to P33.patch, one for each row of P, and
+    nothing else (a hidden file is something else)."""
+    entries = sorted(PLANTED.iterdir())
+    assert sorted(path.name for path in entries) == sorted(f"{row}.patch" for row in planted_rows())
+    assert [path.name for path in entries if not path.is_file()] == []
+
+
+def test_h7_the_first_line_names_tests():
+    """H7: the first line of each patch is `Tests:` and at least one node id, each after one
+    space, `tests/<file>.py::<function>`, of a tracked file that defines the function at
+    its top level (read with ast)."""
+    tracked = set(tracked_files())
+    problems = []
+    for _, path in planted_patches():
+        ids = node_ids(first_line(path))
+        if ids is None:
+            problems.append(f"{path.name}: the first line is not `Tests:` and node ids")
+            continue
+        for node in ids:
+            rel, function = node.split("::")
+            if rel not in tracked:
+                problems.append(f"{path.name}: {rel} is not tracked")
+            elif function not in top_level_functions(rel):
+                problems.append(f"{path.name}: {rel} does not define {function}")
+    assert problems == []
+
+
+def test_h7_each_test_checks_a_must_fail_entry():
+    """H7: by the test names, every function of a patch's first line is a test of one of
+    its row's "Must fail" entries, and every entry has at least one function."""
+    rows = planted_rows()
+    problems = []
+    for n, path in planted_patches():
+        functions = [node.split("::")[1] for node in node_ids(first_line(path)) or []]
+        prefixes = {entry: row_prefix(entry) for entry in rows.get(f"P{n}", [])}
+        for function in functions:
+            if not any(function.startswith(prefix) for prefix in prefixes.values()):
+                problems.append(f"{path.name}: {function} is not a test of {list(prefixes)}")
+        for entry, prefix in prefixes.items():
+            if not any(function.startswith(prefix) for function in functions):
+                problems.append(f"{path.name}: no test of {entry}")
+    assert problems == []
+
+
+def test_h7_no_patch_changes_a_file_under_tests():
+    """H7: no `diff --git` line of a patch names a file under tests/."""
+    problems = []
+    for _, path in planted_patches():
+        for line in path.read_bytes().decode("utf-8", "replace").splitlines():
+            if line.startswith("diff --git ") and any(
+                rel == "tests" or rel.startswith("tests/") for rel in diff_git_paths(line)
+            ):
+                problems.append(f"{path.name}: {line}")
+    assert problems == []
+
+
+def test_h7_git_apply_accepts_each_patch():
+    """H7: `git apply --check` accepts each patch (it skips the first line)."""
+    refused = []
+    for _, path in planted_patches():
+        result = subprocess.run(
+            ["git", "apply", "--check", path.relative_to(ROOT).as_posix()],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            refused.append(f"{path.name}: {result.stderr.strip()}")
+    assert refused == []
+
+
+def test_h8_the_planted_results():
+    """H8: results/planted.txt has, in the order of n, the line `P<n> caught with=1 after=0`
+    and the node ids of each patch, then `<m> of <m> caught`, nothing else, and every line
+    ends with a newline; skipped while the file does not exist."""
+    if not PLANTED_RESULTS.exists():
+        pytest.skip(
+            "results/planted.txt does not exist yet: scripts/planted.sh writes it in the run "
+            "at the end of PLAN M3 (TESTING P)"
+        )
+    patches = planted_patches()
+    lines = []
+    for n, path in patches:
+        ids = node_ids(first_line(path))
+        assert ids is not None, f"{path.name}: the first line is not `Tests:` and node ids"
+        lines.append(f"P{n} caught with=1 after=0 " + " ".join(ids) + "\n")
+    lines.append(f"{len(patches)} of {len(patches)} caught\n")
+    assert PLANTED_RESULTS.read_bytes().decode("utf-8") == "".join(lines)
