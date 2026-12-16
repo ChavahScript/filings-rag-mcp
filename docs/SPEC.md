@@ -169,11 +169,13 @@ Authentication is `trust`. The database holds only public filings and listens on
 
 libpq would use `hostaddr` or `service` to pick the server. A DSN with several faults is refused for the first: `service=filings`, which has no host, is refused for `host`.
 
-`scripts/db.sh` holds the exact commands. It takes one argument; with none or another, it writes its usage to stderr and exits with status 2. It exits with status 0 when it has done its work, and with docker's status when a docker command fails:
+`scripts/db.sh` holds the exact commands. It is executable and runs as `scripts/db.sh <argument>` from the repository root, and it calls `docker` by that name, as `PATH` finds it. It takes one argument, `start`, `status` or `stop`; with none or another, it writes its usage to stderr and nothing to stdout, and exits with status 2 before any docker command. Whether the container exists is told by the inspect command, `docker inspect --format '{{.State.Status}}' filings-rag-pg`: it exists when that command exits with status 0, and is absent when it fails.
 
-- `start` creates the container if it does not exist and starts it;
-- `status` prints the container's state, as `docker inspect --format '{{.State.Status}}' filings-rag-pg` gives it (`running`, `exited`, …), or `absent` when there is no such container;
-- `stop` stops it and keeps the volume.
+- `status` runs the inspect command and prints the state that it prints (`running`, `exited`, …), or `absent` when it fails, and exits with status 0;
+- `start` runs the inspect command, then `docker start filings-rag-pg` if the container exists, and otherwise the create command below, which creates and starts it, and nothing else;
+- `stop` runs `docker stop filings-rag-pg`, which stops the container and keeps it and its volume.
+
+A failing inspect command means only that the container is absent. Any other docker command that fails ends the script, which exits with that command's status; when none fails, it exits with status 0. No argument removes the container or the volume (T2.3, T2.5).
 
 The create command:
 
