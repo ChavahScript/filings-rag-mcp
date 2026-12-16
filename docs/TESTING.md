@@ -439,6 +439,13 @@ The values in (b), (d) and (e) are synthetic: made up in the shapes the referenc
 | `"$-582"` | −582 |
 | `"31,415"` | 31415 |
 | `"3,14"` | none (`unparsed`) |
+| `"5% million"` | 5, percent: the suffix `%` takes no scale word |
+| `"5bn million"` | 5 × 10^9, scale word: the suffix `bn` is the scale, and the next word is not read |
+| `"(2022)"` | none (`unparsed`): a bare year, since parentheses alone do not stop one |
+| `"(2,022)"` | −2022 |
+| `"(2022) million"` | −2022 × 10^6, scale word |
+| `"($2022)"` | −2022 |
+| `"$(2022)"` | none (`unparsed`): not a number, since the pattern puts `(` before `$` |
 
 **T11.5 (e).** `check` labels. G and the tolerance are shown for reference.
 
