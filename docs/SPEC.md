@@ -335,7 +335,7 @@ The text that is embedded and indexed (`embed_text`) is the header, `"\n"`, then
 - `default_deps(model_dir: Path = Path("models/bge-base-en-v1.5")) -> Deps`: its `connect` returns `filings.db.connect(read_only=True)`, and its `embedder` loads `Embedder(model_dir)` at its first call and returns that same object at every later call.
 - Each tool call opens one connection with `deps.connect()` and closes it before it returns. Only `search_filings` calls `deps.embedder()`.
 - A tool called before `configure` raises `RuntimeError`.
-- Tests pass their own `Deps`: fakes that record their calls (T8.3, T8.7), or a connection to the test database with a shared `Embedder` (T8.2, T8.4, T8.9). A database that is down is a `connect` that raises; the DSN guard of section 2 allows no other way to reach a server that is not there.
+- Tests pass their own `Deps`: fakes that record their calls (T8.3, T8.7), a fake connection with the shared `Embedder` (T8.10), or a connection to the test database with a shared `Embedder` (T8.2, T8.4, T8.9). A database that is down is a `connect` that raises; the DSN guard of section 2 allows no other way to reach a server that is not there.
 
 Three tools. Their type hints are the schemas. Each returns a `dict`, the object shown or listed below, with `None` for JSON's `null`; a direct call from Python, as in the tests, gives that `dict`, since `@mcp.tool` returns the function unchanged in mcp 2.3.0. All three are registered with `@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))`, `ToolAnnotations` from `mcp.types`.
 
@@ -385,6 +385,7 @@ https://github.com/patronus-ai/financebench/blob/cc39aeb4afdf33909ee1412188bf890
 1. **The arguments**, before any connection: an empty query (empty after stripping), k outside 1 to 20, a page below 1.
 2. **The connection:** if `deps.connect()` raises `psycopg.Error`, the message says that the database at 127.0.0.1:5435 is not reachable, and to "start it with `scripts/db.sh start`".
 3. **The scope**, before the embedder is called: a `doc_id` or company that no document of the corpus has (for `list_documents` too), and a page above the document's page count.
+4. **The query's length**, in `search_filings`: a query that has more than 510 tokens together with the instruction of section 5, for which `embed_query` raises `ValueError`, raises `ToolError` `from` that error, with a message that names the limit, 510 tokens, and says to shorten the query.
 
 The evaluation calls the same search function in-process (`filings.search.hybrid_search`), not through MCP. T8.4 checks that the two give the same chunks.
 
