@@ -266,7 +266,7 @@ Question: What was revenue? {passages}
 | T10.7 | `read_stream` on handmade SSE lines | see below |
 | T10.8 | `visible_answer` | `("abc</think>\n\nAnswer", True)` → `"Answer"`; `("x</think>y</think> z", True)` → `"z"`; `("no tag", True)` → `None`; `("plain answer ", False)` → `"plain answer"`; `("a</think>b", False)` → `"b"`; `("abc</think>  \n", True)` → `None`; `("   ", False)` → `None` |
 | T10.9 | `final_answer` and `is_declined` | see below |
-| T10.10 | `citations` | `("See [P1] and [P3][P12].", 10)` → `([1, 3], 1)`; `("[P2, P5] and [P5]", 10)` → `([2, 5], 0)`; `("[P1;P3]", 3)` → `([1, 3], 0)`; `("[p1] [P 1] [1]", 5)` → `([], 0)` |
+| T10.10 | `citations` | `("See [P1] and [P3][P12].", 10)` → `([1, 3], 1)`; `("[P2, P5] and [P5]", 10)` → `([2, 5], 0)`; `("[P1;P3]", 3)` → `([1, 3], 0)`; `("[p1] [P 1] [1]", 5)` → `([], 0)`; `("[P7][P7]", 5)` → `([], 2)`, a bad citation counted each time it is cited (SPEC 10.3) |
 | T10.11 | imports of `filings/__init__.py`, `filings/hostrun.py`, `filings/backoff.py` and `filings/config.py` (AST) | only modules in `sys.stdlib_module_names`, apart from each other |
 | T10.12 | the preflight against the fake server below | see below |
 | T10.13 (gpu) | on the host with the server up: 2 development prompts per mode | `/tokenize` answers in the format of SPEC 10.1 for all 4; both modes parse; reasoning on contains `</think>`; each stream has the forms of SPEC 10.1: `data:` lines of content chunks, then one usage chunk with empty `choices`, then `data: [DONE]`; `data/runs/server.log` has a line that `re.search(r"Maximum concurrency for 32,768 tokens per request: ([0-9]+\.[0-9]+)x", line)` matches, with the number at least 8. The prompts are the first 2 lines of `data/runs/dev/prompts.jsonl`, for each mode |
@@ -313,6 +313,11 @@ T10.9, `final_answer` (and `is_declined` on its result). The numbers are synthet
 | `"No final line"` | `None` | no |
 | `"> Final Answer: cannot be determined from the passages"` | `"cannot be determined from the passages"` | yes |
 | ``"`Final answer:` `7.5%`"`` | `"7.5%"` | no |
+| `"Total 5\r\nFinal answer:\t1,234\t"` | `"1,234"` | no |
+| `"Final answer: 1\u2028Final answer: 2"` | `"2"` | no |
+| `"\u3000Final answer:\u00a07\u00a0"` | `"7"` | no |
+
+In the last three, `str.splitlines()` ends a line at `"\r\n"` and at U+2028, and the whitespace stripped is whatever Python's `\s` matches: the tab, U+3000 and the no-break space U+00A0 (SPEC 10.3).
 
 T10.12, the preflight of SPEC 10.1, through `preflight` and through `run_requests` (SPEC 23), with `run = run_config(load_eval(), <run>)` for the run named in each row, and a fake server:
 
