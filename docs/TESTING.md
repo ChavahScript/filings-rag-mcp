@@ -602,6 +602,7 @@ d is 100 (k_a / n_a − k_b / n_b): the first two are the differences of 90 % an
 | T13.6 | `flips([True, True, False, False], [True, False, True, False])` | 2 |
 | T13.7 | `failed_run` on 150 rows (SPEC 13) | 5 rows that are `error`, `not_run` or `ungraded` → false; 6 → true; 5 of them plus one `refused` and one `no_answer` → false |
 | T13.10 | `checker_labels(grader, checker)` with grader labels `{q1: correct, q2: incorrect, q3: correct, q4: declined}` and checker labels `{q1: incorrect, q2: unparsed, q3: correct}` | `{q1: incorrect, q2: incorrect, q3: correct, q4: declined}` |
+| T13.12 | `points` of `filings.summary` (SPEC 13, Wording; 23.1) | −0.04, −0.0 and 0.04 each give `"0.0"`, never `"-0.0"`; −0.06 gives `"-0.1"`; −3.38288931602496 gives `"-3.4"`; 10.24695957241197 gives `"10.2"` |
 
 ## 14. Freeze (SPEC 14)
 
