@@ -2,14 +2,16 @@
 
 This file imports only the standard library, pytest and filings.hostrun, like hostrun itself
 (TESTING, harness). The run dicts are therefore written out here, from SPEC 23.1 and 23.3.
-It reads 2 development prompts per mode from data/runs/dev/prompts.jsonl, which is copied
-to the host with the repository (SPEC 10.1).
+For each mode it reads the first 2 lines of data/runs/dev/prompts.jsonl, which is copied to
+the host with the repository (SPEC 10.1), and it reads the server's start-up log,
+data/runs/server.log (SPEC 16).
 """
 
 from __future__ import annotations
 
 import itertools
 import json
+import re
 import urllib.request
 from pathlib import Path
 
@@ -21,6 +23,7 @@ pytestmark = pytest.mark.gpu
 
 ROOT = Path(__file__).resolve().parent.parent
 DEV_PROMPTS = ROOT / "data" / "runs" / "dev" / "prompts.jsonl"
+SERVER_LOG = ROOT / "data" / "runs" / "server.log"
 BASE = "http://127.0.0.1:8000"
 
 _VLLM = {
@@ -60,10 +63,11 @@ def _post(path: str, body: dict):
 def _dev_prompts() -> list[tuple[str, str]]:
     if not DEV_PROMPTS.is_file():
         pytest.skip("data/runs/dev/prompts.jsonl is missing: copy data/runs/dev/ to the host")
-    rows = [json.loads(line) for line in DEV_PROMPTS.read_text(encoding="utf-8").splitlines()]
-    if len(rows) < 2:
+    lines = DEV_PROMPTS.read_text(encoding="utf-8").splitlines()[:2]
+    if len(lines) < 2:
         pytest.skip("data/runs/dev/prompts.jsonl has fewer than 2 prompts")
-    return [(row["id"], row["prompt"]) for row in rows[:2]]
+    rows = [json.loads(line) for line in lines]
+    return [(row["id"], row["prompt"]) for row in rows]
 
 
 def _events(raw: list[bytes]) -> list[str]:
@@ -132,11 +136,28 @@ def test_t10_13_tokenize_and_stream_forms(run_name):
         text, usage = _check_stream(raw)
 
         ticks = itertools.count()
-        result = hostrun.read_stream(raw, lambda ticks=ticks: float(next(ticks)), run["reasoning"])
+        result = hostrun.read_stream(
+            raw, run["reasoning"], clock=lambda ticks=ticks: float(next(ticks))
+        )
         assert result.text == text
         assert result.prompt_tokens == usage["prompt_tokens"]
         assert result.completion_tokens == usage["completion_tokens"]
         assert result.finish_reason in ("stop", "length")
-        assert list(result.models) == ["nemotron-fp8"]
+        assert result.models == ("nemotron-fp8",)
         if run["reasoning"]:
             assert "</think>" in result.text
+
+
+# The line of the start-up log that T10.13 looks for, as TESTING writes it.
+CONCURRENCY = r"Maximum concurrency for 32,768 tokens per request: ([0-9]+\.[0-9]+)x"
+
+
+def test_t10_13_server_log_concurrency():
+    """T10.13: data/runs/server.log has a line that the regular expression of TESTING matches,
+    with the number at least 8 (SPEC 10.1, CHECK). The server writes the file as it starts
+    (SPEC 16), so a missing file fails the check."""
+    assert SERVER_LOG.is_file(), "data/runs/server.log is missing: start the server as SPEC 16"
+    lines = SERVER_LOG.read_text(encoding="utf-8", errors="replace").splitlines()
+    found = [float(m.group(1)) for line in lines if (m := re.search(CONCURRENCY, line))]
+    assert found, "no line of data/runs/server.log reports the maximum concurrency"
+    assert any(x >= 8 for x in found), found

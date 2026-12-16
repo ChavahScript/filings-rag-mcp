@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import itertools
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import anthropic
@@ -155,12 +156,18 @@ def _status_error(status: int, error_type: str, cls=anthropic.APIStatusError):
     return cls(f"synthetic {status}", response=response, body=body)
 
 
+def _now() -> datetime:
+    """A fake now: a fixed, timezone-aware time in UTC (TESTING, No waiting)."""
+    return datetime(2026, 12, 15, 10, 0, tzinfo=UTC)
+
+
 def _answer_one(client, **kwargs):
     return asyncio.run(
         answer_one(
             client,
             dict(HAIKU_BODY),
             clock=_clock(),
+            now=_now,
             sleep=FakeSleep(),
             rand=lambda: 0.5,
             **kwargs,

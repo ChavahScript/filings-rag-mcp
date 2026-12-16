@@ -7,15 +7,18 @@ from __future__ import annotations
 
 import copy
 import email.message
+import hashlib
 import itertools
 import json
+import logging
 import os
 import stat
 import threading
 import urllib.error
+from datetime import UTC, datetime
 
 import pytest
-from testsupport import TESTING, code_blocks, doc_section, exit_status, expect_error
+from testsupport import TESTING, code_blocks, doc_section, exit_status
 
 from filings.config import load_eval, run_config
 from filings.hostrun import (
@@ -148,9 +151,9 @@ def test_t10_6_request_bodies(at_root):
 
 
 def test_t10_7_read_stream_reasoning_off():
-    """T10.7: first token is the first non-empty content; first answer token the first that
-    adds non-whitespace. The usage chunk's time is not given by TESTING; it arrives with
-    [DONE] at 1.4 here, so either line may mark the end."""
+    """T10.7: the first token is the first non-empty content, the first answer token the first
+    that adds non-whitespace, and the end the arrival of [DONE], not of the usage chunk; the
+    clock is read once per line (SPEC 10.1, Lines and times)."""
     lines = [
         chunk_line(""),
         chunk_line(" "),
@@ -159,21 +162,23 @@ def test_t10_7_read_stream_reasoning_off():
         usage_line(900, 4),
         DONE,
     ]
-    clock = TimedClock([1.0, 1.1, 1.2, 1.3, 1.4, 1.4])
-    result = read_stream(lines, clock, False)
+    clock = TimedClock([1.0, 1.1, 1.2, 1.3, 1.35, 1.4])
+    result = read_stream(lines, False, clock=clock)
     assert result.text == " Final"
     assert result.t_first_token == 1.1
     assert result.t_first_answer == 1.2
     assert result.t_end == 1.4
+    assert result.finish_reason == "stop"
     assert result.prompt_tokens == 900
     assert result.completion_tokens == 4
-    assert result.finish_reason == "stop"
-    assert list(result.models) == ["nemotron-fp8"]
-    assert clock.calls == len(lines)
+    # SPEC 23.1: the distinct model values of the chunks, in order, as a tuple.
+    assert result.models == ("nemotron-fp8",)
+    assert clock.calls == 6
 
 
 def test_t10_7_read_stream_reasoning_on():
-    """T10.7: the closing tag is found across two deltas; only "Ans" adds non-whitespace."""
+    """T10.7: the closing tag is found across two deltas; only "Ans" adds non-whitespace.
+    The first token, the end and the finish reason follow the rules of the case above."""
     lines = [
         chunk_line("reason"),
         chunk_line("ing</th"),
@@ -183,9 +188,14 @@ def test_t10_7_read_stream_reasoning_on():
         DONE,
     ]
     clock = TimedClock([1.0, 1.1, 1.2, 1.3, 1.4, 1.5])
-    result = read_stream(lines, clock, True)
+    result = read_stream(lines, True, clock=clock)
     assert result.t_first_answer == 1.4
-    assert clock.calls == len(lines)
+    assert result.text == "reasoning</think>\nAns"
+    assert result.t_first_token == 1.0
+    assert result.t_end == 1.5
+    assert result.finish_reason == "stop"
+    assert result.models == ("nemotron-fp8",)
+    assert clock.calls == 6
 
 
 # --- The fake server of T10.12 ---------------------------------------------------------
@@ -209,6 +219,7 @@ class FakeServer:
         self.get_calls: list[str] = []
         self.post_calls: list[tuple[str, dict]] = []
         self.stream_calls: list[dict] = []
+        self.raised: list[BaseException] = []  # the errors post_json raised, in order
         self.lock = threading.Lock()
 
     def get_json(self, path: str) -> dict:
@@ -221,7 +232,10 @@ class FakeServer:
         with self.lock:
             self.post_calls.append((path, copy.deepcopy(body)))
         if self.post_error is not None:
-            raise self.post_error()
+            error = self.post_error()
+            with self.lock:
+                self.raised.append(error)
+            raise error
         assert path == "/tokenize"
         prompt = body["messages"][-1]["content"]
         count = self.counts[prompt]
@@ -258,7 +272,30 @@ class Sleeps:
         self.delays.append(seconds)
 
 
+def fake_now() -> datetime:
+    """A fake now: a fixed, timezone-aware time in UTC (TESTING, No waiting)."""
+    return datetime(2026, 12, 15, 10, 0, tzinfo=UTC)
+
+
 FIRST, SECOND = ("q-alpha", "first synthetic prompt"), ("q-beta", "second synthetic prompt")
+
+# The keys of a line of rows.jsonl (SPEC 16), which run_requests returns as they are (23.1).
+ROW_KEYS = {
+    "id",
+    "prompt_sha256",
+    "status",
+    "reason",
+    "attempts",
+    "sent",
+    "t_first_token",
+    "t_first_answer",
+    "t_end",
+    "completion",
+    "finish_reason",
+    "prompt_tokens",
+    "completion_tokens",
+    "models",
+}
 
 
 def tokenize_body(prompt: str, reasoning: bool) -> dict:
@@ -282,6 +319,18 @@ def _check_tokenize_bodies(server: FakeServer, reasoning: bool) -> None:
         assert body == tokenize_body(prompt, reasoning)
 
 
+def _preflight(server: FakeServer, prompts, run, sleeps=None):
+    return preflight(
+        prompts,
+        run,
+        get_json=server.get_json,
+        post_json=server.post_json,
+        now=fake_now,
+        sleep=sleeps if sleeps is not None else Sleeps(),
+        rand=lambda: 0.5,
+    )
+
+
 def _run_requests(server: FakeServer, prompts, run, sleeps=None):
     return run_requests(
         prompts,
@@ -290,6 +339,7 @@ def _run_requests(server: FakeServer, prompts, run, sleeps=None):
         post_json=server.post_json,
         open_stream=server.open_stream,
         clock=counting_clock(),
+        now=fake_now,
         sleep=sleeps if sleeps is not None else Sleeps(),
         rand=lambda: 0.5,
     )
@@ -306,84 +356,117 @@ def _run_requests(server: FakeServer, prompts, run, sleeps=None):
     ],
 )
 def test_t10_12_preflight_passes(at_root, run_name, prompts, counts):
-    """T10.12: prompts that fit pass, through preflight and through run_requests."""
+    """T10.12: prompts that fit pass, through preflight and through run_requests. Each row of
+    run_requests has exactly the keys of rows.jsonl, with the values the fake stream gives
+    (SPEC 10.1, 16, 23.1)."""
     run = run_config(load_eval(), run_name)
     reasoning = run_name == "nemotron-on"
     table = {prompt: count for (_, prompt), count in zip(prompts, counts, strict=True)}
 
     server = FakeServer(table)
-    assert preflight(prompts, run, get_json=server.get_json, post_json=server.post_json) == counts
+    assert _preflight(server, prompts, run) == counts
     assert len(server.post_calls) == len(prompts)
     _check_tokenize_bodies(server, reasoning)
 
     server = FakeServer(table)
     rows = _run_requests(server, prompts, run)
-    assert len(rows) == len(prompts)
-    assert [row["status"] for row in rows] == ["answered"] * len(prompts)
+    assert [row["id"] for row in rows] == [qid for qid, _ in prompts]
+    for row, (_, prompt) in zip(rows, prompts, strict=True):
+        assert set(row) == ROW_KEYS
+        assert row["prompt_sha256"] == hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        assert row["status"] == "answered"
+        assert row["reason"] is None
+        assert row["attempts"] == 1
+        assert row["completion"] == "Final answer: 1"
+        assert row["finish_reason"] == "stop"
+        assert row["prompt_tokens"] == 5000
+        assert row["completion_tokens"] == 5
+        assert row["models"] == ["nemotron-fp8"]  # a tuple in StreamResult, a list in rows
+        for key in ("sent", "t_first_token", "t_end"):
+            assert isinstance(row[key], float)
+        assert row["sent"] <= row["t_first_token"] <= row["t_end"]
     assert len(server.stream_calls) == len(prompts)
     _check_tokenize_bodies(server, reasoning)
 
 
 @pytest.mark.parametrize(
-    ("run_name", "prompts", "counts", "max_model_len"),
+    ("run_name", "prompts", "counts", "max_model_len", "failing_id"),
     [
-        ("nemotron-off", [FIRST, SECOND], [5000, 30721], 32768),
-        ("nemotron-on", [FIRST], [16385], 32768),
-        ("nemotron-off", [FIRST], [5000], 4096),
+        ("nemotron-off", [FIRST, SECOND], [5000, 30721], 32768, SECOND[0]),
+        ("nemotron-on", [FIRST], [16385], 32768, FIRST[0]),
+        ("nemotron-off", [FIRST], [5000], 4096, FIRST[0]),
     ],
 )
-def test_t10_12_preflight_refuses_a_prompt(at_root, run_name, prompts, counts, max_model_len):
+def test_t10_12_preflight_refuses_a_prompt(
+    at_root, run_name, prompts, counts, max_model_len, failing_id
+):
     """T10.12: a prompt that does not fit, or a server whose max_model_len is not 32,768,
-    raises PreflightError (SPEC 10.1, 23.1); run_requests then sends no completion."""
+    raises PreflightError naming the first prompt that fails, by its id (SPEC 10.1, 23.1);
+    run_requests raises it too and sends no completion."""
     run = run_config(load_eval(), run_name)
     reasoning = run_name == "nemotron-on"
     table = {prompt: count for (_, prompt), count in zip(prompts, counts, strict=True)}
 
     server = FakeServer(table, max_model_len=max_model_len)
     with pytest.raises(PreflightError) as caught:
-        preflight(prompts, run, get_json=server.get_json, post_json=server.post_json)
-    if counts == [5000, 30721]:
-        assert SECOND[0] in str(caught.value)  # names the second prompt's id
+        _preflight(server, prompts, run)
+    assert failing_id in str(caught.value)
     _check_tokenize_bodies(server, reasoning)
 
     server = FakeServer(table, max_model_len=max_model_len)
-    with pytest.raises(PreflightError):
+    with pytest.raises(PreflightError) as caught:
         _run_requests(server, prompts, run)
+    assert failing_id in str(caught.value)
     assert server.stream_calls == []
     _check_tokenize_bodies(server, reasoning)
 
 
 def test_t10_12_preflight_wrong_served_model(at_root):
-    """T10.12: /v1/models lists only other-model: raises before any /tokenize call."""
+    """T10.12: /v1/models lists only other-model: PreflightError naming /v1/models and the
+    models listed (SPEC 10.1), before any /tokenize call; run_requests sends nothing."""
     run = run_config(load_eval(), "nemotron-off")
     table = {FIRST[1]: 5000}
 
-    # TESTING gives no error type for this row (gap list): any exception counts.
     server = FakeServer(table, models=("other-model",))
-    expect_error(preflight, [FIRST], run, get_json=server.get_json, post_json=server.post_json)
+    with pytest.raises(PreflightError) as caught:
+        _preflight(server, [FIRST], run)
+    assert "/v1/models" in str(caught.value)
+    assert "other-model" in str(caught.value)
     assert server.post_calls == []
 
     server = FakeServer(table, models=("other-model",))
-    expect_error(_run_requests, server, [FIRST], run)
+    with pytest.raises(PreflightError) as caught:
+        _run_requests(server, [FIRST], run)
+    assert "/v1/models" in str(caught.value)
+    assert "other-model" in str(caught.value)
     assert server.post_calls == []
     assert server.stream_calls == []
 
 
 def test_t10_12_preflight_http_400(at_root):
-    """T10.12: /tokenize answers 400: raises after one attempt (SPEC 20: never retried)."""
+    """T10.12: /tokenize answers 400: PreflightError after one attempt, with that HTTPError as
+    its __cause__ (SPEC 10.1; 20: a 400 is never retried, so nothing sleeps). It names the
+    first prompt that fails (SPEC 10.1, 23.1); run_requests sends no completion."""
     run = run_config(load_eval(), "nemotron-off")
     table = {FIRST[1]: 5000}
 
-    # TESTING gives no error type for this row (gap list): any exception counts.
     server = FakeServer(table, post_error=http_400)
-    expect_error(preflight, [FIRST], run, get_json=server.get_json, post_json=server.post_json)
+    sleeps = Sleeps()
+    with pytest.raises(PreflightError) as caught:
+        _preflight(server, [FIRST], run, sleeps)
     assert len(server.post_calls) == 1
+    assert caught.value.__cause__ is server.raised[0]
+    assert FIRST[0] in str(caught.value)
+    assert sleeps.delays == []
     _check_tokenize_bodies(server, False)
 
     server = FakeServer(table, post_error=http_400)
     sleeps = Sleeps()
-    expect_error(_run_requests, server, [FIRST], run, sleeps)
+    with pytest.raises(PreflightError) as caught:
+        _run_requests(server, [FIRST], run, sleeps)
     assert len(server.post_calls) == 1
+    assert caught.value.__cause__ is server.raised[0]
+    assert FIRST[0] in str(caught.value)
     assert server.stream_calls == []
     assert sleeps.delays == []
 
@@ -408,6 +491,8 @@ def test_t10_16_run_requests_model_mismatch(at_root):
     ]
     rows = _run_requests(server, [FIRST], run)
     assert len(rows) == 1
+    assert set(rows[0]) == ROW_KEYS  # every row has the keys of rows.jsonl (SPEC 16, 23.1)
+    assert rows[0]["id"] == FIRST[0]
     assert rows[0]["status"] == "error"
     assert rows[0]["reason"] == "model_mismatch"
     assert rows[0]["attempts"] == 1
@@ -476,10 +561,11 @@ def test_t10_19_record_clocks(tmp_path):
         assert calls == [["nvidia-smi", f"--query-gpu={CLOCK_FIELDS}", "--format=csv"]]
 
 
-def test_t10_19_clocks_command(at_root, tmp_path, monkeypatch, capsys):
-    """T10.19: hostrun --clocks writes the file and exits with 3 when an application-clock
-    setting shows, naming the field, else 0. nvidia-smi is a fake script on PATH that prints
-    a clock file and records its arguments."""
+def test_t10_19_clocks_command(at_root, tmp_path, monkeypatch, caplog, capsys):
+    """T10.19: hostrun --clocks writes the file; with an application-clock setting it exits
+    with 3 after one ERROR record of filings.hostrun naming the field, else with 0 and no
+    ERROR record. Nothing goes to stdout (SPEC 23, Messages). nvidia-smi is a fake script on
+    PATH that prints a clock file and records its arguments."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     printed = tmp_path / "printed.csv"
@@ -492,6 +578,7 @@ def test_t10_19_clocks_command(at_root, tmp_path, monkeypatch, capsys):
     out = tmp_path / "clocks-before.csv"
     for text, status in [(clock_file(_with_value(3, "810 MHz")), 3), (clock_file(BASE_LINE), 0)]:
         printed.write_text(text)
+        caplog.clear()
         capsys.readouterr()
         assert exit_status(main, ["--clocks", str(out)]) == status
         assert out.read_bytes() == text.encode("utf-8")
@@ -500,5 +587,11 @@ def test_t10_19_clocks_command(at_root, tmp_path, monkeypatch, capsys):
             "--format=csv",
         ]
         if status == 3:
-            captured = capsys.readouterr()
-            assert "clocks.applications.graphics" in captured.out + captured.err
+            assert [
+                record.getMessage()
+                for record in caplog.records
+                if record.name == "filings.hostrun" and record.levelno == logging.ERROR
+            ] == ["application-clock setting found: clocks.applications.graphics"]
+        else:
+            assert [record for record in caplog.records if record.levelno >= logging.ERROR] == []
+        assert capsys.readouterr().out == ""
