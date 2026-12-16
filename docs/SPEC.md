@@ -1194,7 +1194,7 @@ Failed and stopped runs are kept and reported.
 | `amendments` | list of strings | the ids of the amendments in force |
 | `started_utc`, `ended_utc` | string | `YYYY-MM-DDTHH:MM:SSZ` |
 | `python` | string | `platform.python_version()` |
-| `packages` | object | name → `importlib.metadata.version(name)` for each dependency in `[project].dependencies` of `pyproject.toml`, the name as written there before its `==` (for example `psycopg-binary`), not normalised; `{}` on the GPU host, where `hostrun` uses the standard library only |
+| `packages` | object | name → `importlib.metadata.version(name)` for each dependency in `[project].dependencies` of `pyproject.toml`, the name as written there before its `==` (for example `psycopg-binary`), not normalised; `{}` on the GPU host, where `hostrun` uses the standard library only. The file read is the `pyproject.toml` beside the `filings` package that runs, `Path(filings.__file__).parent.parent / "pyproject.toml"`, whatever the working folder: when a command runs, that is the repository root (section 23) |
 | `machine` | object | exactly `system`, `release` and `machine` from `platform`, and `cpus` from `os.cpu_count()`. Never a host name, a user name or a path |
 
 A Claude run's meta adds `setting`, `run`, `run_config` (the run dict, 23.1), `budget_usd` (its `--budget-usd`), `ledger_total_start` and `budget_stopped` (bool). The grade command's meta (`results/grades/grader-meta.json`, and `grader-repeat-meta.json` and `results/grades/dev/grader-meta.json` in the other two modes of 11.1) adds `budget_usd` and `ledger_total_start` in the same way, and `budget_stopped`, which is true when any grade of that run of the command has the failure `budget` (section 11.1). Grading can stop through `Budget.fits`, which leaves `Budget.stopped` false (T15.8), so the meta does not read `Budget.stopped`. A GPU run's `meta.json` adds:
@@ -1208,12 +1208,12 @@ A Claude run's meta adds `setting`, `run`, `run_config` (the run dict, 23.1), `b
 | `stopped_at_line` | bool | true if the stop line stopped the run |
 | `driver` | string | what `nvidia-smi --query-gpu=driver_version --format=csv,noheader` prints, stripped |
 | `vllm_version` | string | the version on the `vllm==` line of `vllm_pip_freeze` |
-| `vllm_pip_freeze` | list of strings | the lines that `uv pip freeze --python <[vllm].env>/bin/python` prints |
+| `vllm_pip_freeze` | list of strings | the lines that `uv pip freeze --python <[vllm].env>/bin/python` prints, each without its line end, as `str.splitlines()` gives them |
 | `vllm_pip_freeze_sha256` | string | the SHA-256 of that output's bytes |
 | `server_command` | list of strings | `[vllm].serve` |
-| `server_lines` | list of strings | the lines of `data/runs/server.log` that contain `KV cache` or `Maximum concurrency` |
+| `server_lines` | list of strings | the lines of `data/runs/server.log` that contain `KV cache` or `Maximum concurrency`, each without its line end |
 
-`collect` writes that meta to `results/answers/<setting>/<run>-meta.json` and adds three keys: `gpu_clocks`, `{"before": {…}, "after": {…}}`, each mapping the names of the session's clock file to its values, read by the rule of section 10.1; `gpu_samples`, from `gpu.csv` (below); and `collected`, the `run_meta` of the collect command.
+`collect` writes that meta to `results/answers/<setting>/<run>-meta.json` and adds three keys: `gpu_clocks`, `{"before": {…}, "after": {…}}`, each mapping the names of the session's clock file to its values, read by the rule of section 10.1; `gpu_samples`, from `gpu.csv` (below); and `collected`, the `run_meta` of the collect command, `run_meta(["filings.collect", "--setting", <setting>, "--run", <run>], gate, started, ended)` with no further keys, so exactly the keys of the first table. It adds no other key and leaves the others as `meta.json` has them.
 
 **Reading `gpu.csv`.** It is read by the rule of section 10.1, as the clock files are. A line is busy when its `utilization.gpu` is above 0. `gpu_samples` is computed over the busy lines only:
 
@@ -1942,7 +1942,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.packet`:** `write_packet(setting: str, repo: Path) -> dict` writes `data/runs/<setting>/packet.json` and `results/packets/<setting>.json` (section 14), and returns the packet. `main` takes `--setting` (`single`, `shared` or `dev`), required, and calls it with the working folder as `repo`.
 
-**`filings.meta`:** `run_meta(command: list[str], gate: GateInfo, started: datetime, ended: datetime, **extra) -> dict`, the `meta` object of section 16, with `extra` added as further keys. `started` and `ended` are timezone-aware, and are written in UTC by the rule above. For the development set, `gate` is `filings.freeze.dev_info(repo)`: `GateInfo(None, <HEAD>, None, ())`.
+**`filings.meta`:** `run_meta(command: list[str], gate: GateInfo, started: datetime, ended: datetime, **extra) -> dict`, the `meta` object of section 16, with `extra` added as further keys. It reads the `pyproject.toml` beside the package, not that of the working folder (section 16, `packages`). `started` and `ended` are timezone-aware, and are written in UTC by the rule above. For the development set, `gate` is `filings.freeze.dev_info(repo)`: `GateInfo(None, <HEAD>, None, ())`.
 
 **`filings.collect`:** `check_prompt_hashes(runs: dict[str, dict[str, str]]) -> None`, where `runs` maps each run to its question ids and their prompt SHA-256; it takes the ids of all the runs together, in sorted order, and raises `ValueError` at the first fault: for an id that a run lacks, naming the id and the first run, in the order of `runs`, that lacks it; for an id whose hash differs between runs, naming the id, the first run and the first run whose hash differs from the first run's (T16.1). `collect(setting: str, run: str, repo: Path, *, now) -> None` reads `repo/results/packets/<setting>.json`, `repo/data/runs/<setting>/prompts.jsonl` and the files of a GPU session (section 16) under `repo/data/runs/`, makes its checks, and only then writes `repo/results/answers/<setting>/<run>.jsonl` and `<run>-meta.json`. Whether reasoning was on, which the visible answer needs (section 10.3), is the `reasoning` of the `run_config` in the run's `meta.json`; `collect` does not read `config/eval.toml`. `main` takes `--setting` and `--run`, both required, and calls `collect` with the working folder as `repo`.
 
