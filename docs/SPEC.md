@@ -1062,7 +1062,7 @@ T14.4 checks that its values equal this document's.
 
 It returns what results record: F, HEAD, the SHA-256 of `freeze.json`, and the ids of the amendments in force.
 
-**Checked on the Mac, after the gate.** The dataset is not in the repository. `load_test_questions` hashes it after the gate passes and before it returns any question, then hashes the question list of its 150 ids; if either differs from `dataset`, it raises `FreezeError` with the rule `"dataset"`.
+**Checked on the Mac, after the gate.** The dataset is not in the repository. `load_test_questions` hashes it after the gate passes and before it returns any question, then hashes the question list of its 150 ids; if either differs from `dataset`, it raises `FreezeError` with the rule `"dataset"`. At run time it compares the dataset with `freeze.json` only: `[sources]` of `config/eval.toml` is compared with the file once, by `build_freeze` when the freeze is written, so a test repository may pin a handmade dataset, of any number of questions, in `freeze.json` while its `config/eval.toml` holds this document's values (T11.14).
 
 **Checked on the GPU host.** The gate checks only that `host` has its keys and types: the model files and the vLLM environment exist only on the host. `python -m filings.hostrun --verify-host` checks them at the start of each GPU session after the freeze, before the server starts, and if it fails, nothing runs. It raises `PacketError`, naming the file or the vLLM environment, unless:
 
