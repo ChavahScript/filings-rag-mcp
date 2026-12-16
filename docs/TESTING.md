@@ -757,7 +757,7 @@ Times are taken where each engine runs: Nemotron's on the GPU host, Claude's fro
 | T19.4 | a fake opener that raises `HTTPError` 403, with `now` at 2027-02-01T12:00:00Z and `stop_file` in a folder that does not exist yet; then `get` of another URL at 12:09:59 and at 12:10:00, by the same client and by a new `EdgarClient` with the same `stop_file` | the first `get` raises `EdgarStopped` after one call of the opener, with no retry and no backoff sleep; `stop_file` holds `2027-02-01T12:00:00Z` on its first line and the URL on its second. At 12:09:59 both clients raise `EdgarStopped` without calling the opener; at 12:10:00 the opener is called |
 | T19.5 | with `rand` returning 0.5, the clock of T19.3 and `now` fixed at 2027-02-01T12:00:00Z, a fake opener that raises `HTTPError` 429 with `Retry-After: 3`, then returns 200; one that raises 500, then returns 200; one that raises 404 | the 429: the sleeps are exactly `[3.0]`, the opener is called twice, and the body is returned; the 500: sleeps `[0.5]` (`retry_delay(0, 0.5)`), two calls; the 404: raises the `HTTPError` 404 after one call, with no sleep |
 | T19.6 | `check_window` (instants in UTC) | 2027-01-09T23:59:59Z allowed; 2027-01-10T00:00:00Z refused (10 January in UTC, 9 January in New York); 2027-01-10T04:59:59Z refused; 2027-01-19T00:00:00Z refused (19 January in UTC, 18 January in New York); 2027-01-19T04:59:59Z refused; 2027-01-19T05:00:00Z allowed |
-| T19.7 | `split_html_pages` on the fixture below | `["Page one text.", "Page two text.\na b", "Page three."]`; a document with no page break raises `ValueError` |
+| T19.7 | `split_html_pages` on the fixture below, and on the three documents after it | `["Page one text.", "Page two text.\na b", "Page three."]`; a document with no page break raises `ValueError`; each of the three documents gives the list shown with it |
 | T19.8 | the network guard | `socket.create_connection(("example.com", 80))` and `socket.create_connection(("192.0.2.1", 80))` (a documentation address, RFC 5737) inside a test fail with the guard's error; a connection to a listening socket on 127.0.0.1 in the same test works; the guard holds in every test, whatever its marks and the run's `-m` |
 | T19.9 | `get`, with `now` fixed at 2027-02-01T12:00:00Z, through a fake opener whose response has `Content-Encoding: gzip` and the body `gzip.compress(b"<html>a</html>")`; one with `deflate` and `zlib.compress` of the same bytes; one with `br`. Then `fetch_demo(client, out_dir, results, gate=GateInfo(None, "e" * 40, None, ()))`, in a temporary folder that is not a git repository, with the gzip one as the primary document, and with neither `out_dir` nor the folder of `results` made beforehand | `Fetched.body` is `b"<html>a</html>"`, `size` 14, `sha256` the lowercase hex digest `hashlib.sha256(b"<html>a</html>").hexdigest()` of the 14 decompressed bytes, `content_encoding` as received; `br` raises `ValueError`. The file `fetch_demo` stores holds the 14 bytes, and its entry in `results/edgar-demo.json` has that size, SHA-256 and encoding |
 
@@ -781,6 +781,12 @@ T19.7 fixture:
 <script>var x = 1;</script>
 </body></html>
 ```
+
+T19.7, three more documents, each a Python string, with the pages that `split_html_pages` gives (SPEC 19, Pages and Text):
+
+- `'<p>A&nbsp;&nbsp;B&emsp;\tC</p><hr style="page-break-after: always"/><p>D</p>'` gives `["A B C", "D"]`. The two no-break spaces are one run of `\s`, and so are the em space and the tab: each run becomes one space. Collapsing ASCII whitespace alone would leave two spaces in each place, since section 3.2 turns each no-break or em space into a space.
+- `'<p>A</p><div style="display:none">hidden<hr style="page-break-after: always"/></div><p>B</p>'` gives `["A", "B"]`: the break inside the hidden element counts, and the element's text is left out.
+- `'<hr style="page-break-after: always"/><p>A</p><hr style="page-break-after: always"/><hr style="page-break-after: always"/><p>B</p><hr style="page-break-after: always"/>'` gives `["", "A", "", "B", ""]`: four breaks make five pages, and the empty first, middle and last pages are kept.
 
 ## 20. Backoff helper (SPEC 20)
 
