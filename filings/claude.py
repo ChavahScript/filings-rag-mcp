@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+import asyncio
+import random
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+
+from filings.backoff import utc_now
 
 if TYPE_CHECKING:
     from filings.backoff import Failure
@@ -68,9 +72,10 @@ async def answer_one(
     client,
     body: dict,
     *,
-    clock: Callable[[], float],
-    sleep: Callable[[float], Awaitable[None]],
-    rand: Callable[[], float],
+    clock=time.monotonic,
+    now=utc_now,
+    sleep=asyncio.sleep,
+    rand=random.random,
     max_attempts: int = 6,
     budget: Budget | None = None,
     key: str = "",

@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import random
+import time
 from typing import TYPE_CHECKING
+
+from filings.backoff import utc_now
 
 if TYPE_CHECKING:
     from filings.budget import Budget
@@ -15,9 +20,10 @@ async def run_prompts(
     budget: Budget,
     *,
     setting: str,
-    clock,
-    sleep,
-    rand,
+    clock=time.monotonic,
+    now=utc_now,
+    sleep=asyncio.sleep,
+    rand=random.random,
     concurrency: int = 8,
 ) -> tuple[list[dict], dict]:
     raise NotImplementedError

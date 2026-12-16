@@ -5,16 +5,20 @@ Standard library, filings.backoff and filings.config only (T10.11).
 
 from __future__ import annotations
 
+import random
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-
-class PreflightError(Exception):
-    """A prompt failed the checks before the run (SPEC 10.1); the message names it."""
+from filings.backoff import utc_now
 
 
-class PacketError(Exception):
+class PreflightError(RuntimeError):
+    """A check before the run failed (SPEC 10.1); the message names what failed."""
+
+
+class PacketError(RuntimeError):
     """A packet or host file does not hash as it should (SPEC 14); the message names it."""
 
 
@@ -35,12 +39,21 @@ class StreamResult:
 
 
 def read_stream(
-    lines: Iterable[bytes], clock: Callable[[], float], reasoning: bool
+    lines: Iterable[bytes], reasoning: bool, *, clock: Callable[[], float] = time.monotonic
 ) -> StreamResult:
     raise NotImplementedError
 
 
-def preflight(prompts: list[tuple[str, str]], run: dict, *, get_json, post_json) -> list[int]:
+def preflight(
+    prompts: list[tuple[str, str]],
+    run: dict,
+    *,
+    get_json,
+    post_json,
+    now=utc_now,
+    sleep=time.sleep,
+    rand=random.random,
+) -> list[int]:
     raise NotImplementedError
 
 
@@ -51,9 +64,10 @@ def run_requests(
     get_json,
     post_json,
     open_stream,
-    clock,
-    sleep,
-    rand,
+    clock=time.monotonic,
+    now=utc_now,
+    sleep=time.sleep,
+    rand=random.random,
     stop_at: float | None = None,
     concurrency: int = 8,
 ) -> list[dict]:
@@ -76,25 +90,26 @@ def verify_host(freeze: Path, repo: Path, *, home: Path, run_cmd) -> None:
     raise NotImplementedError
 
 
-def record_host(repo: Path, *, home: Path, run_cmd, now) -> dict:
+def record_host(repo: Path, *, home: Path, run_cmd, now=utc_now) -> dict:
     raise NotImplementedError
 
 
 def run_setting(
     packet: Path,
+    repo: Path,
     run_name: str,
     out_dir: Path,
     *,
     get_json,
     post_json,
     open_stream,
-    clock,
-    sleep,
-    rand,
-    now,
     run_cmd,
     sampler,
     server_log: Path,
+    clock=time.monotonic,
+    now=utc_now,
+    sleep=time.sleep,
+    rand=random.random,
     stop_at: float | None = None,
 ) -> dict:
     raise NotImplementedError

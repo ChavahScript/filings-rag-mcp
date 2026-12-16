@@ -11,7 +11,7 @@ def is_number_answer(answer: str) -> bool:
 
 @dataclass(frozen=True)
 class GoldNumber:
-    value: object
+    value: float
     decimals: int
     percent: bool
     negative: bool
@@ -27,9 +27,9 @@ def question_scale(question: str) -> int:
 
 @dataclass(frozen=True)
 class CandidateNumber:
-    value: object
+    value: float
     percent: bool
-    scale_word: object
+    scale_word: bool
 
 
 def candidate_number(final: str) -> CandidateNumber | None:

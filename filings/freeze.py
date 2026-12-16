@@ -25,7 +25,7 @@ MAC_FILES = (
 )
 
 
-class FreezeError(Exception):
+class FreezeError(RuntimeError):
     """A rule of the gate failed (SPEC 14): `rule`, `path` and `message`."""
 
     def __init__(self, rule: str, path: str | None, message: str) -> None:
@@ -44,7 +44,7 @@ class GateInfo:
     freeze_commit: str | None
     head: str
     freeze_sha256: str | None
-    amendments: tuple
+    amendments: tuple[str, ...]
 
 
 def gate(repo: Path) -> GateInfo:

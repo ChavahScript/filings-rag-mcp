@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from filings.backoff import utc_now
+
 
 def request_bound_usd(
     model: str, request_bytes: int, max_tokens: int, batch: bool = False
@@ -28,6 +30,8 @@ class Budget:
         ledger: Path = Path("results/spend.jsonl"),
         command: str = "",
         cap_usd: float = 100.0,
+        *,
+        now=utc_now,
     ) -> None:
         raise NotImplementedError
 
@@ -46,5 +50,5 @@ class Budget:
 
 
 def api_lock(path: Path = Path("data/api.lock")):
-    """A context manager; raises RuntimeError when another process holds the lock."""
+    """A context manager; raises RuntimeError, naming the path, when the lock is held."""
     raise NotImplementedError

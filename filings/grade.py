@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import asyncio
+import random
+import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
+
+from filings.backoff import utc_now
 
 if TYPE_CHECKING:
     from filings.budget import Budget
+    from filings.claude import Usage
 
 
 @dataclass(frozen=True)
@@ -43,7 +49,7 @@ class GradeResult:
     reason: str | None
     attempts: int
     failures: list[str]
-    usage: object
+    usage: Usage
 
 
 def grade_all(
@@ -51,12 +57,13 @@ def grade_all(
     requests: dict[tuple[str, str, str], dict],
     budget: Budget,
     *,
-    sleep: Callable[[float], None],
-    clock,
-    rand,
+    now=utc_now,
+    sleep=time.sleep,
+    rand=random.random,
     repeat: bool = False,
     batch_size: int = 100,
     poll_seconds: float = 60.0,
+    batch_log: Path = Path("results/grades/batches.jsonl"),
 ) -> dict[tuple[str, str, str], GradeResult]:
     raise NotImplementedError
 
@@ -66,16 +73,23 @@ async def grade_live(
     requests: dict[tuple[str, str, str], dict],
     budget: Budget,
     *,
-    clock,
-    sleep,
-    rand,
+    now=utc_now,
+    sleep=asyncio.sleep,
+    rand=random.random,
     repeat: bool = False,
     concurrency: int = 8,
 ) -> dict[tuple[str, str, str], GradeResult]:
     raise NotImplementedError
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    client=None,
+    now=utc_now,
+    sleep=time.sleep,
+    rand=random.random,
+) -> int:
     raise NotImplementedError
 
 

@@ -20,6 +20,16 @@ def write_packet(
     raise NotImplementedError
 
 
+def read_labels(path: Path, key: dict[str, list[str]]) -> dict[str, str]:
+    raise NotImplementedError
+
+
+def blind_summary(
+    key: dict[str, list[str]], owner: dict[str, str], grader: dict[tuple[str, str], str]
+) -> dict:
+    raise NotImplementedError
+
+
 def main(argv: list[str] | None = None) -> int:
     raise NotImplementedError
 

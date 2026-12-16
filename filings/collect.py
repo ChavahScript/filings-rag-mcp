@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from filings.backoff import utc_now
+
 
 def check_prompt_hashes(runs: dict[str, dict[str, str]]) -> None:
     raise NotImplementedError
 
 
-def collect(setting: str, run: str, repo: Path) -> None:
+def collect(setting: str, run: str, repo: Path, *, now=utc_now) -> None:
     raise NotImplementedError
 
 

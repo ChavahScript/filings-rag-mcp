@@ -11,6 +11,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from filings.backoff import utc_now
+
 if TYPE_CHECKING:
     from filings.freeze import GateInfo
 
@@ -42,7 +44,7 @@ class EdgarStopped(RuntimeError):
 
 
 class EdgarClient:
-    """`.get(url) -> Fetched` and `.now`, the `now` it was given (SPEC 19)."""
+    """`.get(url) -> Fetched` and `.now`, the callable `now` it was given (SPEC 19)."""
 
     def __init__(
         self,
@@ -51,8 +53,8 @@ class EdgarClient:
         stop_file: Path,
         opener=urllib.request.urlopen,
         clock=time.monotonic,
+        now=utc_now,
         sleep=time.sleep,
-        now=None,
         rand=random.random,
     ) -> None:
         raise NotImplementedError
@@ -70,13 +72,13 @@ def fetch_demo(
 def main(
     argv: list[str] | None = None,
     *,
-    environ=None,
-    opener=None,
-    clock=None,
-    sleep=None,
-    now=None,
-    rand=None,
-    gate=None,
+    environ: Mapping[str, str] | None = None,
+    opener=urllib.request.urlopen,
+    clock=time.monotonic,
+    now=utc_now,
+    sleep=time.sleep,
+    rand=random.random,
+    gate: GateInfo | None = None,
 ) -> int:
     raise NotImplementedError
 

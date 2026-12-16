@@ -38,12 +38,12 @@ def search_filings(
     company: str | None = None,
     corpus: Literal["financebench", "edgar", "dev"] = "financebench",
     k: int = 10,
-):
+) -> dict:
     raise NotImplementedError
 
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
-def get_page(doc_id: str, page: int):
+def get_page(doc_id: str, page: int) -> dict:
     raise NotImplementedError
 
 
@@ -51,7 +51,7 @@ def get_page(doc_id: str, page: int):
 def list_documents(
     corpus: Literal["financebench", "edgar", "dev"] = "financebench",
     company: str | None = None,
-):
+) -> dict:
     raise NotImplementedError
 
 

@@ -11,7 +11,9 @@ def page_recall(
     raise NotImplementedError
 
 
-def reciprocal_rank(retrieved, gold, k: int = 10) -> float:
+def reciprocal_rank(
+    retrieved: Sequence[tuple[str, int]], gold: Sequence[tuple[str, int]], k: int = 10
+) -> float:
     raise NotImplementedError
 
 

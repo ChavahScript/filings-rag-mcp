@@ -1,12 +1,20 @@
-"""The backoff helper (SPEC 20, 23.4).
+"""The backoff helper (SPEC 20, 23, 23.4).
 
 Standard library only (T10.11).
 """
 
 from __future__ import annotations
 
+import asyncio
+import random
+import time
 from dataclasses import dataclass
 from datetime import datetime
+
+
+def utc_now() -> datetime:
+    """The default `now` of SPEC 23: the current time, timezone-aware, in UTC."""
+    raise NotImplementedError
 
 
 @dataclass(frozen=True)
@@ -16,7 +24,7 @@ class Failure:
     network: bool = False
 
 
-class RetryAfterError(Exception):
+class RetryAfterError(RuntimeError):
     """A Retry-After above 300 s (SPEC 23.4, T20.5)."""
 
 
@@ -36,9 +44,25 @@ def http_failure(exc: BaseException) -> Failure:
     raise NotImplementedError
 
 
-def call_with_backoff(fn, *, max_attempts: int, classify, sleep, rand, now):
+def call_with_backoff(
+    fn,
+    *,
+    max_attempts: int,
+    classify,
+    now=utc_now,
+    sleep=time.sleep,
+    rand=random.random,
+):
     raise NotImplementedError
 
 
-async def acall_with_backoff(fn, *, max_attempts: int, classify, sleep, rand, now):
+async def acall_with_backoff(
+    fn,
+    *,
+    max_attempts: int,
+    classify,
+    now=utc_now,
+    sleep=asyncio.sleep,
+    rand=random.random,
+):
     raise NotImplementedError
