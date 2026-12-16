@@ -854,12 +854,12 @@ T20.2, `parse_retry_after` with now = 2026-10-21T07:27:30Z:
 | P7 | bootstrap that draws a and b independently | T13.3 |
 | P8 | verdict with L ≥ −10 for passes | T13.4 |
 | P9 | `temperature=0` added to the Claude request | T10.1 |
-| P10 | 403 retried | T20.3, T19.4 |
+| P10 | 403 retried, by the helper and by the EDGAR client, whose attempt passes the 403 to the helper instead of raising `EdgarStopped` | T20.3, T19.4 |
 | P11 | the EDGAR client logs its user agent | T19.2 |
 | P12 | `visible_answer` takes the text after the first `</think>` | T10.8 |
 | P13 | `nemotron-on` sent with temperature 0 | T10.6 |
 | P14 | `citation_correct` ignores the page | T12.3 |
-| P15 | chunk order without code-point collation in SQL | T6.4, T7.7 |
+| P15 | chunk order by the database's default collation instead of code points | T6.4, T7.7 |
 | P16 | `clean_page_text` maps U+0002 to nothing | T3.1 |
 | P17 | the verdict ignores the Tango interval | T13.4 |
 | P18 | the primary imputation counts a `haiku-1` refusal as not correct | T13.5 |
