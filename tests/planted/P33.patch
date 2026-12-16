@@ -1,0 +1,13 @@
+Tests: tests/test_hygiene.py::test_h6_no_frozen_module_imports_the_export
+diff --git a/filings/summary.py b/filings/summary.py
+index 5aadf28..42e6924 100644
+--- a/filings/summary.py
++++ b/filings/summary.py
+@@ -16,6 +16,7 @@ from collections.abc import Sequence
+ from dataclasses import dataclass
+ from pathlib import Path
+
++from export import website  # noqa: F401
+ from filings.backoff import utc_now
+ from filings.budget import ledger_total
+ from filings.chunk import parse_chunk_key

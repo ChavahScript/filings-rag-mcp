@@ -1,0 +1,12 @@
+Tests: tests/test_claude.py::test_t10_5_retry_after_an_error_event tests/test_backoff.py::test_t20_8_claude_failure tests/test_backoff.py::test_t20_8_stream_errors_through_call_with_backoff
+diff --git a/filings/claude.py b/filings/claude.py
+index b03afcc..b9c9e7f 100644
+--- a/filings/claude.py
++++ b/filings/claude.py
+@@ -378,5 +378,5 @@ def claude_failure(exc: BaseException) -> Failure:
+         if exc.status_code != 200:
+             return Failure(exc.status_code, exc.response.headers.get("retry-after"))
+         # An `error` event in the middle of a stream: its status comes from its type.
+-        return Failure(STREAM_ERROR_STATUS.get(exc.type))
++        return Failure(None)
+     return Failure(None)

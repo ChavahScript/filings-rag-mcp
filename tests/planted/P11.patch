@@ -1,0 +1,13 @@
+Tests: tests/test_edgar.py::test_t19_2_fetch
+diff --git a/filings/edgar.py b/filings/edgar.py
+index abf29e3..6013b2d 100644
+--- a/filings/edgar.py
++++ b/filings/edgar.py
+@@ -129,6 +129,7 @@ class EdgarClient:
+         rand=random.random,
+     ) -> None:
+         self._user_agent = user_agent  # only ever in a request's header
++        log.info("EDGAR client with the User-Agent %s", user_agent)
+         self.stop_file = Path(stop_file)
+         self.now = now
+         self._opener = opener

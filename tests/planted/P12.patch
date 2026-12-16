@@ -1,0 +1,14 @@
+Tests: tests/test_answer.py::test_t10_8_visible_answer
+diff --git a/filings/answer.py b/filings/answer.py
+index 4d538ba..2dde2e0 100644
+--- a/filings/answer.py
++++ b/filings/answer.py
+@@ -23,7 +23,7 @@ def visible_answer(completion: str, reasoning: bool) -> str | None:
+     With no `</think>` it is the whole completion, stripped, when reasoning is off, and None
+     when it is on. A visible answer that is empty after stripping is None.
+     """
+-    cut = completion.rfind(_THINK_END)
++    cut = completion.find(_THINK_END)
+     if cut >= 0:
+         text = completion[cut + len(_THINK_END) :].strip()
+     elif reasoning:

@@ -1,0 +1,14 @@
+Tests: tests/test_stats.py::test_t13_9_final_verdict
+diff --git a/filings/stats.py b/filings/stats.py
+index a69c2f9..008fce3 100644
+--- a/filings/stats.py
++++ b/filings/stats.py
+@@ -273,7 +273,7 @@ def final_verdict(
+         for name, check in checks
+         if abs(check[0]) > disclose_points and not _excludes_zero(check)
+     )
+-    if any(_excludes_zero(check) for _, check in checks):
++    if any(abs(check[0]) > disclose_points for _, check in checks):
+         return FinalVerdict("inconclusive (grader)", False, disclose)
+     if primary == "passes":
+         result = "passes"

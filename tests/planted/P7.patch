@@ -1,0 +1,15 @@
+Tests: tests/test_stats.py::test_t13_3_paired_bootstrap tests/test_stats.py::test_t13_3_paired_bootstrap_of_equal_runs
+diff --git a/filings/stats.py b/filings/stats.py
+index a69c2f9..cc3bdf4 100644
+--- a/filings/stats.py
++++ b/filings/stats.py
+@@ -86,7 +86,8 @@ def paired_bootstrap(
+         raise ValueError(f"the bootstrap needs two lists of one length, not {n} and {len(b)}")
+     rng = numpy.random.Generator(numpy.random.PCG64(seed))
+     idx = rng.integers(0, n, size=(B, n))  # one call, int64
+-    d_j = 100 * (a[idx].sum(axis=1) - b[idx].sum(axis=1)) / n
++    idx_b = rng.integers(0, n, size=(B, n))
++    d_j = 100 * (a[idx].sum(axis=1) - b[idx_b].sum(axis=1)) / n
+     low, high = numpy.quantile(d_j, [0.025, 0.975], method="linear")
+     return float(low), float(high)
+

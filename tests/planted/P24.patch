@@ -1,0 +1,14 @@
+Tests: tests/test_data.py::test_t1_6_load_dev_questions
+diff --git a/filings/questions.py b/filings/questions.py
+index 6906642..59befcb 100644
+--- a/filings/questions.py
++++ b/filings/questions.py
+@@ -233,7 +233,7 @@ def load_dev_questions(path: Path, documents: Path) -> list[Question]:
+             evidence_fields.exact_keys(DEV_EVIDENCE_KEYS, where)
+             page = evidence_fields.integer("page", f"{where}.page", 1)
+             evidence_fields.string("quote", f"{where}.quote")
+-            gold_pages.append((doc_id, page))
++            gold_pages.append((doc_id, page + 1))
+         document = by_id.get(doc_id)
+         if document is None:
+             raise ValueError(f"{path}: {dev_id}: doc_id {doc_id} is not in {documents}")

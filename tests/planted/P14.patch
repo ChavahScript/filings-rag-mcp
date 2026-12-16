@@ -1,0 +1,19 @@
+Tests: tests/test_metrics.py::test_t12_3_citation_correct
+diff --git a/filings/metrics.py b/filings/metrics.py
+index f3a8d89..159e1fb 100644
+--- a/filings/metrics.py
++++ b/filings/metrics.py
+@@ -44,11 +44,11 @@ def citation_correct(
+ ) -> bool:
+     """True if at least one cited passage lies on a gold page, same document and page
+     (SPEC 12.3). Passage i, counted from 1, is `passage_pages[i - 1]`."""
+-    pages = {_page(pair) for pair in gold}
++    documents = {_page(pair)[0] for pair in gold}
+     for number in cited:
+         if not 1 <= number <= len(passage_pages):
+             raise ValueError(f"cited passage {number} is not one of {len(passage_pages)}")
+-        if _page(passage_pages[number - 1]) in pages:
++        if _page(passage_pages[number - 1])[0] in documents:
+             return True
+     return False
+

@@ -1,0 +1,14 @@
+Tests: tests/test_stats.py::test_t13_9_final_verdict
+diff --git a/filings/stats.py b/filings/stats.py
+index a69c2f9..29a756c 100644
+--- a/filings/stats.py
++++ b/filings/stats.py
+@@ -277,7 +277,7 @@ def final_verdict(
+         return FinalVerdict("inconclusive (grader)", False, disclose)
+     if primary == "passes":
+         result = "passes"
+-    elif primary == "inferior" and favouring_nemotron == "inferior":
++    elif primary == "inferior":
+         result = "inferior"
+     else:
+         result = "inconclusive"

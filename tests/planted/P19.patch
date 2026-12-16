@@ -1,0 +1,14 @@
+Tests: tests/test_blind.py::test_t11_7_draw_sample tests/test_blind.py::test_t11_7_a_dropped_run
+diff --git a/filings/blind.py b/filings/blind.py
+index 0d70fe6..bdf86d1 100644
+--- a/filings/blind.py
++++ b/filings/blind.py
+@@ -71,7 +71,7 @@ def draw_sample(
+         by_id = grades.get(run)
+         if not by_id:
+             continue  # a run dropped under SPEC 15 has no grades
+-        taken = set(drawn) if run in MAIN_RUNS else set()
++        taken = set()
+         for qtype in QUESTION_TYPES:
+             pool = sorted(
+                 qid

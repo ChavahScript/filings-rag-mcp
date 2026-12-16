@@ -1,0 +1,17 @@
+Tests: tests/test_edgar.py::test_t19_6_check_window
+diff --git a/filings/edgar.py b/filings/edgar.py
+index abf29e3..88d30d9 100644
+--- a/filings/edgar.py
++++ b/filings/edgar.py
+@@ -77,10 +77,7 @@ def check_window(now: datetime) -> None:
+     and 2027-01-18, both included (SPEC 19, Date window)."""
+     if now.tzinfo is None or now.utcoffset() is None:
+         raise ValueError(f"a naive datetime has no time zone: {now!r}")
+-    for zone, day in (
+-        ("UTC", now.astimezone(UTC).date()),
+-        (NEW_YORK, now.astimezone(ZoneInfo(NEW_YORK)).date()),
+-    ):
++    for zone, day in ((NEW_YORK, now.astimezone(ZoneInfo(NEW_YORK)).date()),):
+         if WINDOW_FIRST <= day <= WINDOW_LAST:
+             raise ValueError(
+                 f"no EDGAR request while the {zone} date is between {WINDOW_FIRST} and "

@@ -1,0 +1,13 @@
+Tests: tests/test_claude.py::test_t10_1_answer_request_body
+diff --git a/filings/claude.py b/filings/claude.py
+index b03afcc..68366a8 100644
+--- a/filings/claude.py
++++ b/filings/claude.py
+@@ -51,6 +51,7 @@ def answer_request(model: str, effort: str, prompt: str, max_tokens: int = 16384
+     return {
+         "model": model,
+         "max_tokens": max_tokens,
++        "temperature": 0,
+         "thinking": {"type": "adaptive"},
+         "output_config": {"effort": effort},
+         "messages": [{"role": "user", "content": prompt}],

@@ -1,0 +1,14 @@
+Tests: tests/test_data.py::test_t1_3_load_questions_synthetic_row
+diff --git a/filings/questions.py b/filings/questions.py
+index 6906642..0e4c7a7 100644
+--- a/filings/questions.py
++++ b/filings/questions.py
+@@ -156,7 +156,7 @@ def load_questions(path: Path) -> list[Question]:
+             entry = _Fields(path, qid, item)
+             doc_name = entry.string("doc_name", f"{where}.doc_name")
+             page = entry.integer("evidence_page_num", f"{where}.evidence_page_num", 0)
+-            gold_pages.append((doc_name, page + 1))
++            gold_pages.append((doc_name, page))
+         questions.append(
+             Question(
+                 id=qid,

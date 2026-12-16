@@ -1,0 +1,14 @@
+Tests: tests/test_search.py::test_t6_1_query_text
+diff --git a/filings/search.py b/filings/search.py
+index 958e0dc..38d8487 100644
+--- a/filings/search.py
++++ b/filings/search.py
+@@ -11,7 +11,7 @@ from filings.chunk import chunk_key, chunk_order
+ from filings.chunk import header as chunk_header
+
+ # The OR query of SPEC 6: the lexemes of plainto_tsquery joined with | instead of &.
+-OR_QUERY = "replace(plainto_tsquery('english', %(query)s)::text, ' & ', ' | ')::tsquery"
++OR_QUERY = "plainto_tsquery('english', %(query)s)"
+ DEPTH = 50
+ RRF_K = 60
+

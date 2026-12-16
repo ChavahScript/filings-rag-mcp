@@ -1,0 +1,14 @@
+Tests: tests/test_run_claude.py::test_t15_5_each_attempt_is_reserved_and_settled tests/test_run_claude.py::test_t15_5_six_failing_attempts tests/test_run_claude.py::test_t15_5_the_budget_refuses_the_retry
+diff --git a/filings/claude.py b/filings/claude.py
+index b03afcc..84bf108 100644
+--- a/filings/claude.py
++++ b/filings/claude.py
+@@ -331,7 +331,7 @@ async def answer_one(
+                 events.append((clock(), event))
+         except Exception as exc:
+             client_errors.append(exc)
+-            end_attempt(stream_usage(events))
++            attempt_usage.append(stream_usage(events))
+             raise
+         end_attempt(stream_usage(events))
+         return sent, events

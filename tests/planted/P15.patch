@@ -1,0 +1,23 @@
+Tests: tests/test_search.py::test_t6_4_ties_in_chunk_order_collate_c tests/test_search.py::test_t7_7_equal_vectors_in_chunk_order
+diff --git a/filings/search.py b/filings/search.py
+index 958e0dc..4418961 100644
+--- a/filings/search.py
++++ b/filings/search.py
+@@ -93,7 +93,7 @@ def vector_search(conn, qvec, scope: Scope, depth: int = 50) -> list[tuple[str,
+     rows = conn.execute(
+         "SELECT key, embedding <=> %(qvec)s::vector AS distance FROM chunks"
+         f" WHERE {condition}"
+-        ' ORDER BY distance, doc_id COLLATE "C", page, idx LIMIT %(depth)s',
++        ' ORDER BY distance, doc_id COLLATE "default", page, idx LIMIT %(depth)s',
+         params,
+     ).fetchall()
+     return [(key, float(distance)) for key, distance in rows]
+@@ -112,7 +112,7 @@ def fts_search(conn, query: str, scope: Scope, depth: int = 50) -> list[tuple[st
+         f"WITH tsq AS (SELECT {OR_QUERY} AS q)"
+         " SELECT key, ts_rank(tsv, tsq.q, 1) AS score FROM chunks, tsq"
+         f" WHERE tsv @@ tsq.q AND {condition}"
+-        ' ORDER BY score DESC, doc_id COLLATE "C", page, idx LIMIT %(depth)s',
++        ' ORDER BY score DESC, doc_id COLLATE "default", page, idx LIMIT %(depth)s',
+         params,
+     ).fetchall()
+     return [(key, float(score)) for key, score in rows]

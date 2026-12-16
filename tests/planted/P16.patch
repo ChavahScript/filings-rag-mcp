@@ -1,0 +1,14 @@
+Tests: tests/test_textnorm.py::test_t3_1_clean_page_text
+diff --git a/filings/textnorm.py b/filings/textnorm.py
+index f66fc6e..dfdd796 100644
+--- a/filings/textnorm.py
++++ b/filings/textnorm.py
+@@ -28,7 +28,7 @@ class _CleanTable(dict):
+         elif char in _LINE_BREAKS:
+             value = "\n"  # step 1
+         elif char == "\x02":
+-            value = "-"  # step 2
++            value = None  # step 2
+         elif char == "\t":
+             value = " "  # step 3
+         else:

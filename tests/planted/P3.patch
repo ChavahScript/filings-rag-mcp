@@ -1,0 +1,14 @@
+Tests: tests/test_chunk.py::test_t4_1_window_bounds
+diff --git a/filings/chunk.py b/filings/chunk.py
+index 08066a5..db77215 100644
+--- a/filings/chunk.py
++++ b/filings/chunk.py
+@@ -38,7 +38,7 @@ def window_bounds(n_tokens: int, size: int = 384, stride: int = 320) -> list[tup
+         bounds.append((start, end))
+         if end == n_tokens:
+             return bounds
+-        start += stride
++        start += size
+
+
+ @dataclass(frozen=True)

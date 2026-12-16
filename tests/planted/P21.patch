@@ -1,0 +1,23 @@
+Tests: tests/test_run_claude.py::test_t15_4_the_budget_stops_a_claude_run
+diff --git a/filings/claude.py b/filings/claude.py
+index b03afcc..7ef7887 100644
+--- a/filings/claude.py
++++ b/filings/claude.py
+@@ -320,8 +320,6 @@ async def answer_one(
+
+     async def attempt() -> tuple[float, list[tuple[float, object]]]:
+         number = len(attempt_usage) + 1
+-        if budget is not None and not budget.reserve(f"{key}#{number}", bound_usd):
+-            raise _BudgetRefused(number)
+         sent = clock()
+         sent_times.append(sent)
+         events: list[tuple[float, object]] = []
+@@ -333,6 +331,8 @@ async def answer_one(
+             client_errors.append(exc)
+             end_attempt(stream_usage(events))
+             raise
++        if budget is not None and not budget.reserve(f"{key}#{number}", bound_usd):
++            raise _BudgetRefused(number)
+         end_attempt(stream_usage(events))
+         return sent, events
+

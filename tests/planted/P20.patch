@@ -1,0 +1,14 @@
+Tests: tests/test_freeze.py::test_t14_3_frozen_paths_must_be_clean
+diff --git a/filings/freeze.py b/filings/freeze.py
+index 6aeca88..a489382 100644
+--- a/filings/freeze.py
++++ b/filings/freeze.py
+@@ -384,7 +384,7 @@ def _rule_4(repo: Path, amendments: list[dict]) -> None:
+
+ def _rule_5(repo: Path) -> None:
+     """`git status --porcelain -- <frozen paths>` prints nothing."""
+-    done = _git(repo, "status", "--porcelain", "--untracked-files=all", "-z", "--", *FROZEN_PATHS)
++    done = _git(repo, "status", "--porcelain", "--untracked-files=no", "-z", "--", *FROZEN_PATHS)
+     if done.returncode != 0:
+         raise FreezeError("5", None, f"`git status` failed in {repo}: {_stderr(done)}")
+     items = _stdout(done).split("\0")

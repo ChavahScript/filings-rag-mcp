@@ -1,0 +1,29 @@
+Tests: tests/test_backoff.py::test_t20_3_is_retryable_status tests/test_edgar.py::test_t19_4_a_403_stops_every_client
+diff --git a/filings/backoff.py b/filings/backoff.py
+index 41463d7..faa21e0 100644
+--- a/filings/backoff.py
++++ b/filings/backoff.py
+@@ -18,7 +18,7 @@ from datetime import UTC, datetime
+ log = logging.getLogger(__name__)
+
+ # SPEC 20: the statuses that are retried; every other status is not.
+-RETRYABLE_STATUSES = frozenset({408, 429, 500, 502, 503, 504, 529})
++RETRYABLE_STATUSES = frozenset({403, 408, 429, 500, 502, 503, 504, 529})
+ # SPEC 20: a Retry-After above this many seconds makes the helper give up at once.
+ MAX_RETRY_AFTER_S = 300.0
+
+diff --git a/filings/edgar.py b/filings/edgar.py
+index abf29e3..f1a8c1b 100644
+--- a/filings/edgar.py
++++ b/filings/edgar.py
+@@ -199,10 +199,6 @@ class EdgarClient:
+         except urllib.error.HTTPError as exc:
+             if exc.code == 403:
+                 self._write_stop_file(url)
+-                raise EdgarStopped(
+-                    f"SEC refused {url} with status 403: wrote {self.stop_file}; no request "
+-                    "for 10 minutes, and nothing routes around it (SPEC 19)"
+-                ) from exc
+             raise
+         try:
+             return response.read(), response.headers.get("Content-Encoding")

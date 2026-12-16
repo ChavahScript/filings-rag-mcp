@@ -1,0 +1,14 @@
+Tests: tests/test_stats.py::test_t13_4_verdict
+diff --git a/filings/stats.py b/filings/stats.py
+index a69c2f9..2352f7b 100644
+--- a/filings/stats.py
++++ b/filings/stats.py
+@@ -152,7 +152,7 @@ def verdict(
+     """The verdict of the two intervals (SPEC 13): `passes` if both lower bounds are above
+     -margin, `inferior` if both upper bounds are below it, else `inconclusive`."""
+     (low_b, high_b), (low_t, high_t) = bootstrap, tango
+-    if low_b > -margin and low_t > -margin:
++    if low_b >= -margin and low_t >= -margin:
+         return "passes"
+     if high_b < -margin and high_t < -margin:
+         return "inferior"

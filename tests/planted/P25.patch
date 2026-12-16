@@ -1,0 +1,14 @@
+Tests: tests/test_claude.py::test_t10_15_refusal_mid_stream
+diff --git a/filings/claude.py b/filings/claude.py
+index b03afcc..ad68ae4 100644
+--- a/filings/claude.py
++++ b/filings/claude.py
+@@ -209,7 +209,7 @@ def consume_stream(events: list[tuple[float, object]], sent: float, model: str)
+     if stop_reason == "refusal":
+         status = "refused"
+         refusal_category = getattr(stop_details, "category", None)
+-        visible, truncated = "", False
++        truncated = False
+     elif not _model_matches(model, response_model):
+         status, reason = "error", "model_mismatch"
+         visible, truncated = "", False

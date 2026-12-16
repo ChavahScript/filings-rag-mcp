@@ -1,0 +1,14 @@
+Tests: tests/test_mcp_server.py::test_t8_8_citation_url_financebench
+diff --git a/filings/mcp_server.py b/filings/mcp_server.py
+index fbf1328..145ce9d 100644
+--- a/filings/mcp_server.py
++++ b/filings/mcp_server.py
+@@ -246,7 +246,7 @@ def citation_url(corpus: str, doc_id: str, page: int, source_url: str) -> str:
+     `#page=<page>`, never built on doc_link. An EDGAR page: the document's URL as it is.
+     """
+     if corpus in ("financebench", "dev"):
+-        return PDF_URL.format(doc_id=doc_id, page=page)
++        return f"{source_url}#page={page}"
+     if corpus == "edgar":
+         return source_url
+     raise ValueError(f"corpus: {corpus!r} is not financebench, dev or edgar")

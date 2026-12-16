@@ -1,0 +1,14 @@
+Tests: tests/test_hostrun.py::test_t10_6_request_bodies
+diff --git a/filings/hostrun.py b/filings/hostrun.py
+index 2225b90..b8842d7 100644
+--- a/filings/hostrun.py
++++ b/filings/hostrun.py
+@@ -109,7 +109,7 @@ def request_body(run: dict, prompt: str) -> dict:
+     body = {
+         "model": run["model"],
+         "messages": _messages(run, prompt),
+-        "temperature": run["temperature"],
++        "temperature": 0.0,
+     }
+     if run["top_p"] is not None:
+         body["top_p"] = run["top_p"]

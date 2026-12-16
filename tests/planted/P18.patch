@@ -1,0 +1,14 @@
+Tests: tests/test_stats.py::test_t13_5_impute_example_side_b tests/test_stats.py::test_t13_5_impute_each_kind_of_row
+diff --git a/filings/stats.py b/filings/stats.py
+index a69c2f9..315f5bf 100644
+--- a/filings/stats.py
++++ b/filings/stats.py
+@@ -33,7 +33,7 @@ _IMPUTED = {
+             for kind in ("error", "not_run", "ungraded")
+         },
+         **{
+-            kind: {"primary": 1, "favour_nemotron": 0, "refusals_count": 0}
++            kind: {"primary": int(kind != "refused"), "favour_nemotron": 0, "refusals_count": 0}
+             for kind in ("refused", "no_answer")
+         },
+     },

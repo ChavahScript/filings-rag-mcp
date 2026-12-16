@@ -1,0 +1,14 @@
+Tests: tests/test_numeric.py::test_t11_5d_candidate_number tests/test_numeric.py::test_t11_5d_no_candidate_number
+diff --git a/filings/numeric.py b/filings/numeric.py
+index ad700ab..947c597 100644
+--- a/filings/numeric.py
++++ b/filings/numeric.py
+@@ -147,8 +147,6 @@ def candidate_number(final: str) -> CandidateNumber | None:
+             and len(num.lstrip("0")) == 4  # no int() of a very long run of digits
+             and 1900 <= int(num) <= 2100
+         )
+-        if bare_year:
+-            continue
+         percent = scale in _PERCENT_WORDS
+         exponent = _SCALE_WORDS.get(scale, 0)
+         magnitude = float(f"{num.replace(',', '')}{frac}e{exponent}")

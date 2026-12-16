@@ -1,0 +1,14 @@
+Tests: tests/test_grade.py::test_t11_12_a_batch_that_does_not_fit_shrinks
+diff --git a/filings/grade.py b/filings/grade.py
+index c3dcb07..5a39e4d 100644
+--- a/filings/grade.py
++++ b/filings/grade.py
+@@ -276,7 +276,7 @@ class _BatchGrading:
+                 queue.extendleft(reversed(batch))  # wait for one to end, then try again
+                 self._wait_for_one()
+             else:
+-                fitting = self._fitting_prefix(batch)
++                fitting = 0
+                 queue.extendleft(reversed(batch[fitting:]))  # first in the next batch
+                 if fitting == 0:
+                     self.stopped = True

@@ -1,0 +1,14 @@
+Tests: tests/test_db.py::test_t2_1_check_dsn_refuses
+diff --git a/filings/db.py b/filings/db.py
+index 89ccce7..59f7450 100644
+--- a/filings/db.py
++++ b/filings/db.py
+@@ -71,7 +71,7 @@ def check_dsn(dsn: str, environ: Mapping[str, str] | None = None) -> None:
+             f" the DSN gives {host!r}"
+         )
+     port = params.get("port")
+-    if port != PORT:
++    if port not in (PORT, "5432"):
+         raise ValueError(f"port: must be exactly {PORT}; the DSN gives {port!r}")
+     if "hostaddr" in params or "PGHOSTADDR" in env:
+         raise ValueError("hostaddr: must not be set, in the DSN or as PGHOSTADDR")
