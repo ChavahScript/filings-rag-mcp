@@ -832,7 +832,7 @@ The first answer token:
 - **Nemotron, reasoning off:** the first streamed content with non-whitespace text.
 - **Nemotron, reasoning on:** the first streamed chunk after which the completion so far contains `</think>` followed by non-whitespace text.
 
-Reported: p50 and p90 by nearest rank (the value at position ⌈p · n / 100⌉ of the sorted list, counted from 1), over the requests that succeeded, with n.
+Reported: p50 and p90 by nearest rank (the value at position ⌈p · n / 100⌉ of the sorted list, counted from 1), over the requests that succeeded and have both times, with n. A request **succeeded** when its row's status is `answered`, `refused` or `no_answer` (section 10.3): it was sent and did not end in error.
 
 With 8 requests in flight, the times include waiting inside the server (vLLM) or at the API (Claude). Nemotron's times are taken on the GPU host over the loopback address, Claude's on the Mac over the internet (section 0): they are reported side by side, with where each was taken, and not compared by any test.
 
@@ -850,7 +850,7 @@ The mean input and output tokens per request:
 - An attempt costs `claude_request_usd` of the usage it reported: its input, output, cache-read and cache-write tokens, each at its price in section 1 (no cache tokens are expected). The cache writes are split by duration as `usage.cache_creation` gives them, `ephemeral_5m_input_tokens` and `ephemeral_1h_input_tokens`; a usage without that breakdown has all its `cache_creation_input_tokens` priced as 5-minute writes. The prices are those of the model the request named, whatever `model` the response gives: an attempt that fails as `model_mismatch` is settled at the requested model's price, the batch price for a batch grade.
 - The Haiku rate card is chosen per attempt by its prompt tokens, which are its input, cache-read and cache-write tokens together: up to 100,000 gives the lower prices.
 - A request costs the sum of its attempts (section 15). That is its row's `cost_usd`.
-- Cost per 1,000 = the mean request cost over the requests that succeeded × 1,000, at list price, retried attempts included.
+- Cost per 1,000 = the mean request cost over the requests that succeeded (section 12.4) × 1,000, at list price, retried attempts included.
 - A Batch API line = the same × 0.5. It is computed, not run.
 
 **Nemotron.** The wall-clock hours of the run, from the first request sent to the last response ended, × $0.8048 ÷ the number of questions × 1,000.
@@ -954,7 +954,9 @@ If the owner's blind labels do not exist, a verdict of `passes`, `inferior` or `
 | inconclusive (grader) | "Inconclusive (grader): the grader's agreement with [the numeric checker or the owner's labels: the check whose interval excludes 0, the numeric checker if both do] differs by [d] points between Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) and Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens); its 95 % interval, [L, U] points, excludes 0." |
 | no verdict | "No verdict: [run] has [k] rows that are errors, not run or ungraded, more than the 5 allowed[, and so does its repeat]." |
 
-A verdict from a repeat run ends with " (from the repeat run [run]-repeat)". A disclosed check adds, after the verdict: " The grader's agreement with [the numeric checker or the owner's labels] differs by [d] points between the two configurations; its 95 % interval, [L, U] points, includes 0."
+A verdict from a repeat run has " (from the repeat run [run]-repeat)" just before the full stop that ends its wording, once for each repeat used, `nemotron-off-repeat` first: "… [L_t, U_t] points (Tango) (from the repeat run haiku-1-repeat)." A disclosed check adds, after the verdict: " The grader's agreement with [the numeric checker or the owner's labels] differs by [d] points between the two configurations; its 95 % interval, [L, U] points, includes 0."
+
+In "differs by [d] points", here and in the wording of `inconclusive (grader)`, [d] is the d of the grader rule, in points and signed: the grader's agreement with the check on `nemotron-off` minus that on `haiku-1`, so it is negative when the grader agrees with the check less often on Nemotron's answers than on Haiku's.
 
 **Sensitivity verdicts**, by the same intervals and table, are reported next to the verdict and never in its place. Each is `inferior` only if the same labels under the imputation favouring Nemotron also give `inferior`, and `inconclusive` otherwise:
 
@@ -1530,7 +1532,7 @@ Every figure comes from `results/summary.json` (section 17). In `comparison.json
 }
 ```
 
-In `main_comparison`, `verdict` is one of `passes`, `inferior`, `inconclusive`, `inconclusive (grader)` and `no verdict`; `verdict_text` is the whole text reported, from section 13: the provisional prefix if any, the wording, the repeat ending if any, and the sentence of each disclosed check. An `inferior` verdict's wording begins "Nemotron is worse by more than 10 points: …". `favouring_nemotron` holds the difference, intervals and verdict of the intervals under the imputation favouring Nemotron; `grader_agreement` holds d and its Newcombe interval for each check, with `disclosed` true when it is disclosed next to the verdict. `imputed_rows` holds, for each rule and side, the counts that `impute` returns (section 23.1), for example `{"error": 2, "not_run": 1}`.
+In `main_comparison`, `verdict` is one of `passes`, `inferior`, `inconclusive`, `inconclusive (grader)` and `no verdict`; `verdict_text` is the whole text reported, from section 13: the provisional prefix if any, the wording with the repeat ending if any before its full stop, and the sentence of each disclosed check. An `inferior` verdict's wording begins "Nemotron is worse by more than 10 points: …". `favouring_nemotron` holds the difference, intervals and verdict of the intervals under the imputation favouring Nemotron; `grader_agreement` holds d and its Newcombe interval for each check, with `disclosed` true when it is disclosed next to the verdict. `imputed_rows` holds, for each rule and side, the counts that `impute` returns (section 23.1), for example `{"error": 2, "not_run": 1}`.
 
 There is one entry in `engines` per run of the `single` setting. `batch` is `null` for Nemotron. For the Claude runs, `latency_where` is "from the Mac over the internet to the API, 8 requests in flight", and `cost_per_1000_usd.basis` is the Claude basis of section 17, which says that the figures include retried attempts. `gpu_clocks` is only in the Nemotron entries.
 
