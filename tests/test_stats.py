@@ -127,9 +127,7 @@ SIDE_B = [("answered", "correct"), ("refused", None), ("not_run", None), ("answe
     ],
 )
 def test_t13_5_impute_example_side_a(rule, expected):
-    values, counts = impute(SIDE_A, "a", rule)
-    assert list(values) == expected
-    assert counts == {"error": 1, "no_answer": 1}
+    assert impute(SIDE_A, "a", rule) == (expected, {"error": 1, "no_answer": 1})
 
 
 @pytest.mark.parametrize(
@@ -141,17 +139,18 @@ def test_t13_5_impute_example_side_a(rule, expected):
     ],
 )
 def test_t13_5_impute_example_side_b(rule, expected):
-    values, counts = impute(SIDE_B, "b", rule)
-    assert list(values) == expected
-    assert counts == {"refused": 1, "not_run": 1}
+    # The counts are the same under every rule.
+    assert impute(SIDE_B, "b", rule) == (expected, {"refused": 1, "not_run": 1})
 
 
 def test_t13_5_impute_default_rule_is_primary():
     for rows, side in ((SIDE_A, "a"), (SIDE_B, "b")):
-        values, counts = impute(rows, side)
-        primary_values, primary_counts = impute(rows, side, "primary")
-        assert list(values) == list(primary_values)
-        assert counts == primary_counts
+        assert impute(rows, side) == impute(rows, side, "primary")
+
+
+def test_t13_5_impute_an_ungraded_row():
+    """The kind of an answered row labelled ungraded is "ungraded" (SPEC 23.1)."""
+    assert impute([("answered", "ungraded")], "b") == ([1], {"ungraded": 1})
 
 
 # Each row with no usable grade: (side, row, value under each rule of RULES, in order).
@@ -175,21 +174,34 @@ IMPUTED_ROWS = [
     ids=[f"{side}-{row[0]}-{row[1]}" for side, row, _ in IMPUTED_ROWS],
 )
 def test_t13_5_impute_each_kind_of_row(side, row, by_rule, rule):
-    values, counts = impute([row], side, rule)
-    assert list(values) == [by_rule[RULES.index(rule)]]
-    status = row[0]
-    if status != "answered":
-        # Counted by status. The key of an ungraded row is not stated (gap list).
-        assert counts == {status: 1}
+    # The kind is the row's status, or "ungraded" for an answered row labelled ungraded.
+    kind = "ungraded" if row == ("answered", "ungraded") else row[0]
+    assert impute([row], side, rule) == ([by_rule[RULES.index(rule)]], {kind: 1})
 
 
 @pytest.mark.parametrize("rule", RULES)
 @pytest.mark.parametrize("side", ["a", "b"])
 def test_t13_5_impute_graded_rows(side, rule):
+    # Graded rows are not imputed and not counted: three graded rows give {}.
     rows = [("answered", "correct"), ("answered", "incorrect"), ("answered", "declined")]
-    values, counts = impute(rows, side, rule)
-    assert list(values) == [1, 0, 0]
-    assert counts == {}
+    assert impute(rows, side, rule) == ([1, 0, 0], {})
+
+
+# Rows of nemotron-off with two of one kind: each kind maps to its number of rows, and only
+# the kinds that occur are keys, under every rule (SPEC 23.1).
+MIXED_A = [("error", None), ("error", None), ("answered", "ungraded"), ("answered", "correct")]
+
+
+@pytest.mark.parametrize(
+    ("rule", "expected"),
+    [
+        ("primary", [0, 0, 0, 1]),
+        ("favour_nemotron", [1, 1, 1, 1]),
+        ("refusals_count", [0, 0, 0, 1]),  # as primary for nemotron-off rows
+    ],
+)
+def test_t13_5_impute_counts_each_kind(rule, expected):
+    assert impute(MIXED_A, "a", rule) == (expected, {"error": 2, "ungraded": 1})
 
 
 def test_t13_6_flips():
