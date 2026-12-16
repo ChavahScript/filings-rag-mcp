@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import socket
 import subprocess
@@ -61,7 +62,14 @@ def test_t19_8_unix_sockets_are_not_affected(tmp_path, monkeypatch):
                 assert accepted.recv(2) == b"ok"
 
 
-def test_t19_8_api_test_keeps_the_guard_in_a_run_with_api_or_db(tmp_path):
+@pytest.mark.parametrize("markexpr", ["api", "api or db", "not gpu"])
+def test_t19_8_the_guard_holds_whatever_the_marks_and_the_run(tmp_path, markexpr):
+    """T19.8: the guard holds in every test, whatever its marks and the run's -m.
+
+    A copy of conftest.py runs a test marked `api` and `slow` (markers declared only for
+    this inner run, with no needs to skip on) under each mark expression; `-m api` is the
+    run in which an earlier harness lifted the guard.
+    """
     shutil.copyfile(CONFTEST, tmp_path / "conftest.py")
     (tmp_path / "pytest.ini").write_text(
         textwrap.dedent(
@@ -72,7 +80,8 @@ def test_t19_8_api_test_keeps_the_guard_in_a_run_with_api_or_db(tmp_path):
                 model: the embedding model
                 data: the data files
                 gpu: the GPU host
-                api: the Anthropic API
+                api: a mark with no needs
+                slow: a mark with no needs
             filterwarnings = error
             """
         ),
@@ -81,23 +90,28 @@ def test_t19_8_api_test_keeps_the_guard_in_a_run_with_api_or_db(tmp_path):
     (tmp_path / "test_inner.py").write_text(
         textwrap.dedent(
             """\
+            import os
             import socket
 
             import pytest
 
 
             @pytest.mark.api
-            def test_api_still_guarded(network_guard_error, request):
-                assert request.config.option.markexpr == "api or db"
+            @pytest.mark.slow
+            def test_still_guarded(network_guard_error, request):
+                assert request.config.option.markexpr == os.environ["INNER_MARKEXPR"]
                 with pytest.raises(network_guard_error):
                     socket.create_connection(("192.0.2.1", 80), timeout=2)
+                with pytest.raises(network_guard_error):
+                    socket.create_connection(("example.com", 80), timeout=2)
             """
         ),
         encoding="utf-8",
     )
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-m", "api or db"],
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-m", markexpr],
         cwd=tmp_path,
+        env={**os.environ, "INNER_MARKEXPR": markexpr},
         capture_output=True,
         text=True,
         timeout=120,

@@ -8,10 +8,11 @@ Markers (registered in pyproject.toml):
 - ``db``: PostgreSQL at 127.0.0.1:5435;
 - ``model``: the embedding model in ``models/``;
 - ``data``: the FinanceBench file and PDFs, or the development PDFs, in ``data/``;
-- ``gpu``: the GPU host with the vLLM server up;
-- ``api``: the Anthropic API.
+- ``gpu``: the GPU host with the vLLM server up.
 
-A test whose needs are missing is skipped with the reason, never passed.
+A test whose needs are missing is skipped with the reason, never passed. The network
+guard is installed for the whole session and never lifted, whatever the marks of a test
+or the -m of a run.
 """
 
 from __future__ import annotations
@@ -124,23 +125,6 @@ def pytest_configure(config: pytest.Config) -> None:
 
 def pytest_unconfigure(config: pytest.Config) -> None:
     _GUARD.uninstall()
-
-
-@pytest.fixture(autouse=True)
-def _network_guard(request: pytest.FixtureRequest):
-    """Keeps the guard on, except for a test marked api in a run with exactly -m api."""
-    lift = (
-        request.node.get_closest_marker("api") is not None
-        and request.config.option.markexpr == "api"
-    )
-    if not lift:
-        yield
-        return
-    _GUARD.uninstall()
-    try:
-        yield
-    finally:
-        _GUARD.install()
 
 
 @pytest.fixture
