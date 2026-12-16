@@ -93,6 +93,10 @@ T2.1, `check_dsn` (with an empty environment unless one is given). A refused DSN
 | `service=filings` | refused: `host` (none; the first check that fails) |
 | the default DSN, with `PGHOSTADDR=10.0.0.5` in the environment | refused: `hostaddr` |
 | the default DSN, with `PGSERVICE=filings` in the environment | refused: `service` |
+| `host=127.0.0.1 port=5435 dbname=filings user=filings hostaddr=''` | refused: `hostaddr` (set, though empty) |
+| `postgresql://filings@127.0.0.1:5435/filings?service=` | refused: `service` (set, though empty) |
+| the default DSN, with `PGHOSTADDR` set to `""` in the environment | refused: `hostaddr` (set, though empty) |
+| the default DSN, with `PGSERVICE` set to `""` in the environment | refused: `service` (set, though empty) |
 
 ## 3. Parsing and text (SPEC 3)
 
