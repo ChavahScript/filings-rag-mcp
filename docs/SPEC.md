@@ -171,11 +171,11 @@ A key of the DSN or a variable of the environment counts as set when it is prese
 
 libpq would use `hostaddr` or `service` to pick the server. A DSN with several faults is refused for the first: `service=filings`, which has no host, is refused for `host`.
 
-`scripts/db.sh` holds the exact commands. It is executable and runs as `scripts/db.sh <argument>` from the repository root, and it calls `docker` by that name, as `PATH` finds it. It takes one argument, `start`, `status` or `stop`; with none or another, it writes its usage to stderr and nothing to stdout, and exits with status 2 before any docker command. Whether the container exists is told by the inspect command, `docker inspect --format '{{.State.Status}}' filings-rag-pg`: it exists when that command exits with status 0, and is absent when it fails.
+`scripts/db.sh` holds the exact commands. It is executable and runs as `scripts/db.sh <argument>` from the repository root, and it calls `docker` by that name, as `PATH` finds it. It takes one argument, `start`, `status` or `stop`; with none or another, it writes its usage to stderr, a line that begins `usage: scripts/db.sh`, writes nothing to stdout, and exits with status 2 before any docker command. Whether the container exists is told by the inspect command, `docker inspect --format '{{.State.Status}}' filings-rag-pg`: it exists when that command exits with status 0, and is absent when it fails.
 
-- `status` runs the inspect command and prints the state that it prints (`running`, `exited`, …), or `absent` when it fails, and exits with status 0;
-- `start` runs the inspect command, then `docker start filings-rag-pg` if the container exists, and otherwise the create command below, which creates and starts it, and nothing else;
-- `stop` runs `docker stop filings-rag-pg`, which stops the container and keeps it and its volume.
+- `status` runs the inspect command and prints only the state that it prints (`running`, `exited`, …), as one line, or the line `absent` when it fails, and exits with status 0. The inspect command's stderr is hidden;
+- `start` runs the inspect command, with its stdout and stderr hidden, then `docker start filings-rag-pg` if the container exists, and otherwise the create command below, which creates and starts it, and nothing else. That second command prints as docker prints: its stdout and stderr are the script's;
+- `stop` runs `docker stop filings-rag-pg`, which stops the container and keeps it and its volume; it too prints as docker prints.
 
 A failing inspect command means only that the container is absent. Any other docker command that fails ends the script, which exits with that command's status; when none fails, it exits with status 0. No argument removes the container or the volume (T2.3, T2.5).
 
