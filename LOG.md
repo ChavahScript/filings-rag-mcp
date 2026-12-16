@@ -1020,3 +1020,101 @@ In order:
 9. Name the failing calls of T2.5 plainly
 10. Word T19.2, T15.6, T8.2 and H7 as strictly as their tests check
 11. Add the log of the seventh fix pass (this entry)
+
+## 2026-12-16: The eighth fix pass
+
+M2 left sixteen points open, and M1c five. Rulings of 2026-12-16 settled them, with one decision, on Nemotron's GPU hours, and this pass writes them into SPEC and TESTING. Where SPEC was silent, it now says what the code does; three rulings change what the code must do (below). No figure of the spec changed. `tests/`, `filings/` and the frozen paths are as M2 left them, at 139c57b.
+
+**Not run:** no network, API, GPU, ssh or SEC call, and no container. PostgreSQL was down, so the `db` tests were skipped. Nothing was written outside the repository: pytest ran with its temporary folders under the git-ignored `.pytest_cache/`, ruff with no cache, and the check of `scripts/db.sh`'s outputs ran with a fake `docker` in a folder there, removed afterwards. The check of the 52 gold answers (ruling 4) read only the `answer` field of the dataset, as T11.5 (a) does, and printed counts.
+
+The numbers in brackets are those of the commit list below.
+
+### The rulings
+
+**A. Two planted bugs whose patch differs from its row.** The patches stand, and the rows now say what they plant. [1]
+
+1. P10: SPEC 19, step 3, has the EDGAR attempt raise `EdgarStopped` on a 403, which is never retried, so adding 403 to the helper's retried statuses alone would fail T20.3 only. The patch also makes the attempt pass the 403 to the helper.
+2. P15: `doc_id` is declared `COLLATE "C"` (SPEC 23.2), so an `ORDER BY` without the clause still sorts by code point, and dropping the clause would go uncaught. The patch orders by `COLLATE "default"`, en_US.utf8 in the image.
+
+**B. Rules SPEC was silent on, written as the code has them.**
+
+3. A command that loads the questions calls `gate(repo)` first, then reads `[sources].dataset_file`, then calls `load_test_questions`, which runs the gate again (SPEC 14). [2]
+4. A number with the suffix `%` or `bn` takes no scale word from the next word, and parentheses alone do not stop a bare year: `(2022)` is one, while `(2,022)`, `(2022) million` and `($2022)` are not (SPEC 11.2). The ruling's third example, `$(2022)`, is no number at all, since the pattern of 11.2 puts `(` before `$`; SPEC says so and gives `($2022)`. None of the 52 single-number gold answers is affected: each is one word, so no next word is read; none has a parenthesis or the suffix `bn`; and none has a value from 1900 to 2100. 15 of them end in `%`. [4]
+5. `nemotron-off` rows are never `refused`, and `impute` raises `ValueError` for one (SPEC 13, 23.1). [5]
+6. Cohen's kappa is undefined when p_e = 1, that is when both raters give every row one and the same label: `cohen_kappa` raises `ValueError`, and the results write `null` (SPEC 11.2, 11.3, 17, 23.1). The formula is written out as T11.6 uses it. [6]
+7. A bad citation counts once for each time it is cited, and `final_answer` splits lines with `str.splitlines()` and strips whatever whitespace Python's `\s` matches (SPEC 10.3). [7]
+8. A query that has more than 510 tokens with its instruction raises `ToolError`, from the `ValueError` of `embed_query`, naming the limit: check 4 of SPEC 8. It comes back as a generic tool error today, so the code changes to match. T8.10, new, checks it. [8]
+9. An EDGAR citation's label is the header of section 4 followed by `" (page of the HTML as split here)"` (SPEC 8). T8.8 gets a `db` case, `get_page` on a toy EDGAR document, and joins the toy-row tests. [9]
+10. `PGHOSTADDR` or `PGSERVICE` set to the empty string counts as set, as does a key of the DSN with an empty value (SPEC 2). [10]
+11. A usage without a `cache_creation` breakdown is priced as 5-minute cache writes (SPEC 12.6). [11]
+12. An error row's reason is the exception's class name and the HTTP status, or the class alone when there is no status (SPEC 16). The class is the one raised: the SDK raises a 529 response as `OverloadedError`, so its reason is `OverloadedError 529`, while `APIStatusError 529`, the ruling's example, is that of an `overloaded_error` event in a stream. SPEC gives both. [12]
+13. A main run is final when every answered row is graded and the run did not fail, or when a fully graded repeat replaced it; until then `blind packet` and `grade --repeat` raise `RuntimeError` (SPEC 11.3). A request missing from a batch's results counts as `errored` (11.1, step 3). The stratified draw raises `ValueError` for a pool of fewer than 2 ids (11.3), and T11.7 gets that case. [13, 14]
+14. `verify_packet` returns `{"packet", "sha256"}`; `run_setting` rebuilds the meta's `command` and `stop_at_utc` from the clocks; a stream that ends before `data: [DONE]` raises `ConnectionError` and is retried as a network error; `split_html_pages` takes Python's `\s` as whitespace, splits at a page break inside a hidden element, and keeps empty pages (SPEC 10.1, 16, 19, 23.1). [15]
+15. The ending " (from the repeat run …)" goes before the full stop of the wording; in "differs by [d] points", d is signed, Nemotron minus Haiku; and the requests that succeeded are those whose status is `answered`, `refused` or `no_answer` (SPEC 12.4, 12.6, 13, 17). Latency is taken, as `filings.summary` takes it, over those that have both times. The code puts the ending after the full stop today, so it changes to match. [16]
+16. `build_freeze` uses the rule `"dataset"` for the dataset and `"2"` for the rest, and a missing or malformed `docs/amendments.json` fails rule 2 once rule 1 holds, by the entry checks that `filings.freeze` makes (SPEC 14). [3]
+
+**C. Nemotron's GPU hours** (SPEC 12.6, 16, 23.1). The summary read them from the git-ignored `data/runs/<setting>/<run>/rows.jsonl`, and wrote `null`, with a WARNING, when that file was missing. That broke the rule that README's numbers come only from `results/`: CI, and any machine without the GPU session's files, would get `null`. The ruling: the summary computes the hours from committed files under `results/` only.
+
+Neither the answer rows nor the run meta hold the span of 12.6, from the first request sent to the last response ended. `ttfa` and `total` count from each row's own send, so the first send is lost. `started_utc` and `ended_utc` are whole seconds, and their span also takes in the preflight, one `/tokenize` request per prompt, and the retries of the rows that end in error. So `collect` adds one key to the collected meta, `wall_seconds`: the largest `t_end` of `rows.jsonl` less its smallest `sent`, as the summary computed it, or `null`. It is the smallest addition: one float, in the meta file next to the answer rows, with no change to the answer rows of either engine. T16.2 checks it: 11.5 on its fixture, whose rows are sent at 100.0 and 110.0 and end 1.5 later, worked out in exact fractions and in floats. [17, 18]
+
+**D. Left over from M1c.**
+
+17. `scripts/db.sh`'s usage begins `usage: scripts/db.sh`; `status` prints only the state line; `start` hides the inspect's output, and the docker call after it, like that of `stop`, prints as docker prints; a failing inspect's stderr is hidden (SPEC 2, T2.5). The fake `docker` of T2.5 now prints on stderr too, so that the row can check what is hidden. [20]
+18. T2.5, T15.9 and T16.2 now say what their tests check: the `exited` state, and status 0 when no call fails; the ledger line's `command` when a command is given; `collected`'s `command` and gate fields. [19, 21]
+19. T8.3: the message about page 0 names it as `page 0`. [22]
+20. H7: an empty folder in `tests/planted/` is invisible to git, and so is not counted. [23]
+
+The expected values added here were computed twice, by two methods, and TESTING's note on how they were made now gives their date. [24]
+
+### What the tests can be brought to
+
+- T8.10, new (`model`), and T8.8's `get_page` case, new (`db`).
+- T11.7: the case of a short pool.
+- T16.2: `wall_seconds` among the keys that `collect` adds, and its value 11.5.
+- T2.5: the start of the usage, an empty stderr when `status`'s inspect fails, and the outputs of `start` and `stop`, with a fake that also prints on stderr.
+- T8.3: `page 0`.
+
+### What the code can be brought to
+
+- `filings.mcp_server.search_filings`: check 4 of SPEC 8.
+- `filings.collect`: the key `wall_seconds`. `filings.summary`: the GPU hours from it, and no read of `data/runs/`.
+- `filings.summary`: the repeat ending before the full stop of the verdict's wording.
+
+### Checks
+
+- `ruff check --no-cache .`: "All checks passed!". `ruff format --check --no-cache .`: "83 files already formatted".
+- The 4 `python` blocks of the Markdown files, read through stdin: `ruff format --check` passes, and `ruff check` passes but for F821 and F704.
+- `pytest -q -p no:cacheprovider`, with `TMPDIR` under `.pytest_cache/`: 579 passed, 28 skipped, 3 deselected. The skips are the 15 `db` tests, with PostgreSQL down, the 9 `model` tests, the 3 tests of the development questions, and H8.
+- `uv.lock`, `pyproject.toml`, `tests/`, `filings/` and the frozen paths are as at 139c57b: `git diff` prints nothing for them.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 134 files read. It found no question text, no 6-word run of a question or of an answer, and no whole answer of 8 characters or more.
+- **The documents:** every table row has its header's number of cells, and every relative link and anchor resolves. SPEC and TESTING have as many code blocks as before, so the tests that read a block by its index read the same one. No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this pass has a co-author line.
+
+### Commits
+
+In order:
+
+1. Word P10 and P15 as their patches plant the bugs
+2. Say that a command that loads the questions calls the gate before it reads the dataset path
+3. Give the rules of build_freeze's errors and of a bad amendments file
+4. Say that a % or bn suffix takes no scale word and that parentheses do not stop a bare year
+5. Say that nemotron-off rows are never refused, and that impute raises for one
+6. Say that kappa is undefined, and written as null, when p_e is 1
+7. Say how final_answer splits lines and strips whitespace, and count each bad citation
+8. Add check 4 of SPEC 8: a query too long for the model is a ToolError naming the limit
+9. Give the exact label of an EDGAR citation, and check it in T8.8
+10. Say that an empty PGHOSTADDR or PGSERVICE counts as set for the DSN guard
+11. Price cache writes without a duration breakdown as 5-minute writes
+12. Say what an error row's reason holds: the exception's class and the HTTP status
+13. Define a final main run, count a missing batch result as errored, and stop a draw with too few ids
+14. Add T11.7's case of a stratified pool with too few labelled ids
+15. Pin four points of the GPU client and the EDGAR split as the code has them
+16. Place the repeat ending before the full stop, sign d, and define the requests that succeeded
+17. Take Nemotron's GPU hours from a wall_seconds key that collect writes into the run's meta
+18. Check T16.2's wall_seconds, 11.5, and give the fixture's send and end times
+19. Word T2.5 as its tests check: the exited state, and status 0 when no call fails
+20. Pin scripts/db.sh's usage line and what each argument prints
+21. Word T15.9 and T16.2 as their tests check: a given command, and collected's values
+22. Say that T8.3's message about page 0 names it as page 0
+23. Say in H7 that an empty folder in tests/planted/ is not counted
+24. Date the expected values that the eighth fix pass adds
+25. Add the log of the eighth fix pass (this entry)
