@@ -8,7 +8,6 @@ import shlex
 import pgutil
 import psycopg
 import pytest
-from testsupport import expect_error
 
 from filings import db
 
@@ -22,9 +21,9 @@ ACCEPTED = [
     "postgresql://filings@127.0.0.1:5435/filings",
 ]
 
-# (DSN, environment, the field the message must name; None where TESTING says only
-# "refused"). The field is matched without regard to case, so "hostaddr" also matches
-# a message that names PGHOSTADDR.
+# (DSN, environment, the field). SPEC 2 makes the checks in the order host, port,
+# hostaddr, service; the first that fails raises ValueError, whose message starts with the
+# field's name and ": " (T2.1).
 REFUSED = [
     ("host=127.0.0.1 port=5432 dbname=filings user=filings", {}, "port"),
     ("postgresql://filings@127.0.0.1/filings", {}, "port"),
@@ -33,7 +32,7 @@ REFUSED = [
     ("host=/tmp port=5435 dbname=filings", {}, "host"),
     ("host=127.0.0.1,localhost port=5435,5435 dbname=filings", {}, "host"),
     ("host=localhost hostaddr=10.0.0.5 port=5435 dbname=filings", {}, "hostaddr"),
-    ("service=filings", {}, None),
+    ("service=filings", {}, "host"),  # no host: the first check that fails
     (SPEC_DEFAULT_DSN, {"PGHOSTADDR": "10.0.0.5"}, "hostaddr"),
     (SPEC_DEFAULT_DSN, {"PGSERVICE": "filings"}, "service"),
 ]
@@ -52,25 +51,23 @@ def test_t2_1_check_dsn_accepts(dsn):
 
 @pytest.mark.parametrize(("dsn", "environ", "field"), REFUSED)
 def test_t2_1_check_dsn_refuses(dsn, environ, field):
-    """T2.1 (SPEC 2): refused DSNs raise ValueError, naming the field."""
+    """T2.1 (SPEC 2): a refused DSN raises ValueError whose message starts with "<field>: "."""
     with pytest.raises(ValueError) as info:
         db.check_dsn(dsn, environ=dict(environ))
-    message = str(info.value).lower()
-    if field is None:
-        # `service=filings` has no host, no port and a service: any of the three fails.
-        assert any(name in message for name in ("host", "port", "service")), message
-    else:
-        assert field in message, message
+    assert str(info.value).startswith(f"{field}: "), str(info.value)
 
 
 # --- T2.2: connect calls check_dsn first ----------------------------------------------
 
-REFUSED_SOCKET_DSN = "host=/tmp port=5435 dbname=filings"  # refused: a socket path
+REFUSED_SOCKET_DSN = "host=/tmp port=5435 dbname=filings"  # refused for host: a socket path
 
 
 @pytest.mark.parametrize("via", ["argument", "FILINGS_DSN"])
 def test_t2_2_connect_refuses_before_psycopg_connect(monkeypatch, via):
-    """T2.2 (SPEC 2, 23.1): a refused DSN raises, and the fake psycopg.connect is never called."""
+    """T2.2 (SPEC 2, 23.1): ValueError from check_dsn; the fake psycopg.connect is not called.
+
+    check_dsn refuses this DSN for its host (T2.1), so the message starts with "host: ".
+    """
     calls = []
 
     def fake_connect(*args, **kwargs):
@@ -85,10 +82,13 @@ def test_t2_2_connect_refuses_before_psycopg_connect(monkeypatch, via):
         monkeypatch.delenv(name, raising=False)
 
     if via == "argument":
-        expect_error(db.connect, REFUSED_SOCKET_DSN)
+        with pytest.raises(ValueError) as info:
+            db.connect(REFUSED_SOCKET_DSN)
     else:
         monkeypatch.setenv("FILINGS_DSN", REFUSED_SOCKET_DSN)
-        expect_error(db.connect)
+        with pytest.raises(ValueError) as info:
+            db.connect()
+    assert str(info.value).startswith("host: "), str(info.value)
     assert calls == []
 
 
@@ -97,7 +97,10 @@ def test_t2_2_connect_refuses_before_psycopg_connect(monkeypatch, via):
 CONTAINER = "filings-rag-pg"
 VOLUME = "filings-rag-pgdata"
 PUBLISH = "127.0.0.1:5435:5432"
-IMAGE = re.compile(r"pgvector/pgvector:pg17@sha256:[0-9a-f]{64}")
+# The pin of SPEC 1 and 2: the multi-arch index digest pulled on 2026-12-15.
+IMAGE = (
+    "pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061"
+)
 
 _ASSIGN = re.compile(
     r"^\s*(?:export\s+|readonly\s+|local\s+|declare\s+-\w+\s+)?([A-Za-z_]\w*)=(\S*)\s*(?:#.*)?$"
@@ -195,11 +198,16 @@ def _option_values(words: list[str], names: tuple[str, ...]) -> list[str]:
 
 
 def test_t2_3_db_script(repo_root):
-    """T2.3 (SPEC 2): scripts/db.sh publishes, names and pins only what SPEC 2 allows."""
+    """T2.3 (SPEC 1, 2): scripts/db.sh publishes, names and pins only what SPEC 2 allows."""
     raw = (repo_root / "scripts" / "db.sh").read_text(encoding="utf-8")
 
     for forbidden in ("docker rm", "docker volume rm", "prune", "--force"):
         assert forbidden not in raw, forbidden
+
+    # The image is named only as the pin, wherever the text names it, comments included.
+    named = re.findall(r"pgvector/pgvector[\w.:@-]*", raw)
+    assert named, "the script does not name the pgvector image"
+    assert set(named) == {IMAGE}, named
 
     commands = _docker_commands(_expand(raw))
     runs = []
@@ -229,8 +237,8 @@ def test_t2_3_db_script(repo_root):
             assert fields.get("source", fields.get("src")) == VOLUME, mount
 
     images = [w for words in commands for w in words if "pgvector/pgvector" in w]
-    assert images, "no pgvector image"
-    assert all(IMAGE.fullmatch(w) for w in images), images
+    assert images, "no docker command names the pgvector image"
+    assert set(images) == {IMAGE}, images
 
     for words in commands:
         sub = words[1:] if words[:1] == ["container"] else words
@@ -329,10 +337,11 @@ def _table_oids(conn: psycopg.Connection) -> dict[str, int]:
 
 @pytest.mark.db
 def test_t2_4_create_schema_matches_spec_and_is_idempotent():
-    """T2.4 (SPEC 23.2): create_schema twice on an empty database.
+    """T2.4 (SPEC 1, 2, 23.2): create_schema twice on an empty database.
 
     The expected catalog is that of a second empty database in which the statements of
-    SPEC 23.2, read from SPEC, were run.
+    SPEC 23.2, read from SPEC, were run (TESTING, "Databases"). The extension and the
+    server are those of the pinned image: pgvector 1.0.0 on PostgreSQL 17.12.
     """
     with pgutil.temp_database() as reference_dsn:
         pgutil.create_spec_schema(reference_dsn)
@@ -371,3 +380,10 @@ def test_t2_4_create_schema_matches_spec_and_is_idempotent():
             assert not [m for m in methods if m[1] in ("hnsw", "ivfflat")], methods
             for _table, _name, indexdef in first["indexes"]:
                 assert "hnsw" not in indexdef.lower() and "ivfflat" not in indexdef.lower()
+
+            version = conn.execute(
+                "SELECT extversion FROM pg_extension WHERE extname = 'vector'"
+            ).fetchall()
+            assert version == [("1.0.0",)]
+            server_version = conn.execute("SHOW server_version").fetchone()[0]
+            assert server_version.startswith("17.12"), server_version

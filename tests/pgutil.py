@@ -1,10 +1,16 @@
-"""Helpers for the db tests (TESTING 2, 6, 7, 8). No test is defined here.
+"""Helpers for the db tests (TESTING, "Databases"). No test is defined here.
 
 They reach only the project's PostgreSQL at 127.0.0.1:5435 (SPEC 2), and never another
-port. Tests on toy rows each get a temporary database, created through the `filings`
-database and dropped afterwards; its tables come from the statements of SPEC 23.2, read
-from SPEC itself. Tests on the development corpus read the database that FILINGS_DSN, or
-else the default DSN, names, and are skipped unless that corpus has been ingested.
+port, and use only these databases:
+
+- toy rows (T2.4, T4.8, T6.1 to T6.4, T7.5, T7.7, T8.2, T8.6 and T8.9): each test makes
+  its own database, `filings_test_` and 12 random hex digits, from a connection to the
+  database `filings`; its tables come from the `sql` block of SPEC 23.2, read from SPEC
+  itself; it is dropped `WITH (FORCE)` however the test ends, and the tables of `filings`
+  are never read or written;
+- the development corpus (T4.10, T7.6, T7.8 and T8.4): a read-only connection to
+  FILINGS_DSN, or else the default DSN, skipped unless each of the six development
+  documents of SPEC 21 has chunks in corpus `dev` there.
 """
 
 from __future__ import annotations
@@ -35,8 +41,8 @@ DEV_DOC_IDS = (
     "INTEL_2023Q1_EARNINGS",
 )
 
-# Synthetic queries for the tests on the development corpus. TESTING does not give them;
-# the pass rules of T7.6, T7.8 and T8.4 hold for any query.
+# The five queries of T7.6, T7.8 and T8.4, made up for the tests, as TESTING section 7
+# lists them.
 DEV_QUERIES = (
     "What was total revenue for the fiscal year?",
     "How much cash and cash equivalents did the company hold at the end of the period?",
