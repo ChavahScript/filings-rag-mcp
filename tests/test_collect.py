@@ -13,6 +13,7 @@ import json
 import os
 import subprocess
 import tomllib
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -30,11 +31,12 @@ HASHES = {
 
 
 def three_runs() -> dict[str, dict[str, str]]:
+    """The three runs of a setting, in the order of T16.1."""
     return {run: dict(HASHES) for run in ("nemotron-off", "nemotron-on", "haiku-1")}
 
 
 def test_t16_1_check_prompt_hashes():
-    """T16.1 (SPEC 16): every run of a setting has each question with the same prompt hash."""
+    """T16.1 (SPEC 16, 23.1): every run of a setting has each question with the same hash."""
     assert check_prompt_hashes(three_runs()) is None
 
     runs = three_runs()
@@ -42,14 +44,16 @@ def test_t16_1_check_prompt_hashes():
     with pytest.raises(ValueError) as info:
         check_prompt_hashes(runs)
     message = str(info.value)
-    assert "financebench_id_99902" in message
-    assert "haiku-1" in message
-    assert "nemotron-off" in message or "nemotron-on" in message
+    for name in ("financebench_id_99902", "nemotron-off", "haiku-1"):
+        assert name in message, f"{name} is not named: {message}"
 
     runs = three_runs()
     del runs["haiku-1"]["financebench_id_99903"]
-    with pytest.raises(ValueError, match="financebench_id_99903"):
+    with pytest.raises(ValueError) as info:
         check_prompt_hashes(runs)
+    message = str(info.value)
+    for name in ("financebench_id_99903", "haiku-1"):
+        assert name in message, f"{name} is not named: {message}"
 
 
 # --- T16.2 -------------------------------------------------------------------------------
@@ -171,6 +175,11 @@ def write(path: Path, text: str) -> None:
 
 def json_lines(items: list[dict]) -> str:
     return "".join(json.dumps(item) + "\n" for item in items)
+
+
+def fake_now() -> datetime:
+    """The fake now of TESTING's "No waiting": a fixed, timezone-aware UTC time."""
+    return datetime(2026, 12, 15, 11, 0, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -303,12 +312,12 @@ def test_t16_2_collect_checks_then_writes(tmp_path, monkeypatch, isolated_git):
     answers = repo / "results" / "answers" / "dev"
 
     with pytest.raises(ValueError, match="nemotron-off"):
-        collect("dev", "nemotron-off", repo)
+        collect("dev", "nemotron-off", repo, now=fake_now)
     assert not answers.exists() or not any(answers.iterdir())
 
     meta["packet_sha256"] = sha256_bytes(packet_path.read_bytes())
     write(run_dir / "meta.json", json.dumps(meta, indent=2) + "\n")
-    collect("dev", "nemotron-off", repo)
+    collect("dev", "nemotron-off", repo, now=fake_now)
 
     rows = [json.loads(line) for line in (answers / "nemotron-off.jsonl").read_text().splitlines()]
     assert [row["id"] for row in rows] == list(COMPLETIONS)
