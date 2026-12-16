@@ -1,7 +1,14 @@
-"""TESTING 11: the grader requests, the grading order and grading (SPEC 11.1, 15, 16, 23.1).
+"""TESTING 11: the grader requests, the grading order and grading (SPEC 11.1, 14, 15, 16,
+21, 23.1).
 
 The Claude client is a fake that records its calls (TESTING, harness). Its objects are
-`types.SimpleNamespace` with the SDK's attribute names (T11.3). Every text is synthetic.
+`types.SimpleNamespace` with the SDK's attribute names (T11.3). Every function under test
+gets a fake `sleep`, a fixed `now` and a fixed `rand` (TESTING, "No waiting").
+
+T11.13 and T11.14 run `filings.grade.main` in temporary git repositories made with the
+local git command under tmp_path, with no global or system git configuration; nothing is
+fetched or pushed. Every question, answer and grade in them is made up for the test, in the
+formats of SPEC 1, 16 and 21.
 """
 
 from __future__ import annotations
@@ -9,26 +16,40 @@ from __future__ import annotations
 import ast
 import asyncio
 import copy
+import fcntl
+import hashlib
 import json
+import os
 import random
+import shutil
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 
-from testsupport import expect_error, spec_block
+import pydantic
+import pytest
+from testsupport import ROOT, exit_status, spec_block
 
+import filings.grade
 from filings.budget import Budget, request_bound_usd
 from filings.claude import GRADE_SCHEMA, grader_request
 from filings.grade import Grade, grade_all, grade_live, grading_groups, grading_order, parse_grade
+from filings.prompt import render_grader_prompt
 
 GRADER_MODEL = "claude-opus-5-5"
 VALID_GRADE = '{"label": "correct", "reason": "ok"}'
 SCHEMA_FAIL = '{"label": "maybe", "reason": "no"}'
 
-# SPEC 1: claude-opus-5-5 at $4 input and $20 output per million tokens; the Message
-# Batches API at 50 % of every price.
-OPUS_BATCH_INPUT = 2.0 / 1e6
-OPUS_BATCH_OUTPUT = 10.0 / 1e6
-# Usage input 1,000 and output 100 at the batch price: 0.002 + 0.001 (T11.12).
+# Usage input 1,000 and output 100 at the batch price of claude-opus-5-5 (SPEC 1: $4 and
+# $20 per million tokens, the Message Batches API at 50 %): 1,000 × $2 + 100 × $10 per
+# million (T11.3).
 SETTLED_BATCH_USD = 0.003
+
+# A fake now: a timezone-aware datetime in UTC (TESTING, "No waiting"), and the form in
+# which a file records it (SPEC 23). T11.13 fixes it at 2026-12-20T10:00:00Z.
+NOW = datetime(2026, 12, 20, 10, 0, 0, tzinfo=UTC)
+NOW_UTC = "2026-12-20T10:00:00Z"
 
 # The four keys of T11.10 and T11.12, and their grading order: group 1 of T11.9.
 FOUR_KEYS = [
@@ -44,6 +65,61 @@ FOUR_IN_GRADING_ORDER = [
     ("single", "nemotron-off", "q1"),
 ]
 
+# SPEC 16: the keys of a grade row, of an answer row, of every meta (its first table) and
+# of the grade command's meta. SPEC 15: the keys of a ledger line.
+GRADE_ROW_KEYS = {
+    "setting",
+    "run",
+    "id",
+    "custom_id",
+    "label",
+    "reason",
+    "attempts",
+    "failures",
+    "input_tokens",
+    "output_tokens",
+    "usd",
+}
+ANSWER_ROW_KEYS = {
+    "id",
+    "prompt_sha256",
+    "status",
+    "reason",
+    "attempts",
+    "visible_answer",
+    "final_answer",
+    "citations",
+    "bad_citations",
+    "declined",
+    "flags",
+    "stop_reason",
+    "refusal_category",
+    "model",
+    "response_id",
+    "input_tokens",
+    "output_tokens",
+    "cache_write_5m",
+    "cache_write_1h",
+    "cache_read",
+    "ttfa",
+    "total",
+    "cost_usd",
+}
+META_KEYS = {
+    "command",
+    "freeze_commit",
+    "head",
+    "freeze_sha256",
+    "amendments",
+    "started_utc",
+    "ended_utc",
+    "python",
+    "packages",
+    "machine",
+}
+GRADE_META_KEYS = META_KEYS | {"budget_usd", "ledger_total_start", "budget_stopped"}
+LEDGER_KEYS = {"time", "command", "key", "kind", "usd"}
+
 
 def spec_grade_schema() -> dict:
     """GRADE_SCHEMA as SPEC 11.1 writes it (its second Python block)."""
@@ -57,8 +133,8 @@ def cid(key: tuple[str, str, str]) -> str:
     return "__".join(key)
 
 
-def read_ledger(path) -> list[dict]:
-    """The lines of a ledger in the format of SPEC 15."""
+def read_jsonl(path: Path) -> list[dict]:
+    """The lines of a JSON Lines file: a ledger (SPEC 15), a batch log or grade rows."""
     if not path.exists():
         return []
     text = path.read_text(encoding="utf-8")
@@ -69,21 +145,23 @@ def lines_of(ledger: list[dict], key: str, kind: str) -> list[dict]:
     return [line for line in ledger if line["key"] == key and line["kind"] == kind]
 
 
-def batch_bound_near(params: dict) -> float:
-    """The bound of SPEC 15 at the batch price, with the request's bytes counted as
-    `json.dumps(params)`. SPEC does not fix how the request bytes are serialized, so
-    the tests compare reservations with it within 0.001 USD (500 bytes)."""
-    request_bytes = len(json.dumps(params).encode("utf-8"))
-    return (request_bytes + 100) * OPUS_BATCH_INPUT + params["max_tokens"] * OPUS_BATCH_OUTPUT
+def fixed_now(moment: datetime = NOW):
+    """A fake now that always returns `moment`."""
+
+    def now() -> datetime:
+        return moment
+
+    return now
 
 
-class FakeClock:
-    def __init__(self) -> None:
-        self.t = 0.0
+def request_bytes(params: dict) -> int:
+    """SPEC 15: the request bytes, with the default settings of json.dumps."""
+    return len(json.dumps(params).encode("utf-8"))
 
-    def __call__(self) -> float:
-        self.t += 1.0
-        return self.t
+
+def batch_bound(params: dict) -> float:
+    """The bound of a grade at the batch price, as T11.3 writes it (SPEC 15)."""
+    return request_bound_usd(GRADER_MODEL, request_bytes(params), 8192, batch=True)
 
 
 def grade_message(
@@ -126,14 +204,16 @@ def expired() -> SimpleNamespace:
 class FakeBatches:
     """messages.batches of T11.3: create, retrieve and results.
 
-    `script[custom_id]` gives the result of each batch that the custom_id is sent in,
-    in order. Every call goes into `events`, with a copy of the ledger at each create.
+    `script[custom_id]` gives the result of each batch that the custom_id is sent in, in
+    order; a custom_id that the script does not name gets `succeeded()` with a valid grade
+    and usage 1,000 and 100, every time. Every call goes into `events`, with a copy of the
+    ledger at each create; `batches` keeps the requests of each batch, in creation order.
     """
 
-    def __init__(self, script: dict[str, list], ledger, events: list) -> None:
-        self.script = script
-        self.ledger = ledger
+    def __init__(self, events: list, ledger: Path, script: dict[str, list] | None = None):
         self.events = events
+        self.ledger = ledger
+        self.script = script or {}
         self.sent: dict[str, int] = {}
         self.batches: dict[str, list[dict]] = {}
         self.entries: dict[str, list] = {}
@@ -144,17 +224,16 @@ class FakeBatches:
         requests = copy.deepcopy(list(requests))
         entries = []
         for request in requests:
-            n = self.sent.get(request["custom_id"], 0)
-            self.sent[request["custom_id"]] = n + 1
-            entries.append(
-                SimpleNamespace(
-                    custom_id=request["custom_id"], result=self.script[request["custom_id"]][n]
-                )
-            )
+            custom_id = request["custom_id"]
+            n = self.sent.get(custom_id, 0)
+            self.sent[custom_id] = n + 1
+            script = self.script.get(custom_id)
+            result = succeeded() if script is None else script[n]
+            entries.append(SimpleNamespace(custom_id=custom_id, result=result))
         self.batches[batch_id] = requests
         self.entries[batch_id] = entries
         self.events.append(
-            ("create", batch_id, [r["custom_id"] for r in requests], read_ledger(self.ledger))
+            ("create", batch_id, [r["custom_id"] for r in requests], read_jsonl(self.ledger))
         )
         return SimpleNamespace(id=batch_id, processing_status="in_progress")
 
@@ -170,8 +249,10 @@ class FakeBatches:
         yield from self.entries[batch_id]
 
 
-def fake_batch_client(script: dict[str, list], ledger, events: list) -> SimpleNamespace:
-    return SimpleNamespace(messages=SimpleNamespace(batches=FakeBatches(script, ledger, events)))
+def fake_batch_client(
+    events: list, ledger: Path, script: dict[str, list] | None = None
+) -> SimpleNamespace:
+    return SimpleNamespace(messages=SimpleNamespace(batches=FakeBatches(events, ledger, script)))
 
 
 def recording_sleep(events: list):
@@ -209,13 +290,18 @@ def test_t11_2_parse_grade_accepts_a_valid_grade():
     assert parse_grade('{"label": "correct", "reason": "ok"}') == Grade("correct", "ok")
 
 
-def test_t11_2_parse_grade_rejects_what_fails_the_schema():
-    for text in (
+@pytest.mark.parametrize(
+    "text",
+    [
         '{"label": "maybe", "reason": ""}',
         '{"label": "correct"}',
         '{"label": "correct", "reason": "ok", "extra": "x"}',
-    ):
-        expect_error(parse_grade, text)
+        "not json",
+    ],
+)
+def test_t11_2_parse_grade_rejects_what_fails_the_schema(text):
+    with pytest.raises(pydantic.ValidationError):
+        parse_grade(text)
 
 
 # --- T11.4, T11.9: order and groups ------------------------------------------------------
@@ -253,14 +339,16 @@ def test_t11_9_grading_groups():
 
 def test_t11_3_grading_through_the_fake_batch_client(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # anything written to a relative path stays here
-    ledger = tmp_path / "spend.jsonl"
-    ledger.write_text("", encoding="utf-8")
+    ledger = tmp_path / "spend.jsonl"  # missing until its first line (SPEC 15)
+    batch_log = tmp_path / "grades" / "batches.jsonl"
     runs = {"a": "nemotron-off", "b": "nemotron-off", "c": "nemotron-off"}
     runs |= {"d": "haiku-1", "e": "haiku-1", "f": "haiku-1"}
     keys = {q: ("single", run, q) for q, run in runs.items()}  # group 1
     keys["g"] = ("shared", "haiku", "g")  # group 2 (SPEC 11.1, step 2)
     prompts = {q: f"Grader prompt {q}." for q in keys}
     requests = {keys[q]: grader_request(prompts[q]) for q in keys}
+    for params in requests.values():
+        assert request_bytes(params) == 432  # TESTING's premise
     ids = {q: cid(keys[q]) for q in keys}
     script = {
         ids["a"]: [succeeded()],
@@ -272,30 +360,32 @@ def test_t11_3_grading_through_the_fake_batch_client(tmp_path, monkeypatch):
         ids["g"]: [succeeded()],
     }
     events: list = []
-    client = fake_batch_client(script, ledger, events)
-    budget = Budget(limit_usd=10, ledger=ledger)
+    client = fake_batch_client(events, ledger, script)
+    budget = Budget(limit_usd=10, ledger=ledger, now=fixed_now())
 
     results = grade_all(
         client,
         requests,
         budget,
+        now=fixed_now(),
         sleep=recording_sleep(events),
-        clock=FakeClock(),
         rand=lambda: 0.5,
+        batch_log=batch_log,
     )
 
-    # The outcomes; failures as the grade rows of SPEC 16 name them.
+    # The outcomes; failures as the grade rows of SPEC 16 name them; usage summed over the
+    # attempts, 0 for an attempt that reported none (SPEC 23.1).
     expected = {
-        "a": ("correct", 1, []),
-        "b": ("correct", 2, ["refusal"]),
-        "c": ("ungraded", 2, ["schema", "schema"]),
-        "d": ("correct", 2, ["max_tokens"]),
-        "e": ("ungraded", 2, ["errored", "expired"]),
-        "f": ("correct", 2, ["model_mismatch"]),
-        "g": ("correct", 1, []),
+        "a": ("correct", 1, [], (1000, 100)),
+        "b": ("correct", 2, ["refusal"], (2000, 200)),
+        "c": ("ungraded", 2, ["schema", "schema"], (2000, 200)),
+        "d": ("correct", 2, ["max_tokens"], (2000, 200)),
+        "e": ("ungraded", 2, ["errored", "expired"], (0, 0)),
+        "f": ("correct", 2, ["model_mismatch"], (2000, 200)),
+        "g": ("correct", 1, [], (1000, 100)),
     }
     assert set(results) == set(keys.values())
-    for q, (label, attempts, failures) in expected.items():
+    for q, (label, attempts, failures, tokens) in expected.items():
         result = results[keys[q]]
         assert result.key == keys[q]
         assert (result.label, result.attempts, list(result.failures)) == (
@@ -303,8 +393,8 @@ def test_t11_3_grading_through_the_fake_batch_client(tmp_path, monkeypatch):
             attempts,
             failures,
         ), q
-        if label == "correct":
-            assert result.reason == "ok", q
+        assert (result.usage.input_tokens, result.usage.output_tokens) == tokens, q
+        assert result.reason == ("ok" if label == "correct" else None), q
 
     # One batch of a to f, then the retry batch of b to f, then group 2's batch.
     made = creates(events)
@@ -324,22 +414,24 @@ def test_t11_3_grading_through_the_fake_batch_client(tmp_path, monkeypatch):
             assert request["params"] == requests[keys[q]]
             assert request["params"] == grader_request(prompts[q])
 
-    # Before each create: a reservation at the batch price for each request, #1 in a
-    # first batch and #2 in the retry batch.
+    # Before each create: a reservation for each request, #1 in a first batch and #2 in the
+    # retry batch, of exactly the bound at the batch price (tolerance 1e-12), 0.082984.
     for event, attempt in ((first, 1), (retry, 2), (group2, 1)):
         snapshot = event[3]
         for custom_id in event[2]:
             reserved = lines_of(snapshot, f"{custom_id}#{attempt}", "reserve")
             assert len(reserved) == 1, (custom_id, attempt)
             params = requests[keys[by_id[custom_id]]]
-            assert abs(reserved[0]["usd"] - batch_bound_near(params)) <= 0.001
+            assert abs(reserved[0]["usd"] - batch_bound(params)) <= 1e-12, custom_id
+            assert abs(reserved[0]["usd"] - 0.082984) <= 1e-12, custom_id
 
-    # Each attempt is reserved once and settled once from its result.
-    final = read_ledger(ledger)
+    # Each attempt is reserved once and settled once from its result: at 0.003 for every
+    # succeeded result, f's first included (SPEC 12.6), and at 0 for errored and expired.
+    final = read_jsonl(ledger)
     attempts = [f"{ids[q]}#1" for q in "abcdefg"] + [f"{ids[q]}#2" for q in "bcdef"]
     assert sorted(line["key"] for line in final if line["kind"] == "reserve") == sorted(attempts)
     assert sorted(line["key"] for line in final if line["kind"] == "settle") == sorted(attempts)
-    settled_from_usage = [f"{ids[q]}#1" for q in "abcdg"] + [f"{ids[q]}#2" for q in "bcdf"]
+    settled_from_usage = [f"{ids[q]}#1" for q in "abcdfg"] + [f"{ids[q]}#2" for q in "bcdf"]
     for key in settled_from_usage:
         assert abs(lines_of(final, key, "settle")[0]["usd"] - SETTLED_BATCH_USD) <= 1e-12, key
     for key in (f"{ids['e']}#1", f"{ids['e']}#2"):  # errored, then expired
@@ -354,6 +446,13 @@ def test_t11_3_grading_through_the_fake_batch_client(tmp_path, monkeypatch):
     # Group 2 starts only after group 1's retry batch has ended.
     assert events.index(("retrieve", retry[1], "ended")) < i_group2
 
+    # The batch log (SPEC 11.1, step 3): one line per batch once it has ended, the custom
+    # ids in the order sent, the times from the fake now.
+    assert read_jsonl(batch_log) == [
+        {"batch_id": event[1], "custom_ids": event[2], "created_utc": NOW_UTC, "ended_utc": NOW_UTC}
+        for event in (first, retry, group2)
+    ]
+
 
 # --- T11.10, T11.12: batches and the budget ---------------------------------------------
 
@@ -362,29 +461,33 @@ def four_requests() -> dict:
     return {key: grader_request("G") for key in FOUR_KEYS}
 
 
-def one_bound() -> float:
+def g_bound() -> float:
+    """b of T11.10 and T11.12: grader_request("G") is 417 bytes, its bound 0.082954."""
     params = grader_request("G")
-    request_bytes = len(json.dumps(params).encode("utf-8"))
-    return request_bound_usd(GRADER_MODEL, request_bytes, params["max_tokens"], batch=True)
+    assert request_bytes(params) == 417
+    bound = batch_bound(params)
+    assert abs(bound - 0.082954) <= 1e-12
+    return bound
 
 
 def test_t11_10_a_batch_waits_for_the_one_in_flight(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     ledger = tmp_path / "spend.jsonl"
-    ledger.write_text("", encoding="utf-8")
-    bound = one_bound()
+    limit = 1.5 * (2 * g_bound())
+    assert abs(limit - 0.248862) <= 1e-12
     events: list = []
-    client = fake_batch_client({cid(k): [succeeded()] for k in FOUR_KEYS}, ledger, events)
-    budget = Budget(limit_usd=1.5 * (2 * bound), ledger=ledger)
+    client = fake_batch_client(events, ledger)
+    budget = Budget(limit_usd=limit, ledger=ledger, now=fixed_now())
 
     results = grade_all(
         client,
         four_requests(),
         budget,
+        now=fixed_now(),
         sleep=recording_sleep(events),
-        clock=FakeClock(),
         rand=lambda: 0.5,
         batch_size=2,
+        batch_log=tmp_path / "batches.jsonl",
     )
 
     made = creates(events)
@@ -404,45 +507,44 @@ def test_t11_10_a_batch_waits_for_the_one_in_flight(tmp_path, monkeypatch):
 def test_t11_10_a_limit_below_one_request(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     ledger = tmp_path / "spend.jsonl"
-    ledger.write_text("", encoding="utf-8")
-    bound = one_bound()
     events: list = []
-    client = fake_batch_client({cid(k): [succeeded()] for k in FOUR_KEYS}, ledger, events)
-    budget = Budget(limit_usd=0.5 * bound, ledger=ledger)
+    client = fake_batch_client(events, ledger)
+    budget = Budget(limit_usd=0.5 * g_bound(), ledger=ledger, now=fixed_now())
 
     results = grade_all(
         client,
         four_requests(),
         budget,
+        now=fixed_now(),
         sleep=recording_sleep(events),
-        clock=FakeClock(),
         rand=lambda: 0.5,
         batch_size=2,
+        batch_log=tmp_path / "batches.jsonl",
     )
 
     assert creates(events) == []
     assert set(results) == set(FOUR_KEYS)
     for key in FOUR_KEYS:
         assert (results[key].label, list(results[key].failures)) == ("ungraded", ["budget"])
+        assert results[key].attempts == 0  # never sent (SPEC 16)
 
 
 def test_t11_12_a_batch_that_does_not_fit_shrinks(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     ledger = tmp_path / "spend.jsonl"
-    ledger.write_text("", encoding="utf-8")
-    bound = one_bound()
     events: list = []
-    client = fake_batch_client({cid(k): [succeeded()] for k in FOUR_KEYS}, ledger, events)
-    budget = Budget(limit_usd=1.5 * bound, ledger=ledger)
+    client = fake_batch_client(events, ledger)
+    budget = Budget(limit_usd=1.5 * g_bound(), ledger=ledger, now=fixed_now())
 
     results = grade_all(
         client,
         four_requests(),
         budget,
+        now=fixed_now(),
         sleep=recording_sleep(events),
-        clock=FakeClock(),
         rand=lambda: 0.5,
         batch_size=2,
+        batch_log=tmp_path / "batches.jsonl",
     )
 
     made = creates(events)
@@ -499,19 +601,18 @@ class FakeLiveStream:
 def test_t11_11_grade_live(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     ledger = tmp_path / "spend.jsonl"
-    ledger.write_text("", encoding="utf-8")
     keys = [("single", "nemotron-off" if i % 2 else "haiku-1", f"q{i}") for i in range(10)]
     requests = {key: grader_request(f"Grader prompt {key[2]}.", 32768) for key in keys}
     messages = FakeLiveMessages()
     client = SimpleNamespace(messages=messages)
-    budget = Budget(limit_usd=20, ledger=ledger)
+    budget = Budget(limit_usd=20, ledger=ledger, now=fixed_now())
     sleeps: list[float] = []
 
     async def sleep(seconds: float) -> None:
         sleeps.append(seconds)
 
     results = asyncio.run(
-        grade_live(client, requests, budget, clock=FakeClock(), sleep=sleep, rand=lambda: 0.5)
+        grade_live(client, requests, budget, now=fixed_now(), sleep=sleep, rand=lambda: 0.5)
     )
 
     assert messages.create_calls == []
@@ -523,7 +624,586 @@ def test_t11_11_grade_live(tmp_path, monkeypatch):
     assert set(results) == set(keys)
     for key in keys:
         assert (results[key].label, list(results[key].failures)) == ("correct", [])
-    final = read_ledger(ledger)
+    final = read_jsonl(ledger)
     expected = sorted(f"{cid(key)}#1" for key in keys)
     assert sorted(line["key"] for line in final if line["kind"] == "reserve") == expected
     assert sorted(line["key"] for line in final if line["kind"] == "settle") == expected
+
+
+# --- T11.13, T11.14: the command, in temporary git repositories --------------------------
+
+GIT_ENV = {
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_AUTHOR_NAME": "test",
+    "GIT_AUTHOR_EMAIL": "test@example.com",
+    "GIT_COMMITTER_NAME": "test",
+    "GIT_COMMITTER_EMAIL": "test@example.com",
+}
+GIT_UNSET = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+
+DATASET_REL = "data/financebench/financebench_merged.jsonl"  # [sources].dataset_file
+
+# SPEC 14: the ten files of mac_files.
+MAC_FILES = (
+    "config/eval.toml",
+    "dev/questions.jsonl",
+    "pins/bge-base-en-v1.5.sha256",
+    "pins/dev.sha256",
+    "pins/financebench.sha256",
+    "pins/nemotron-nano-9b-v2-fp8.sha256",
+    "prompts/answer.txt",
+    "prompts/grader.txt",
+    "pyproject.toml",
+    "uv.lock",
+)
+
+
+@pytest.fixture
+def isolated_git(monkeypatch):
+    """The git commands of the test and of the code under test see no global or system
+    git configuration."""
+    for name, value in GIT_ENV.items():
+        monkeypatch.setenv(name, value)
+    for name in GIT_UNSET:
+        monkeypatch.delenv(name, raising=False)
+
+
+def git(repo: Path, *args: str) -> str:
+    env = {k: v for k, v in os.environ.items() if k not in GIT_UNSET} | GIT_ENV
+    done = subprocess.run(
+        ["git", *args], cwd=repo, env=env, capture_output=True, text=True, check=False
+    )
+    if done.returncode != 0:
+        raise AssertionError(f"git {' '.join(args)} failed: {done.stderr}")
+    return done.stdout
+
+
+def commit_all(repo: Path, message: str) -> str:
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", message)
+    return git(repo, "rev-parse", "HEAD").strip()
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def jsonl(rows: list[dict]) -> str:
+    return "".join(json.dumps(row) + "\n" for row in rows)
+
+
+def files_under(root: Path) -> set[str]:
+    """The files under root, as paths relative to it."""
+    if not root.exists():
+        return set()
+    return {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
+
+
+def tree_state(root: Path) -> dict[str, tuple]:
+    """Every folder and file under root, each file with its mode, size, modification time
+    and SHA-256 (None for a file the test may not read, such as the mode-000 dataset)."""
+    state: dict[str, tuple] = {}
+    for path in sorted(root.rglob("*")):
+        rel = path.relative_to(root).as_posix()
+        status = path.lstat()
+        if path.is_dir():
+            state[rel + "/"] = (status.st_mode,)
+            continue
+        try:
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        except PermissionError:
+            digest = None
+        state[rel] = (status.st_mode, status.st_size, status.st_mtime_ns, digest)
+    return state
+
+
+def created(client) -> list[tuple[str, list[dict]]]:
+    """The batches the fake client created, in order: (batch_id, requests)."""
+    return list(client.messages.batches.batches.items())
+
+
+def financebench_rows() -> list[dict]:
+    """Two questions in the row format of SPEC 1: SPEC 1's synthetic row, and a second one
+    made up in the same form, with a justification."""
+    first = json.loads(spec_block("1", "json"))
+    second = copy.deepcopy(first) | {
+        "financebench_id": "financebench_id_99902",
+        "question_type": "domain-relevant",
+        "question": "Which product line does Acme name as its largest?",
+        "answer": "Widgets",
+        "justification": "The segment note names widgets as the largest product line.",
+        "evidence": [
+            {
+                "evidence_text": "Widgets are our largest product line.",
+                "doc_name": "ACME_2022_10K",
+                "evidence_page_num": 7,
+                "evidence_text_full_page": "Widgets are our largest product line. Gadgets follow.",
+            }
+        ],
+    }
+    return [first, second]
+
+
+def answered_row(qid: str, visible: str, *, claude: bool) -> dict:
+    """An answered row in the format of SPEC 16, made up: a Claude row or a vLLM row."""
+    row = {
+        "id": qid,
+        "prompt_sha256": hashlib.sha256(f"A synthetic prompt for {qid}.".encode()).hexdigest(),
+        "status": "answered",
+        "reason": None,
+        "attempts": 1,
+        "visible_answer": visible,
+        "final_answer": visible.rpartition("Final answer:")[2].strip(),
+        "citations": [],
+        "bad_citations": 0,
+        "declined": False,
+        "flags": [],
+        "stop_reason": "end_turn" if claude else "stop",
+        "refusal_category": None,
+        "model": "claude-haiku-5-5" if claude else "nemotron-fp8",
+        "response_id": f"msg_synthetic_{qid}" if claude else None,
+        "input_tokens": 5000,
+        "output_tokens": 300,
+        "cache_write_5m": 0,
+        "cache_write_1h": 0,
+        "cache_read": 0,
+        "ttfa": 1.25,
+        "total": 2.5,
+        "cost_usd": 0.00065 if claude else None,  # 5,000 × $0.10 + 300 × $0.50 per million
+    }
+    assert set(row) == ANSWER_ROW_KEYS
+    return row
+
+
+def error_row(qid: str) -> dict:
+    """A Claude row with the status error, in the format of SPEC 16, made up."""
+    row = {
+        "id": qid,
+        "prompt_sha256": hashlib.sha256(f"A synthetic prompt for {qid}.".encode()).hexdigest(),
+        "status": "error",
+        "reason": "APIStatusError 529",
+        "attempts": 6,
+        "visible_answer": None,
+        "final_answer": None,
+        "citations": [],
+        "bad_citations": 0,
+        "declined": False,
+        "flags": [],
+        "stop_reason": None,
+        "refusal_category": None,
+        "model": None,
+        "response_id": None,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_write_5m": 0,
+        "cache_write_1h": 0,
+        "cache_read": 0,
+        "ttfa": None,
+        "total": None,
+        "cost_usd": 0.0,
+    }
+    assert set(row) == ANSWER_ROW_KEYS
+    return row
+
+
+def assert_graded_row(row: dict, key: tuple[str, str, str]) -> None:
+    """A grade row of SPEC 16 for a valid grade on the first try, at usage 1,000 and 100."""
+    assert set(row) == GRADE_ROW_KEYS, key
+    assert {name: value for name, value in row.items() if name != "usd"} == {
+        "setting": key[0],
+        "run": key[1],
+        "id": key[2],
+        "custom_id": cid(key),
+        "label": "correct",
+        "reason": "ok",
+        "attempts": 1,
+        "failures": [],
+        "input_tokens": 1000,
+        "output_tokens": 100,
+    }, key
+    assert abs(row["usd"] - SETTLED_BATCH_USD) <= 1e-12, key
+
+
+def grader_params(question: str, answer: str, justification: str, visible: str) -> dict:
+    """SPEC 11.1: the params of a grade, with [grader].max_tokens 8192."""
+    return grader_request(render_grader_prompt(question, answer, justification, visible))
+
+
+# T11.13: three items of SPEC 21's form on APPLE_2022_10K, and the answers of haiku-1.
+DEV_VISIBLE = {
+    "dev-01": "The example table gives a total of 1,234 for 2022.\nFinal answer: $1,234 million",
+    "dev-02": "The note says the segment sells example widgets.\nFinal answer: example widgets",
+}
+
+
+def dev_items() -> list[dict]:
+    """SPEC 21's synthetic line, dev-01, and two more items made up in the same form."""
+    return [
+        json.loads(spec_block("21", "json", 1)),
+        {
+            "dev_id": "dev-02",
+            "doc_id": "APPLE_2022_10K",
+            "question": "What does the example note say that the segment sells?",
+            "answer": "Example widgets",
+            "evidence": [{"page": 4, "quote": "The segment sells example widgets."}],
+            "question_type": "domain-relevant",
+            "answer_kind": "words",
+        },
+        {
+            "dev_id": "dev-03",
+            "doc_id": "APPLE_2022_10K",
+            "question": "By how much did the example total grow from 2021 to 2022, in USD million?",
+            "answer": "$34",
+            "evidence": [{"page": 3, "quote": "Total 1,200"}, {"page": 3, "quote": "Total 1,234"}],
+            "question_type": "novel-generated",
+            "answer_kind": "number",
+        },
+    ]
+
+
+def make_dev_repo(path: Path) -> Path:
+    """The repository of T11.13: one commit, no config/freeze.json, no ledger, and the
+    handmade FinanceBench file with mode 000 (T14.9), under data/, which .gitignore leaves
+    out as the project's does. pyproject.toml is the project's own (SPEC 16, packages)."""
+    files = {
+        ".gitignore": "data/\n",
+        "config/eval.toml": spec_block("23.3", "toml"),
+        "prompts/grader.txt": spec_block("11.1", "text"),
+        "dev/documents.json": json.dumps([json.loads(spec_block("21", "json", 0))]) + "\n",
+        "dev/questions.jsonl": jsonl(dev_items()),
+        "results/answers/dev/haiku-1.jsonl": jsonl(
+            [
+                answered_row("dev-01", DEV_VISIBLE["dev-01"], claude=True),
+                answered_row("dev-02", DEV_VISIBLE["dev-02"], claude=True),
+                error_row("dev-03"),
+            ]
+        ),
+    }
+    for rel, text in files.items():
+        write(path / rel, text)
+    shutil.copyfile(ROOT / "pyproject.toml", path / "pyproject.toml")
+    git(path, "init", "-q", "-b", "main")
+    commit_all(path, "Add the synthetic repository")
+    dataset = path / DATASET_REL
+    write(dataset, jsonl(financebench_rows()))
+    dataset.chmod(0)
+    return path
+
+
+def test_t11_13_the_development_grading_through_main(tmp_path, monkeypatch, isolated_git):
+    """T11.13 (SPEC 11.1, 15, 16, 21, 23.1): --setting dev twice, then with --repeat too."""
+    repo = make_dev_repo(tmp_path / "repo")
+    monkeypatch.chdir(repo)
+    head = git(repo, "rev-parse", "HEAD").strip()
+    assert git(repo, "rev-list", "--count", "HEAD").strip() == "1"
+    assert not (repo / "config/freeze.json").exists()
+    ledger = repo / "results/spend.jsonl"
+    assert not ledger.exists()
+    with pytest.raises(PermissionError):  # mode 000: any open of the file raises
+        (repo / DATASET_REL).read_bytes()
+
+    events: list = []
+    client = fake_batch_client(events, ledger)
+    fakes = {
+        "client": client,
+        "now": fixed_now(),
+        "sleep": recording_sleep(events),
+        "rand": lambda: 0.5,
+    }
+    argv = ["--setting", "dev", "--budget-usd", "1"]
+
+    assert filings.grade.main(argv, **fakes) == 0
+
+    # One batch, of the two answered rows, in group 2's order, with SPEC 11.1's params.
+    ids = ["dev__haiku-1__dev-01", "dev__haiku-1__dev-02"]
+    order = [0, 1]
+    random.Random(20261215).shuffle(order)
+    assert order == [0, 1]  # TESTING's premise: dev-01, then dev-02
+    batches = created(client)
+    assert [[request["custom_id"] for request in sent] for _, sent in batches] == [ids]
+    items = {item["dev_id"]: item for item in dev_items()}
+    for request in batches[0][1]:
+        qid = request["custom_id"].rpartition("__")[2]
+        item = items[qid]
+        assert set(request) == {"custom_id", "params"}
+        assert request["params"] == grader_params(
+            item["question"], item["answer"], "", DEV_VISIBLE[qid]
+        )
+
+    grades = repo / "results/grades"
+    written = {"dev/grader.jsonl", "dev/grader-meta.json", "dev/batches.jsonl"}
+    assert files_under(grades) == written
+    rows = read_jsonl(grades / "dev/grader.jsonl")
+    keys = [("dev", "haiku-1", "dev-01"), ("dev", "haiku-1", "dev-02")]
+    assert [(row["setting"], row["run"], row["id"]) for row in rows] == keys
+    for row, key in zip(rows, keys, strict=True):
+        assert_graded_row(row, key)
+
+    meta = json.loads((grades / "dev/grader-meta.json").read_text(encoding="utf-8"))
+    assert set(meta) == GRADE_META_KEYS
+    assert meta["command"] == ["filings.grade", "--setting", "dev", "--budget-usd", "1"]
+    assert (meta["freeze_commit"], meta["freeze_sha256"], meta["amendments"]) == (None, None, [])
+    assert meta["head"] == head
+    assert (meta["started_utc"], meta["ended_utc"]) == (NOW_UTC, NOW_UTC)
+    assert meta["budget_usd"] == 1
+    assert meta["ledger_total_start"] == 0  # no ledger yet (SPEC 15)
+    assert meta["budget_stopped"] is False
+
+    assert read_jsonl(grades / "dev/batches.jsonl") == [
+        {"batch_id": batches[0][0], "custom_ids": ids, "created_utc": NOW_UTC, "ended_utc": NOW_UTC}
+    ]
+
+    lines = read_jsonl(ledger)
+    assert sorted((line["key"], line["kind"]) for line in lines) == sorted(
+        (f"{custom_id}#1", kind) for custom_id in ids for kind in ("reserve", "settle")
+    )
+    for line in lines:
+        assert set(line) == LEDGER_KEYS
+        assert (line["command"], line["time"]) == ("filings.grade", NOW_UTC)
+        if line["kind"] == "settle":
+            assert abs(line["usd"] - SETTLED_BATCH_USD) <= 1e-12
+
+    # The second development pass grades both rows again (SPEC 11.1, --setting dev).
+    assert filings.grade.main(argv, **fakes) == 0
+
+    assert [[request["custom_id"] for request in sent] for _, sent in created(client)] == [
+        ids,
+        ids,
+    ]
+    assert files_under(grades) == written
+    assert read_jsonl(grades / "dev/grader.jsonl") == rows
+    assert len(read_jsonl(grades / "dev/batches.jsonl")) == 2
+    lines = read_jsonl(ledger)
+    assert len(lines) == 8
+    for custom_id in ids:
+        for kind in ("reserve", "settle"):
+            assert len(lines_of(lines, f"{custom_id}#1", kind)) == 2, (custom_id, kind)
+
+    # --setting dev with --repeat: argparse refuses it before the lock, which the test
+    # holds, so that taking it would raise RuntimeError (SPEC 15) instead of exiting 2.
+    # The fakes are passed as before, so that nothing could reach the API.
+    lock = os.open(repo / "data/api.lock", os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        before = tree_state(repo)
+        status = exit_status(
+            lambda args: filings.grade.main(args, **fakes),
+            ["--setting", "dev", "--repeat", "--budget-usd", "1"],
+        )
+        after = tree_state(repo)
+    finally:
+        os.close(lock)
+    assert status == 2
+    assert after == before
+    assert len(created(client)) == 2
+
+
+# T11.14: the visible answers of the three runs, for the two questions.
+TEST_SET_VISIBLE = {
+    "nemotron-off": {
+        "financebench_id_99901": "Acme shipped 1,200 widgets in FY2022.\nFinal answer: 1,200",
+        "financebench_id_99902": "Final answer: widgets",
+    },
+    "haiku-1": {
+        "financebench_id_99901": "The filing gives 1,200 widgets shipped.\nFinal answer: 1,200",
+        "financebench_id_99902": "The segment note names widgets.\nFinal answer: Widgets",
+    },
+    "haiku-1-repeat": {
+        "financebench_id_99901": "Final answer: 1,200 widgets",
+        "financebench_id_99902": "Widgets lead the product lines.\nFinal answer: widgets",
+    },
+}
+
+
+def write_answers(repo: Path, run: str) -> None:
+    rows = [
+        answered_row(qid, visible, claude=run != "nemotron-off")
+        for qid, visible in TEST_SET_VISIBLE[run].items()
+    ]
+    write(repo / f"results/answers/single/{run}.jsonl", jsonl(rows))
+
+
+def make_frozen_repo(path: Path) -> tuple[Path, str]:
+    """The repository of T11.14, whose gate passes (SPEC 14, as in T14.2): the ten files of
+    mac_files, with config/eval.toml and prompts/grader.txt as SPEC gives them; the freeze
+    commit F, whose freeze.json pins the handmade dataset; then a commit with the answer
+    rows of nemotron-off and haiku-1, outside the frozen paths. The dataset is untracked,
+    under data/, which .gitignore leaves out as the project's does. Returns F."""
+    rows = financebench_rows()
+    dataset = path / DATASET_REL
+    write(dataset, jsonl(rows))
+    ids = [row["financebench_id"] for row in rows]
+    files = {
+        ".gitignore": "data/\n",
+        "config/eval.toml": spec_block("23.3", "toml"),
+        "dev/questions.jsonl": jsonl([json.loads(spec_block("21", "json", 1))]),
+        "pins/bge-base-en-v1.5.sha256": f"{'1' * 64}  models/bge-base-en-v1.5/onnx/model.onnx\n",
+        "pins/dev.sha256": f"{'2' * 64}  data/dev/pdfs/APPLE_2022_10K.pdf\n",
+        "pins/financebench.sha256": f"{sha256_file(dataset)}  {DATASET_REL}\n",
+        "pins/nemotron-nano-9b-v2-fp8.sha256": f"{'4' * 64}  config.json\n",
+        "prompts/answer.txt": "A synthetic answer prompt.\n",
+        "prompts/grader.txt": spec_block("11.1", "text"),
+        "uv.lock": "version = 1\n",
+        "docs/SPEC.md": "# A synthetic specification\n",
+        "LOG.md": "# A synthetic log\n",
+    }
+    for rel, text in files.items():
+        write(path / rel, text)
+    shutil.copyfile(ROOT / "pyproject.toml", path / "pyproject.toml")
+    git(path, "init", "-q", "-b", "main")
+    commit_all(path, "Add the synthetic repository")
+
+    freeze = {
+        "schema": "filings-rag-mcp/freeze/1",
+        "frozen_utc": "2027-01-04T15:00:00Z",
+        "dataset": {
+            "repo": "PatronusAI/financebench",
+            "revision": "e04404e3a97f69f79c14d42f24981a1c9c3bcd18",
+            "file": DATASET_REL,
+            "sha256": sha256_file(dataset),
+            "question_list_sha256": hashlib.sha256(
+                ("\n".join(ids) + "\n").encode("utf-8")
+            ).hexdigest(),
+        },
+        "pdfs": {
+            "repo": "patronus-ai/financebench",
+            "commit": "cc39aeb4afdf33909ee1412188bf89035950c2eb",
+        },
+        "embedding": {
+            "repo": "BAAI/bge-base-en-v1.5",
+            "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a",
+        },
+        "mac_files": {rel: sha256_file(path / rel) for rel in MAC_FILES},
+        "host": {
+            "model": {
+                "repo": "nvidia/NVIDIA-Nemotron-Nano-9B-v2-FP8",
+                "revision": "8bc5eece2eb5514c4bca7f2ec655b91eb554f4c0",
+                "dir": "~/work/models/nemotron-nano-9b-v2-fp8",
+                "pins": "pins/nemotron-nano-9b-v2-fp8.sha256",
+            },
+            "vllm": {
+                "version": "0.35.0",
+                "env": "~/work/llm-envs/vllm-0.35.0",
+                "pip_freeze_sha256": hashlib.sha256(b"vllm==0.35.0\n").hexdigest(),
+            },
+        },
+    }
+    write(path / "config/freeze.json", json.dumps(freeze, indent=2) + "\n")
+    write(path / "docs/amendments.json", "[]\n")
+    freeze_commit = commit_all(path, "Freeze")
+
+    for run in ("nemotron-off", "haiku-1"):
+        write_answers(path, run)
+    commit_all(path, "Add the synthetic answers")
+    return path, freeze_commit
+
+
+def test_t11_14_the_test_sets_grading_run_twice(tmp_path, monkeypatch, isolated_git):
+    """T11.14 (SPEC 11.1, 14, 16): the second run grades only the rows not yet graded."""
+    repo, freeze_commit = make_frozen_repo(tmp_path / "repo")
+    monkeypatch.chdir(repo)
+    head = git(repo, "rev-parse", "HEAD").strip()
+    freeze_sha256 = sha256_file(repo / "config/freeze.json")
+    questions = {row["financebench_id"]: row for row in financebench_rows()}
+    qids = sorted(questions)
+
+    def expected_params(key: tuple[str, str, str]) -> dict:
+        question = questions[key[2]]
+        return grader_params(
+            question["question"],
+            question["answer"],
+            question["justification"] or "",  # null is "" (SPEC 1)
+            TEST_SET_VISIBLE[key[1]][key[2]],
+        )
+
+    events: list = []
+    client = fake_batch_client(events, repo / "results/spend.jsonl")
+    argv = ["--budget-usd", "1"]
+    first_now = datetime(2027, 1, 20, 10, 0, 0, tzinfo=UTC)
+    second_now = datetime(2027, 1, 21, 10, 0, 0, tzinfo=UTC)
+
+    def run(moment: datetime) -> int:
+        return filings.grade.main(
+            argv,
+            client=client,
+            now=fixed_now(moment),
+            sleep=recording_sleep(events),
+            rand=lambda: 0.5,
+        )
+
+    assert run(first_now) == 0
+
+    # The four requests of nemotron-off and haiku-1, and their four rows, sorted.
+    first_keys = [("single", r, qid) for r in ("haiku-1", "nemotron-off") for qid in qids]
+    batches = created(client)
+    assert len(batches) == 1
+    assert sorted(request["custom_id"] for request in batches[0][1]) == [
+        cid(key) for key in first_keys
+    ]
+    by_id = {cid(key): key for key in first_keys}
+    for request in batches[0][1]:
+        assert request["params"] == expected_params(by_id[request["custom_id"]])
+    grades = repo / "results/grades"
+    first_rows = read_jsonl(grades / "grader.jsonl")
+    assert [(row["setting"], row["run"], row["id"]) for row in first_rows] == first_keys
+    for row, key in zip(first_rows, first_keys, strict=True):
+        assert_graded_row(row, key)
+    meta = json.loads((grades / "grader-meta.json").read_text(encoding="utf-8"))
+    assert meta["ledger_total_start"] == 0
+
+    # A repeat of haiku-1 is added; the second call sends its two requests only.
+    write_answers(repo, "haiku-1-repeat")
+    assert run(second_now) == 0
+
+    repeat_keys = [("single", "haiku-1-repeat", qid) for qid in qids]
+    batches = created(client)
+    assert len(batches) == 2
+    assert sorted(request["custom_id"] for request in batches[1][1]) == [
+        cid(key) for key in repeat_keys
+    ]
+    by_id = {cid(key): key for key in repeat_keys}
+    for request in batches[1][1]:
+        assert request["params"] == expected_params(by_id[request["custom_id"]])
+
+    rows = read_jsonl(grades / "grader.jsonl")
+    assert [(row["setting"], row["run"], row["id"]) for row in rows] == sorted(
+        first_keys + repeat_keys
+    )
+    assert [row for row in rows if row["run"] != "haiku-1-repeat"] == first_rows
+    for row in rows:
+        if row["run"] == "haiku-1-repeat":
+            assert_graded_row(row, (row["setting"], row["run"], row["id"]))
+
+    # grader-meta.json is the second call's.
+    meta = json.loads((grades / "grader-meta.json").read_text(encoding="utf-8"))
+    assert set(meta) == GRADE_META_KEYS
+    assert meta["command"] == ["filings.grade", "--budget-usd", "1"]
+    assert (meta["freeze_commit"], meta["head"]) == (freeze_commit, head)
+    assert (meta["freeze_sha256"], meta["amendments"]) == (freeze_sha256, [])
+    assert (meta["started_utc"], meta["ended_utc"]) == (
+        "2027-01-21T10:00:00Z",
+        "2027-01-21T10:00:00Z",
+    )
+    assert meta["budget_usd"] == 1
+    assert abs(meta["ledger_total_start"] - 0.012) <= 1e-12  # four settlements of $0.003
+    assert meta["budget_stopped"] is False
+
+    # One batch log line for each call's batch, and nothing under results/grades/dev/.
+    assert read_jsonl(grades / "batches.jsonl") == [
+        {
+            "batch_id": batch_id,
+            "custom_ids": [request["custom_id"] for request in sent],
+            "created_utc": moment,
+            "ended_utc": moment,
+        }
+        for (batch_id, sent), moment in zip(
+            batches, ("2027-01-20T10:00:00Z", "2027-01-21T10:00:00Z"), strict=True
+        )
+    ]
+    assert not (grades / "dev").exists()
