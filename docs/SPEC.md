@@ -1162,7 +1162,7 @@ The planning estimate below is not a result. Its assumptions are [X] until the d
 | Total | | $25 to $73; about $58 at 3,000 output tokens a grade |
 | Worst case: both main runs repeated and graded (section 13), 4,000 output tokens a grade | 300 more grades, 150 more Haiku answers | about $86 |
 
-**Budgets.** The `--budget-usd` of each command is at least the top of its estimate plus the bounds of the requests it may have in flight. The development runs take $15 for both passes, a Haiku run $1, Sonnet $8, and grading $70 until the amendment below. The $15 is one total for every command of the development runs, both passes together: each is given as `--budget-usd` 15 minus the ledger total at its start, which then holds only development spend, so that its limit is $15 of spend in all.
+**Budgets.** The `--budget-usd` of each command is at least the top of its estimate plus the bounds of the requests it may have in flight. The development runs take $15 for both passes, a Haiku run $1, Sonnet $8, and grading $70 until the amendment below. The $15 is one total for every command of the development runs, both passes together: each is given as `--budget-usd` 15 minus the ledger total at its start, which then holds only development spend, so that its limit is $15 of spend in all. Since the development commands share the $15, each may get less than the first sentence asks, and the development grading then sends smaller batches, by the shrink rule of section 11.1.
 
 After the development runs measure the tokens (PLAN M5), an amendment before the freeze sets two things, at the measured mean tokens and at the grader's price that M5 showed (the batch price, or the live price if the CHECK of section 11.1 fails):
 
