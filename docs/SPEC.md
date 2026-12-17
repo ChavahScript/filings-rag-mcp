@@ -838,7 +838,7 @@ With 8 requests in flight, the times include waiting inside the server (vLLM) or
 
 ### 12.5 Tokens
 
-The mean input and output tokens per request:
+The mean input and output tokens per request, each over the requests that succeeded (section 12.4) whose row gives that count:
 
 - **Claude:** `usage.input_tokens` and `usage.output_tokens`, thinking included.
 - **Nemotron:** `prompt_tokens` and `completion_tokens`, reasoning included.
