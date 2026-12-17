@@ -499,6 +499,101 @@ def test_t10_16_run_requests_model_mismatch(at_root):
     assert len(server.stream_calls) == 1
 
 
+# --- T10.21 ----------------------------------------------------------------------------
+
+
+def stream_without_done() -> list[bytes]:
+    """T10.21: the stream of T10.12 without its `data: [DONE]` line."""
+    lines = complete_stream()
+    assert lines.count(DONE) == 1
+    return [line for line in lines if line != DONE]
+
+
+def http_500():
+    """T10.21: in place of a stream, urllib.error.HTTPError 500, which the fake server's
+    open_stream then raises."""
+    raise urllib.error.HTTPError(
+        "http://127.0.0.1:8000/v1/chat/completions",
+        500,
+        "Internal Server Error",
+        email.message.Message(),
+        None,
+    )
+
+
+def backoff_warnings(caplog) -> list[str]:
+    """The messages of the WARNING records of the logger filings.backoff, in order."""
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "filings.backoff" and record.levelno == logging.WARNING
+    ]
+
+
+def _t10_21_run(server: FakeServer) -> tuple[dict, list[dict], list[float]]:
+    """run_requests with nemotron-off, one prompt of 5,000 tokens, a clock that always
+    returns 0.0, a sleep that records its arguments and rand returning 0.5 (T10.21)."""
+    run = run_config(load_eval(), "nemotron-off")
+    sleeps = Sleeps()
+    rows = run_requests(
+        [FIRST],
+        run,
+        get_json=server.get_json,
+        post_json=server.post_json,
+        open_stream=server.open_stream,
+        clock=lambda: 0.0,
+        now=fake_now,
+        sleep=sleeps,
+        rand=lambda: 0.5,
+    )
+    return run, rows, sleeps.delays
+
+
+def test_t10_21_a_stream_that_ends_before_done_is_retried(at_root, caplog):
+    """T10.21: a first stream that ends before `data: [DONE]` is a failed attempt, retried as
+    a network error (SPEC 10.1, 20); the later streams are complete."""
+    caplog.set_level(logging.DEBUG)
+    server = FakeServer({FIRST[1]: 5000})
+    server.streams = [stream_without_done, complete_stream]
+    _, rows, sleeps = _t10_21_run(server)
+    assert [row["id"] for row in rows] == [FIRST[0]]
+    assert rows[0]["status"] == "answered"
+    assert rows[0]["attempts"] == 2
+    assert len(server.stream_calls) == 2
+    assert sleeps == [0.5]
+    assert backoff_warnings(caplog) == ["retry 1 of 2: network error, waiting 0.50 s"]
+
+
+def test_t10_21_every_stream_ends_before_done(at_root):
+    """T10.21: every stream lacks `data: [DONE]`: error, ConnectionError, after the run's
+    max_attempts, 3 (SPEC 10.1, 16, 20)."""
+    server = FakeServer({FIRST[1]: 5000})
+    server.streams = [stream_without_done]
+    run, rows, sleeps = _t10_21_run(server)
+    assert run["max_attempts"] == 3
+    assert [row["id"] for row in rows] == [FIRST[0]]
+    assert rows[0]["status"] == "error"
+    assert rows[0]["reason"] == "ConnectionError"
+    assert rows[0]["attempts"] == run["max_attempts"]
+    assert len(server.stream_calls) == 3
+    assert sleeps == [0.5, 1.0]
+
+
+def test_t10_21_http_500_each_time(at_root):
+    """T10.21: open_stream raises HTTPError 500 each time: error, "HTTPError 500", after 3
+    attempts, with the same sleeps (SPEC 16, 20)."""
+    server = FakeServer({FIRST[1]: 5000})
+    server.streams = [http_500]
+    run, rows, sleeps = _t10_21_run(server)
+    assert run["max_attempts"] == 3
+    assert [row["id"] for row in rows] == [FIRST[0]]
+    assert rows[0]["status"] == "error"
+    assert rows[0]["reason"] == "HTTPError 500"
+    assert rows[0]["attempts"] == 3
+    assert len(server.stream_calls) == 3
+    assert sleeps == [0.5, 1.0]
+
+
 # --- T10.19 ----------------------------------------------------------------------------
 
 BASE_LINE = (
