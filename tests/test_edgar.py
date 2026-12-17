@@ -412,6 +412,30 @@ def test_t19_7_no_page_break_raises():
         split_html_pages("<html><body><p>One page only.</p></body></html>")
 
 
+BREAK = '<hr style="page-break-after: always"/>'
+
+# T19.7: the three more documents, each with the pages that split_html_pages gives.
+T19_7_DOCUMENTS = [
+    # The two no-break spaces are one run of \s, and so are the em space and the tab: each
+    # run becomes one space (SPEC 19, Text).
+    ("<p>A&nbsp;&nbsp;B&emsp;\tC</p>" + BREAK + "<p>D</p>", ["A B C", "D"]),
+    # A break inside a hidden element counts; the element's text is left out (SPEC 19).
+    ('<p>A</p><div style="display:none">hidden' + BREAK + "</div><p>B</p>", ["A", "B"]),
+    # Four breaks make five pages: the empty first, middle and last pages are kept.
+    (BREAK + "<p>A</p>" + BREAK + BREAK + "<p>B</p>" + BREAK, ["", "A", "", "B", ""]),
+]
+
+
+@pytest.mark.parametrize(
+    ("html", "pages"),
+    T19_7_DOCUMENTS,
+    ids=["runs-of-whitespace", "break-in-a-hidden-element", "empty-pages"],
+)
+def test_t19_7_three_more_documents(html, pages):
+    """T19.7: the three documents after the fixture (SPEC 19, Pages and Text; SPEC 3.2)."""
+    assert split_html_pages(html) == pages
+
+
 # --- T19.9 -------------------------------------------------------------------------------
 
 
