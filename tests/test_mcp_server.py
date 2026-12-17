@@ -362,6 +362,36 @@ def test_t8_8_citation_url_dev_and_edgar():
     assert mcp_server.citation_url("edgar", "D", 3, edgar) == edgar
 
 
+@pytest.mark.db
+def test_t8_8_citation_of_an_edgar_page():
+    """T8.8 (SPEC 4, 8, 19), on toy rows: the citation of get_page for a page of an EDGAR
+    document is the header of SPEC 4 followed by " (page of the HTML as split here)", and
+    the document's URL with no fragment; the embedder is not called."""
+    doc_id = "EDGAR_66740_000006674025000010"
+    with pgutil.toy_database() as dsn:
+        with psycopg.connect(dsn) as conn:
+            pgutil.add_document(
+                conn,
+                doc_id,
+                corpus="edgar",
+                company="3M",
+                form="Form 10-K",
+                source_url="https://www.sec.gov/Archives/x.htm",
+                pages=["Page one of the toy filing.", "Page two.", "Page three."],
+            )
+        embedder = Recorder()
+        mcp_server.configure(
+            mcp_server.Deps(connect=pgutil.read_only_connector(dsn), embedder=embedder)
+        )
+        result = _as_dict(mcp_server.get_page(doc_id, 3))
+    assert result["citation"] == {
+        "label": "3M, Form 10-K, EDGAR_66740_000006674025000010, page 3"
+        " (page of the HTML as split here)",
+        "url": "https://www.sec.gov/Archives/x.htm",
+    }
+    assert embedder.calls == []
+
+
 # --- T8.9 -------------------------------------------------------------------------------
 
 
