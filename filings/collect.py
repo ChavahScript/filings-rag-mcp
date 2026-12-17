@@ -191,6 +191,17 @@ def answer_row(host_row: dict, n_passages: int, reasoning: bool) -> dict:
     }
 
 
+def wall_seconds(host_rows: list[dict]) -> float | None:
+    """The span of SPEC 12.6 in clock seconds: the largest `t_end` of the lines of rows.jsonl
+    less their smallest `sent`, each over the lines where it is not null; None when no line
+    has a `sent` or none has a `t_end` (SPEC 16)."""
+    sent = [row["sent"] for row in host_rows if row["sent"] is not None]
+    ends = [row["t_end"] for row in host_rows if row["t_end"] is not None]
+    if not sent or not ends:
+        return None
+    return float(max(ends) - min(sent))
+
+
 def _hashes(rows: list[dict], name: str) -> dict[str, str]:
     """Question id → prompt SHA-256; ValueError, naming the run, for an id given twice."""
     hashes: dict[str, str] = {}
@@ -259,6 +270,7 @@ def collect(setting: str, run: str, repo: Path, *, now=utc_now) -> None:
         for side in ("before", "after")
     }
     collected_meta["gpu_samples"] = gpu_samples(gpu_rows, gpu_rel)
+    collected_meta["wall_seconds"] = wall_seconds(host_rows)
     command = ["filings.collect", "--setting", setting, "--run", run]
     collected_meta["collected"] = run_meta(command, info, started, now())
 
