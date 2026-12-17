@@ -511,8 +511,13 @@ def _correct(run: Run, indexes: list[int] | None = None) -> list[int]:
 
 
 def _in_use(runs: dict[tuple[str, str], Run], setting: str, name: str) -> Run | None:
-    """The run that the comparisons use: its repeat, when one exists (SPEC 13)."""
-    return runs.get((setting, name + REPEAT_SUFFIX)) or runs.get((setting, name))
+    """The run that the comparisons use (SPEC 13): its repeat once the repeat stands in,
+    that is once every answered row of the repeat has a grade in grader.jsonl; until then
+    the run itself, None when it is not made."""
+    repeat = runs.get((setting, name + REPEAT_SUFFIX))
+    if repeat is not None and repeat.graded:
+        return repeat
+    return runs.get((setting, name))
 
 
 def _numeric_agreement(numeric: list[dict], run: Run) -> tuple[int, int]:
@@ -673,7 +678,8 @@ def verdict_text(
 
 def main_comparison(runs: dict[tuple[str, str], Run], results: Results, cfg: dict) -> dict:
     """The object of comparison.json (SPEC 13, 18): `single/nemotron-off` minus
-    `single/haiku-1`, paired by question, with the repeat of a failed run in its place."""
+    `single/haiku-1`, paired by question, with the repeat of a failed run in its place once
+    the repeat stands in (SPEC 13)."""
     stats = cfg["stats"]
     null = _null_main_comparison(stats["margin_points"])
     run_a = _in_use(runs, MAIN_SETTING, MAIN_A)
