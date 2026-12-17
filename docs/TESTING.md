@@ -735,6 +735,140 @@ Times are taken where each engine runs: Nemotron's on the GPU host, Claude's fro
 | T17.3 | F with `grader_checks.blind_agreement` set to `{"value": 0.85, "ci95": [0.7389, 0.919], "agree": 51, "n": 60}`; then `render_results(None)` | B with its grader paragraph replaced by `The grader agrees with the numeric checker on 48 of 52 single-number answers (92.3 %). It agrees with the owner's blind labels on 51 of 60 items (85.0 %).`; then `No results yet.` |
 | T17.4 | `main(["--check", "README.md"])`, run from the repository root while `results/summary.json` does not exist | returns 0; the only line between the markers is `No results yet.` |
 | T17.5 | in a temporary folder, a copy of README and F saved as `summary.json`: `main(["--write", <copy>, "--summary", <summary.json>])`, then `--check` with the same arguments; then one digit of the block changed and `--check` again; then three copies of README with broken markers (no begin line; two begin lines; the end line before the begin line), each given to `--write` and to `--check` | `--write` returns 0, puts B and a newline between the marker lines, and leaves every byte outside them as it was; `--check` returns 0; after the change it returns 1 and the file is unchanged; for each broken copy both return 2 and the file is unchanged |
+| T17.6 | `filings.summary.main([])` end to end (SPEC 12, 13, 17, 23.1), run from a temporary repository whose gate passes, as in T11.14 (`monkeypatch.chdir`), with the fixture below; then from a copy of it whose `results/grades/numeric.jsonl` keeps only its 39 rows whose `label` and `grader_label` are both `correct` | returns 0 and writes `results/summary.json` with exactly the keys of SPEC 17 and the values below: fractions to 1e-12, the Tango bounds and the Newcombe d and bounds to 1e-9, kappa to 1e-15, and ints, strings, booleans and `null` exactly. `meta` has exactly the keys of SPEC 16's first table, with `command` `["filings.summary"]`, `freeze_commit` and `head` F, `freeze_sha256` the SHA-256 of `config/freeze.json` and `amendments` `[]`. The copy differs only in the values that its table lists |
+
+T17.6, the fixture, in a temporary repository built as T11.14's: the ten files of `mac_files`, with `config/eval.toml` as SPEC gives it, and a freeze commit F whose `config/freeze.json` pins the questions below; then the files below, outside the frozen paths. Nothing else is under `results/`: no retrieval file, no `blind-summary.json`, no `grader-repeat.jsonl` and no ledger. Question i is the one whose id is `financebench_id_9` followed by i in four digits, from `financebench_id_90001` to `financebench_id_90150`.
+
+- `data/financebench/financebench_merged.jsonl`: 150 rows in the row format of SPEC 1, question i on line i, with `company` `"Acme"`, `question` `"What is the synthetic figure of question <i>?"`, `answer` i × 1,000 written with a thousands comma (`"1,000"` … `"150,000"`), `justification`, `question_reasoning` and `domain_question_num` `null`, `dataset_subset_label` `"sample"`, `gics_sector` `"Industrials"`, `doc_period` 2022, and one evidence item, `{"evidence_text": "The figure is <answer>.", "doc_name": <its doc_name>, "evidence_page_num": i, "evidence_text_full_page": "The figure is <answer>. Nothing else."}`. Its `doc_type` is `10k` up to question 112, `10q` from 113 to 127, `8k` from 128 to 136 and `Earnings` from 137 to 150 (112, 15, 9 and 14 questions), with the `doc_name` `ACME_2022_10K`, `ACME_2022Q3_10Q`, `ACME_2022_8K` or `ACME_2022Q4_EARNINGS`, and the `doc_link` `https://example.com/` followed by the `doc_name` in lower case and `.pdf`. Its `question_type` is `domain-relevant` when i mod 3 is 1, `metrics-generated` when it is 2 and `novel-generated` when it is 0 (50 each).
+- `results/answers/single/nemotron-off.jsonl`, `haiku-1.jsonl` and `haiku-1-repeat.jsonl`: one row per question, in question order, with exactly the keys of SPEC 16's answer rows and the `prompt_sha256` of T11.14's rows, the SHA-256 of `"A synthetic prompt for <id>."`. The status and the grade of each question:
+  - `nemotron-off`: `error` for 7 and 88; `no_answer` for 124; `answered` and graded `ungraded` for 133; `answered` and `declined` for 1, 26, 51, 76, 101 and 126; every other question `answered`, and `correct` when i mod 5 is 2, 3 or 4, else `incorrect`.
+  - `haiku-1`, which fails (SPEC 13): `error` for 141 to 146, six rows; every other question `answered`, and `correct` when i mod 5 is not 0, else `incorrect`.
+  - `haiku-1-repeat`: `error` for 20; `refused` for 70; `no_answer` for 140; `answered` and `declined` for 10, 60 and 110; `answered` and `incorrect` for 12, 33, 54, 77, 98, 119, 132 and 144; every other question as in `haiku-1`.
+- `results/answers/single/nemotron-off-meta.json`: `wall_seconds` 2700.0. The summary reads no other key of it.
+- `data/runs/single/nemotron-off/rows.jsonl`, a decoy: the two lines `{"id": <question 1>, "sent": 100.0, "t_end": 1000.0}` and `{"id": <question 2>, "sent": 200.0, "t_end": 1900.0}`. Their span, 1,800 s, would give 2.6826666666666665 (T12.5); the summary reads no file under `data/runs/` (SPEC 12.6, 23.1).
+- `results/grades/grader.jsonl`: one row per `answered` row of the three runs, 438 rows (147 + 144 + 147), sorted by (setting, run, id), with exactly the keys of SPEC 16: `setting` `single`, the row's `run` and `id`, `custom_id` `single__<run>__<id>`, the grade above as `label`, `reason` `"A synthetic reason."`, 1 attempt, `failures` `[]`, tokens 1,000 and 100, and `usd` 0.003 (1,000 × $2 + 100 × $10 per million: Opus at the batch price). Question 133 of `nemotron-off` instead has `label` `ungraded`, `reason` `null`, 2 attempts, `failures` `["max_tokens", "max_tokens"]`, tokens 2,000 and 16,384, and `usd` 0.16784.
+- `results/grades/numeric.jsonl`: one row for each of the three runs and each question i = 2 + 7k, k from 0 to 19 (2, 9, 16, …, 135), 60 rows sorted by (setting, run, id), with exactly the keys of SPEC 16 and `setting` `single`. `grader_label` is the row's grade; `label`, the checker's, is the same, except for questions 2, 9, 23, 37 and 44 of `nemotron-off` (grader `correct`, checker `incorrect`) and 30 and 65 of `haiku-1-repeat` (grader `incorrect`, checker `correct`); `agree` is whether the two are equal; `candidate` is i × 1000.0 and `percent` false, both `null` for the declined row, question 51 of `nemotron-off`.
+
+The values of the answer rows that the summary reads, by kind. Every row also has `bad_citations` 0, `flags` `[]` (`["truncated"]` for Claude's `no_answer` row) and the three cache counts 0; a row that is not `answered` has `citations` `[]`, `declined` false, and `visible_answer` and `final_answer` `null`. The other keys take values that SPEC 16 allows; the summary does not read them.
+
+| Row | Values |
+|---|---|
+| `answered` | `citations` `[1]`, `declined` false, `final_answer` the question's answer and `visible_answer` `"Final answer: <answer>"`; when declined, `citations` `[]`, `declined` true, `final_answer` `"cannot be determined from the passages"` and `visible_answer` `"Final answer: cannot be determined from the passages"` |
+| `answered`, Claude | input and output tokens 5,000 and 800, `ttfa` 2.0, `total` 6.0, `cost_usd` 0.0009 (5,000 × $0.10 + 800 × $0.50 per million) |
+| `answered`, Nemotron | tokens 6,000 and 250, `ttfa` 0.5, `total` 3.0, `cost_usd` `null` |
+| `no_answer`, Claude | `stop_reason` `max_tokens`, tokens 5,000 and 16,384, `ttfa` `null`, `total` 60.0, `cost_usd` 0.008692 |
+| `no_answer`, Nemotron | tokens 6,000 and 250, `ttfa` `null`, `total` 3.0, `cost_usd` `null` |
+| `refused` | `stop_reason` `refusal`, `refusal_category` `"cyber"`, tokens 5,000 and 20, `ttfa` `null`, `total` 1.5, `cost_usd` 0.00051 |
+| `error`, Claude | `reason` `"OverloadedError 529"`, 6 attempts, tokens 0 and 0, `ttfa` and `total` `null`, `cost_usd` 0.0 |
+| `error`, Nemotron | `reason` `"HTTPError 500"`, 3 attempts; tokens, `ttfa`, `total` and `cost_usd` `null` |
+
+T17.6, the expected values. `schema` `"filings-rag-mcp/summary/1"`, `questions` 150, `retrieval` `{}`, `spend_usd` 0 (no ledger, T15.9). `runs` holds `nemotron-off`, `haiku-1` and `haiku-1-repeat`, in that order, each with `setting` `single` and the `label` of its run in `config/eval.toml`, `[runs.haiku-1]` for the repeat:
+
+| Key | `nemotron-off` | `haiku-1` | `haiku-1-repeat` |
+|---|---|---|---|
+| `status_counts`: `answered`, `refused`, `no_answer`, `error`, `not_run` | 147, 0, 1, 2, 0 | 144, 0, 0, 6, 0 | 147, 1, 1, 1, 0 |
+| `label_counts`: `correct`, `incorrect`, `declined`, `ungraded` | 86, 54, 6, 1 | 115, 29, 0, 0 | 112, 32, 3, 0 |
+| `accuracy`: `correct` of 150 | 86 | 115 | 112 |
+| `by_doc_type`: `correct` of 112, 15, 9 and 14 (`10k`, `10q`, `8k`, `Earnings`) | 65, 8, 4, 9 | 90, 12, 7, 6 | 85, 11, 6, 10 |
+| `by_question_type`: `correct` of 50 each (`domain-relevant`, `metrics-generated`, `novel-generated`) | 26, 30, 30 | 39, 38, 38 | 40, 37, 35 |
+| `declined_rate`, `refused_rate` | 0.04, 0.0 | 0.0, 0.0 | 0.02, 1/150 = 0.006666666666666667 |
+| `no_valid_citation` | `{"value": 0.0, "n": 141}` | `{"value": 0.0, "n": 144}` | `{"value": 0.0, "n": 144}` |
+| `latency_s`: TTFA p50 and p90, total p50 and p90, n | 0.5, 0.5, 3.0, 3.0, 147 | 2.0, 2.0, 6.0, 6.0, 144 | 2.0, 2.0, 6.0, 6.0, 147 |
+| `tokens_mean`: input, output | 6000.0, 250.0 | 5000.0, 800.0 | 5000.0, 134004/149 = 899.3557046979865 |
+| `cost_per_1000_usd`: `list`, `batch` | 4.024, `null` | 0.9, 0.45 | 70751/74500 = 0.9496778523489933, 0.47483892617449663 |
+
+In every run, `citation_correct` and `citation_correct_among_correct` are `{"value": null, "n": null}`, since there are no retrieval rows (SPEC 17). Each accuracy cell has `value` `correct` / n and, as `ci95`, its interval in the table below; `basis`, `latency_where` and `gpu_clocks` (in the Nemotron run only) are the strings of SPEC 17 and 18. The `list` of `nemotron-off` is `gpu_per_1000(2700, 150)` of T12.5, from `wall_seconds`, not from the decoy. The Claude figures are over the requests that succeeded (SPEC 12.4 to 12.6), not the `error` rows: `haiku-1-repeat`'s mean output is (147 × 800 + 20 + 16,384) / 149 tokens, and its `list` (147 × 0.0009 + 0.00051 + 0.008692) / 149 × 1,000.
+
+The Wilson intervals of the cells (tolerance 1e-12), each `wilson(k, n)` of T13.1 as a list:
+
+| k / n | Interval |
+|---|---|
+| 86 / 150 | [0.4933252687249978, 0.6496790954343509] |
+| 115 / 150 | [0.6928421847843321, 0.827173684886027] |
+| 112 / 150 | [0.6715059067359274, 0.8095087727091548] |
+| 65 / 112 | [0.48778518470055554, 0.6675995988065427] |
+| 90 / 112 | [0.7204588948082169, 0.8665502873297101] |
+| 85 / 112 | [0.6719789337053856, 0.8287053687063756] |
+| 8 / 15 | [0.30116980025498397, 0.7519046463426261] |
+| 12 / 15 | [0.5481455128483065, 0.9295245065301844] |
+| 11 / 15 | [0.4804956594401944, 0.8910254667430763] |
+| 4 / 9 | [0.1887785210976646, 0.733348706504507] |
+| 7 / 9 | [0.4525889691069889, 0.9367748928821533] |
+| 6 / 9 | [0.35420213558039626, 0.8794161816130891] |
+| 9 / 14 | [0.38764423103907397, 0.8365526824644587] |
+| 6 / 14 | [0.2138079890447412, 0.6740935542034925] |
+| 10 / 14 | [0.4535091567010682, 0.8827862135542308] |
+| 26 / 50 | [0.38511744890044614, 0.6520286471342195] |
+| 30 / 50 | [0.46181437747589366, 0.7239161026974346] |
+| 39 / 50 | [0.6475845041874633, 0.8724608402978559] |
+| 38 / 50 | [0.6258731624205708, 0.8570260860300827] |
+| 40 / 50 | [0.6696289406777459, 0.8875624998422389] |
+| 37 / 50 | [0.6044684273515116, 0.8412847250644762] |
+| 35 / 50 | [0.562496495355466, 0.8089644649911906] |
+| 53 / 60 | [0.7782121197582914, 0.9423227935994397] |
+| 39 / 39 | [0.9103331462924286, 1.0] |
+
+The 150 pairs of the main comparison, a `nemotron-off` and b `haiku-1-repeat` in place of `haiku-1`, under the rules of SPEC 13; the last two with the numeric checker's labels. Only the first two are in the file; the others give the sensitivity verdicts:
+
+| Pairing | Ones of a | Ones of b | n10 | n01 | d | Bootstrap | Tango | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| primary | 86 | 115 | 8 | 37 | −58/3 = −19.333333333333332 | [−27.333333333333332, −11.333333333333334] | [−27.76168740115337, −11.13632035639141] | inferior |
+| favouring Nemotron | 90 | 112 | 8 | 30 | −44/3 = −14.666666666666666 | [−22.666666666666668, −7.333333333333333] | [−22.70280605089480, −6.98053345128975] | inconclusive |
+| refusals count | 86 | 113 | 8 | 35 | −18.0 | [−26.0, −10.0] | [−26.32746677601059, −9.94261937260309] | inconclusive |
+| numeric checker, primary | 81 | 117 | 8 | 44 | −24.0 | [−32.666666666666664, −15.333333333333334] | [−32.71965434237537, −15.35281805379686] | inferior |
+| numeric checker, favouring Nemotron | 85 | 114 | 8 | 37 | −58/3 = −19.333333333333332 | [−27.333333333333332, −11.333333333333334] | [−27.76168740115337, −11.13632035639141] | inferior |
+
+`main_comparison`:
+
+| Key | Value |
+|---|---|
+| `a`, `b`, `a_label`, `b_label`, `margin_points` | as SPEC 18 gives them: `nemotron-off`, `haiku-1`, their two labels, 10 |
+| `difference_points`, `ci95_bootstrap_points`, `ci95_tango_points` | those of the primary pairing |
+| `verdict`, `provisional`, `from_repeat` | `inconclusive`, since the primary pairing gives `inferior` and the one favouring Nemotron does not; true, since there is no `blind-summary.json`; true |
+| `favouring_nemotron` | the d and the two intervals of the pairing favouring Nemotron, and `verdict` `inconclusive` |
+| `grader_agreement.numeric_checker` | `difference_points` −15.0 (15 of 20 on `nemotron-off` less 18 of 20 on `haiku-1-repeat`), `ci95_points` [−38.02896402439600, 9.39194868226772], `n_a` 20, `n_b` 20, `disclosed` true: \|d\| is more than 10 points and the interval includes 0 |
+| `grader_agreement.blind` | every figure `null`, and `disclosed` `null` |
+| `sensitivity` | `refusals_count` `inconclusive` (its bootstrap's U, −10.0, is not below −10); `numeric_checker` `inferior` (both of its pairings give `inferior`) |
+| `mcnemar_p` | 270463855/17592186044416 = 1.5374090196473844e-05, from b = 8 and c = 37 of the primary pairing |
+| `imputed_rows` | for each of the three rules, `a` `{"error": 2, "no_answer": 1, "ungraded": 1}` and `b` `{"error": 1, "refused": 1, "no_answer": 1}` |
+| `verdict_text` | the text below |
+
+`verdict_text` is the provisional prefix, the wording of `inconclusive` when the primary verdict is `inferior`, the repeat ending before its full stop, and the disclosed check (SPEC 13, 18). The bounds and d are written by `points`, with the ASCII `-`; the `−10` of the wording is U+2212:
+
+`Provisional: grader not validated on non-numeric questions. Inconclusive: for Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 against Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) on these 150 questions, the 95 % intervals of the difference lie below −10 when missing answers count against Nemotron ([-27.3, -11.3] and [-27.8, -11.1] points), but not when they count in its favour ([-22.7, -7.3] and [-22.7, -7.0] points) (from the repeat run haiku-1-repeat). The grader's agreement with the numeric checker differs by -15.0 points between the two configurations; its 95 % interval, [-38.0, 9.4] points, includes 0.`
+
+`other_comparisons`, twelve entries in this order, each with `flips` `null` (SPEC 13, 17). The subsets pair the indicators of SPEC 12.1, with no imputation: 65 against 85 of 112, 8 against 11 of 15, 4 against 6 of 9, 9 against 10 of 14, then 26 against 40, 30 against 37 and 30 against 35 of 50. Their bootstrap is that of SPEC 13 for their n (tolerance 1e-12):
+
+| `setting` | `a` | `b` | `subset` | `difference_points` | `ci95_bootstrap_points` |
+|---|---|---|---|---|---|
+| `single` | `nemotron-on` | `haiku-1-repeat` | `null` | `null` | `[null, null]` |
+| `single` | `sonnet` | `haiku-1-repeat` | `null` | `null` | `[null, null]` |
+| `single` | `nemotron-on` | `nemotron-off` | `null` | `null` | `[null, null]` |
+| `single` | `haiku-2` | `haiku-1-repeat` | `null` | `null` | `[null, null]` |
+| `shared` | `nemotron-off` | `haiku` | `null` | `null` | `[null, null]` |
+| `single` | `nemotron-off` | `haiku-1-repeat` | `10k` | −125/7 = −17.857142857142858 | [−26.785714285714285, −8.928571428571429] |
+| `single` | `nemotron-off` | `haiku-1-repeat` | `10q` | −20.0 | [−46.666666666666664, 6.666666666666667] |
+| `single` | `nemotron-off` | `haiku-1-repeat` | `8k` | −200/9 = −22.22222222222222 | [−66.66666666666667, 22.22222222222222] |
+| `single` | `nemotron-off` | `haiku-1-repeat` | `Earnings` | −50/7 = −7.142857142857143 | [−28.571428571428573, 14.285714285714286] |
+| `single` | `nemotron-off` | `haiku-1-repeat` | `domain-relevant` | −28.0 | [−40.0, −16.0] |
+| `single` | `nemotron-off` | `haiku-1-repeat` | `metrics-generated` | −14.0 | [−28.0, 0.0] |
+| `single` | `nemotron-off` | `haiku-1-repeat` | `novel-generated` | −10.0 | [−26.0, 4.0] |
+
+`grader_checks`: `numeric_agreement` has `value` 53/60 = 0.8833333333333333, the `ci95` of 53 / 60 above, `agree` 53 and `n` 60, the 60 rows of the three runs, 7 of which disagree. `numeric_kappa` is 221/305 = 0.7245901639344262: p_o = 53/60 and p_e = (44 × 41 + 15 × 18 + 1 × 1) / 3,600, the grader giving 44 `correct`, 15 `incorrect` and 1 `declined`, the checker 41, 18 and 1. `blind_agreement` and `grader_repeat_changes` are `null`.
+
+`grader`: `grades` 438, `ungraded` 1, `max_tokens_ungraded` 1, `usd` 437 × 0.003 + 0.16784 = 1.47884 and `usd_per_grade` 1.47884 / 438 = 0.0033763470319634705.
+
+`prices`, in this order: `{"item": "claude-haiku-5-5", "price": "$0.10 / $0.50 per million input / output tokens", "date": "2026-11-03"}`, once for both Haiku runs; `{"item": "claude-opus-5-5", "price": "$4.00 / $20.00 per million input / output tokens", "date": "2026-11-03"}`; `{"item": "Message Batches API", "price": "50 % of the list price, for the grader", "date": "2026-11-03"}`; and `{"item": "g6.xlarge, us-east-1, on-demand", "price": "$0.8048 per hour", "date": "2026-12-15"}`.
+
+The copy, whose `numeric.jsonl` keeps 39 rows (7 of `nemotron-off` and 16 of each Haiku run), changes only these values:
+
+| Key | Value |
+|---|---|
+| `grader_checks.numeric_agreement` | `{"value": 1.0, "ci95": [0.9103331462924286, 1.0], "agree": 39, "n": 39}` |
+| `grader_checks.numeric_kappa` | `null`: both give every row `correct`, so p_e = 1 (SPEC 11.2) |
+| `main_comparison.grader_agreement.numeric_checker` | `difference_points` 0.0, `ci95_points` [−35.43304350666874, 19.36076805344365], `n_a` 7, `n_b` 16, `disclosed` false |
+| `main_comparison.sensitivity.numeric_checker` | `inconclusive`: the checker changes no label, so its pairings are the primary one and the one favouring Nemotron |
+| `main_comparison.verdict_text` | the text above without its last sentence, so that it ends `(from the repeat run haiku-1-repeat).` |
 
 ## 18. Website export (SPEC 18)
 
