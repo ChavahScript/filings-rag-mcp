@@ -59,6 +59,7 @@ def test_t10_9_final_answer_and_declined(text, final, declined):
         ("[P2, P5] and [P5]", 10, ([2, 5], 0)),
         ("[P1;P3]", 3, ([1, 3], 0)),
         ("[p1] [P 1] [1]", 5, ([], 0)),
+        ("[P7][P7]", 5, ([], 2)),  # a bad citation counts each time it is cited
     ],
 )
 def test_t10_10_citations(text, n, expected):
