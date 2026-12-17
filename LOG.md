@@ -1595,3 +1595,128 @@ In order:
 2. Add the log of writing the development set (this entry)
 3. Replace dev-29, whose answer and quote held a FinanceBench answer's text (H4)
 4. Add H4's finding and the new dev-29 to the log of the development set (this entry, updated)
+
+## 2026-12-17: Development set, checked (PLAN M4)
+
+The 30 items of `dev/questions.jsonl`, as at 4c83909, were checked by the independent second pass of SPEC 21 ("How they are checked"): every answer was first worked out again from the pages, without the items' answers, and only then compared with the items. The check disputes no item, so none is dropped, and `dev/dropped.json` holds an empty list [1]. `dev/questions.jsonl` is unchanged: each of its 30 lines equals, byte for byte, its line at 4c83909. Every other tracked file is as at 0bb74d2.
+
+**Not run:** no network, API, GPU, ssh or SEC call, no container, no database and no model. Python and pytest ran offline (`uv run --offline`). The files written are `dev/dropped.json`, this entry, and the notes, page files and test outputs under the git-ignored `data/dev/m4-checker/`; pytest also used its git-ignored `.pytest_cache/`. The 150 FinanceBench questions were not read: nothing under `data/financebench/` was opened, listed, searched or printed. Two tests read that folder: T21.3, of whose printed lines only the development ids and the scores were read, and H4 of `tests/test_hygiene.py`, which prints ids and paths. H4 was run, but its source was not opened. The first pass's notes, under `data/dev/m4-writer/`, were not opened, listed or searched.
+
+The numbers in brackets are those of the commit list below.
+
+### Sources and method
+
+- **Read:** SPEC 3.1 to 3.3 and 21, PLAN M4, `tests/test_devset.py`, `dev/questions.jsonl` (in the order below), and the six PDFs of `data/dev/pdfs/`, only through `filings.parse.parse_pdf`. Of the history, only `git log --oneline -3` and `dev/questions.jsonl` at 4c83909. LOG was read only for its list of headings and its last two entries, for the form of this one, after commit [1]. Not read: the source of `filings/`, `docs/checks/`, `docs/DATA.md`, `results/` and the rest of `tests/`.
+- **The pages.** Each PDF's pages were written once, from `parse_pdf`, to `data/dev/m4-checker/pages/<doc_id>/<n>.txt`, page n counted from 1 as the parser counts it: 80, 104, 131, 152, 188 and 15 pages in the order of SPEC 21's table, 670 in all, none empty. Statements and figures were found in those files with grep, searching each whole document, and were read in the context of their pages: whole pages for the short ones, the statement or section for the others.
+- **Python** ran as `uv run --offline python -I -c …` from the root, each program putting the root on `sys.path` before importing `filings`. One program, arithmetic only, ran with the shell in `data/dev/m4-checker/pages/ORACLE_2023_10K` and uv's project at the root; it read no file and imported nothing from there. No other program ran from `data/`.
+
+### The first pass, blind to the items' answers
+
+- The items were printed with `dev_id`, `doc_id`, `question`, `question_type` and `answer_kind` only, never with `answer` or `evidence`.
+- Each answer was found in its document and computed with exact arithmetic, rounded once, as its question asks. All 30 were written to `data/dev/m4-checker/answers.jsonl`, with the pages used and every other candidate the document gives (a restated figure, another period, segment or business), before any item's answer or evidence was read.
+
+### The comparison
+
+Then each item's answer and evidence were printed, with the `alnum_stream` check (SPEC 3.3) of each quote on its page, in the text of `parse_pdf`. An item would have been dropped if any of these failed, or if the check was unsure of it:
+
+1. every quote is on its page;
+2. the two answers agree: numbers equal at the precision the question asks for, or else at that of the item's answer; words stating the same facts, extra detail counting against an answer only if it contradicts;
+3. the evidence pages alone are enough to answer, and each holds part of what is needed;
+4. the question has one correct answer in the document, and names what it needs (company, period, unit).
+
+Results:
+
+1. 34 of 34 quotes are on their pages. 31 are also verbatim substrings of the page text; the other 3 (`dev-03` page 27, `dev-05` page 52, `dev-23` page 48) join two lines of the page with a space.
+2. 30 of 30 answers agree. Where an item's answer gives more detail than the second pass's (`dev-12`, `dev-13`, `dev-19`), the detail is on its evidence page and contradicts nothing; `dev-24`'s leaves out the $12 million change in interest and other, net, which the second pass gives, and says nothing against it.
+3. Every item's evidence pages are enough. The 4 items with two pages (`dev-02`, `dev-07`, `dev-17`, `dev-30`) need both. The second pass used the same pages for 28 items; for `dev-07` it used page 48, which holds both figures, and for `dev-28` it added page 9, which repeats Mobileye's revenue.
+4. Every question has one answer. Where the document gives a second candidate, the question's wording settles it:
+   - `dev-04`: the table's $60,665 million and its footnote's $405 billion authorized less $344.3 billion utilized (about $60.7 billion) are one amount, rounded differently; the question asks "roughly".
+   - `dev-10`: the $1,281 million charge of pages 12 and 17 is rounded to $1.3 billion on page 51; the question asks for USD millions. The non-GAAP operating income, $10,381 million, also removes the Dynamic Yield gain.
+   - `dev-13`: total revenues by geography (page 45, where EMEA rose 1%) are not the cloud and license business's revenues (page 47), which the question names.
+   - `dev-15`: page 45 gives Cerner's contribution to total revenues in reported currency, $5.9 billion, hence 3.8%. The sum of its contributions to the three businesses (pages 48 to 50: $3.6 billion, $140 million, $2.2 billion) would give 3.7%. The question tells the reader to use the reported contribution.
+   - `dev-25`: page 43 records charges of $42 million, as its text says. Page 50's "$41 million of restructuring costs" is net of a $1 million adjustment and would give 87.8%. The question asks for the charges recorded.
+   - `dev-30`: page 1's rounded $11.7 billion would give 2.6%; the question asks for the income statement's figure in millions, $11,715 million.
+
+The notes are in `data/dev/m4-checker/comparison.jsonl`.
+
+### The 30 items
+
+| `dev_id` | Answer of the second pass (short) | Pages it used | Result |
+|---|---|---|---|
+| `dev-01` | $111,443 million | 36 | agreed |
+| `dev-02` | 38.79 | 32, 34 | agreed |
+| `dev-03` | A higher rate on foreign earnings, with the 2022 Treasury guidance on U.S. foreign tax credits; lower benefits from foreign-derived intangible income deductions and share-based compensation | 27 | agreed |
+| `dev-04` | $60,665 million | 21 | agreed |
+| `dev-05` | Japan, 47.2% | 52 | agreed |
+| `dev-06` | 60.8% | 36 | agreed |
+| `dev-07` | 8.2% | 48 | agreed |
+| `dev-08` | Average check growth from strategic menu price increases; menu and marketing promotions; digital and delivery growth | 8 | agreed |
+| `dev-09` | 89.6% | 15 | agreed |
+| `dev-10` | $10,652 million | 17 | agreed |
+| `dev-11` | 3.7 | 67 | agreed |
+| `dev-12` | Higher net income, the fiscal 2022 litigation charges not recurring; cash-favorable working capital changes | 54 | agreed |
+| `dev-13` | EMEA and Asia Pacific | 47 | agreed |
+| `dev-14` | 66.0% | 82 | agreed |
+| `dev-15` | 3.8% | 45 | agreed |
+| `dev-16` | 73.3% | 61 | agreed |
+| `dev-17` | 10.5% | 61, 64 | agreed |
+| `dev-18` | Platform and Other, up 32%; Slack | 47 | agreed |
+| `dev-19` | About 10% of the workforce; about $828 million | 40 | agreed |
+| `dev-20` | 63.4% | 64 | agreed |
+| `dev-21` | 71.7% | 5 | agreed |
+| `dev-22` | 2.45 | 4 | agreed |
+| `dev-23` | A higher take rate, 13.95% against 13.06%, from promoted listings, international shipping and payment services | 48 | agreed |
+| `dev-24` | No: income from operations $518 million against $525 million; the loss on equity investments and warrant $214 million against $1,221 million | 5 | agreed |
+| `dev-25` | 85.7% | 43 | agreed |
+| `dev-26` | 35.1% | 6 | agreed |
+| `dev-27` | From five to eight years; 2023 depreciation $4.1 billion lower | 3 | agreed |
+| `dev-28` | Mobileye, up 16% | 2, 9 | agreed |
+| `dev-29` | Notebook, down 42.8% | 9 | agreed |
+| `dev-30` | 2.4% | 3, 6 | agreed |
+
+No item is dropped, so there is no reason for a drop to give.
+
+### Counts
+
+- 30 kept and 0 dropped. Every document keeps its 5 items, and every type its 10:
+
+| Document | metrics-generated | domain-relevant | novel-generated | Kept | Dropped |
+|---|---|---|---|---|---|
+| `APPLE_2022_10K` | 2 | 2 | 1 | 5 | 0 |
+| `MCDONALDS_2022_10K` | 2 | 1 | 2 | 5 | 0 |
+| `ORACLE_2023_10K` | 1 | 2 | 2 | 5 | 0 |
+| `SALESFORCE_2023_10K` | 2 | 2 | 1 | 5 | 0 |
+| `EBAY_2023Q2_10Q` | 2 | 1 | 2 | 5 | 0 |
+| `INTEL_2023Q1_EARNINGS` | 1 | 2 | 2 | 5 | 0 |
+| Total | 10 | 10 | 10 | 30 | 0 |
+
+- Of the kept items, 18 have a `number` answer (SPEC 21 asks for at least 10) and 12 a `words` answer.
+
+### Checks
+
+- A script compared `dev/questions.jsonl` with the file at 4c83909: 30 lines kept, each equal to its line there, and the kept ids with `dev/dropped.json`'s list make `dev-01` to `dev-30`. Its output gave counts and booleans only.
+- No test ran before the first pass was written. Each run's output went to a file under `data/dev/m4-checker/`, and its pass/fail summary was read first.
+- `uv run --offline pytest -q -s -rA tests/test_devset.py`, with `dev/dropped.json` in the working tree before commit [1]: 3 passed, in 2.63 s. T21.1, T21.2 and T21.3 pass. Again at 29d0b0a [1]: 3 passed, in 2.58 s.
+  - T21.3's printed lines were read for the development id and the score only: 30 lines. The highest score is 0.2143, for `dev-21` and `dev-26`; the next is 0.2000 (`dev-03`), and 6 items score 0.0000. No item reaches 0.5.
+- `uv run --offline pytest -q -rA tests/test_hygiene.py -k h4` (no FinanceBench text in committed files), before commit [1] and again at it: 1 passed, 29 deselected. Again with this entry in the working tree, before commit [2]: 1 passed, 29 deselected.
+
+### Not done
+
+- No network, no database, no model and no API call, and no reading of the test questions.
+- No item was edited and no `dev_id` reused: `dev/questions.jsonl` was not changed.
+- The first pass's notes were not read (SPEC 21).
+
+### Left open
+
+- SPEC 21's "How they are checked" names two checks: the quotes, and the answers worked out again. This check also required evidence pages that suffice and questions with one answer, as in the comparison above. SPEC 21 does not name those two.
+- SPEC 21 calls each quote "verbatim from the page", while its check matches by `alnum_stream`. The 3 quotes above that join two lines with a space pass the check, but would not pass a strictly verbatim match.
+- T21.2 would pass a quote whose `alnum_stream` is empty, such as `""`, since the empty string is in every page. Here the shortest quote has 12 letters and digits.
+- T21.1 does not check SPEC 21's "at least 10 have a single-number answer", so drops could take the count below 10 without a failing test. Here 18 are kept.
+- `dev-15`'s answer rests on the rounding of the $5.9 billion its question says to use: from $5.85 billion to $5.95 billion, it would be 3.9% to 3.7%.
+
+### Commits
+
+In order:
+
+1. Add dev/dropped.json: the check disputes no development question
+2. Add the log of checking the development set (this entry)
