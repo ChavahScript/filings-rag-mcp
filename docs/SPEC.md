@@ -886,7 +886,7 @@ The mean input and output tokens per request, each over the requests that succee
   - The interval is every Δ with |Z(Δ)| ≤ z. Z falls as Δ rises, so L_t solves Z = z on [−1, Δ̂] and U_t solves Z = −z on [Δ̂, 1], where Δ̂ = (n10 − n01) / n; a bound with no solution is −1 or 1. Both are found by bisection to 1e-12 and reported in points.
   - When n10 = n01 = 0 the interval is ±z² / (n + z²).
 
-**Exact McNemar**, for information only (the verdict uses the intervals): with b = Nemotron right and Haiku wrong, and c = the reverse, p = min(1, 2 × Σ_{i=0}^{min(b, c)} C(b + c, i) / 2^(b + c)), and p = 1 when b + c = 0.
+**Exact McNemar**, for information only (the verdict uses the intervals), on the 150 pairs of the primary imputation (below): with b = Nemotron right and Haiku wrong, and c = the reverse, p = min(1, 2 × Σ_{i=0}^{min(b, c)} C(b + c, i) / 2^(b + c)), and p = 1 when b + c = 0.
 
 **Imputation for the verdict.** In the main comparison only, a row with no usable grade is filled in by one of three rules. The primary rule fills it in against Nemotron. The rule favouring Nemotron fills it in the other way; `inferior` is reported only if it holds under both (below). "Refusals count" gives a sensitivity verdict:
 
@@ -971,6 +971,8 @@ In "differs by [d] points", here and in the wording of `inconclusive (grader)`, 
 - `haiku-2` − `haiku-1`, with the number of questions whose correct or not-correct status differs (flips);
 - `shared/nemotron-off` − `shared/haiku`;
 - the main comparison within each document type and question type. These are descriptive, and their intervals are wide.
+
+They pair the correct indicators of section 12.1, with no imputation. Each takes the bootstrap above with n, its number of pairs, in place of 150 (`rng.integers(0, n, size=(100_000, n))`, and the sums divided by n), and with a generator of its own, made from the same seed.
 
 Cost and latency are reported with their definitions, and no test is run on them.
 
