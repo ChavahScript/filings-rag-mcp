@@ -1526,3 +1526,62 @@ In order:
 6. Add the planted run to the log of data prep
 
 The planted run ran at commit 4, 28d4f7c. Commits 5 and 6 came after it: its result, and then its section in this entry.
+
+## 2026-12-17: Development set, written (PLAN M4)
+
+The 30 items of SPEC 21 were written to `dev/questions.jsonl` [1], separately from the code and before the second pass's check, from the six development PDFs and SPEC 21 only. `dev/dropped.json` is not written here: the check writes it. Every other tracked file is as at 533c86f.
+
+**Not run:** no network, API, GPU, ssh or SEC call, no container, no database and no model. Every command ran offline (`uv run --offline`) from the root and wrote only inside the repository, its scratch files under the git-ignored `data/dev/m4-writer/`. The 150 FinanceBench questions were not read: nothing under `data/financebench/` was opened, listed, searched or printed. T21.3 was their only reader, and it prints ids and scores.
+
+The numbers in brackets are those of the commit list below.
+
+### Sources and method
+
+- **Read:** SPEC 3.1 to 3.3 and 21, PLAN M4, `tests/test_devset.py`, and the six PDFs of `data/dev/pdfs/`, only through `filings.parse.parse_pdf`. LOG was read only for its last two entries, for the form of this one, after commit [1]. Not read: the source of `filings/`, `docs/checks/`, `docs/DATA.md`, `results/` and the rest of `tests/`.
+- **The pages.** Each PDF's pages were written once, from `parse_pdf`, to `data/dev/m4-writer/pages/<doc_id>/<n>.txt`, page n counted from 1 as the parser counts it: 80, 104, 131, 152, 188 and 15 pages in the order of SPEC 21's table, 670 in all, as at data prep. The statements and sections were found in those files with grep, and the pages used were read in full.
+- **Python** ran as `uv run --offline python -I -c …` from the root. `-I` leaves the root off `sys.path`, so each program put it there before importing `filings`. Nothing ran from `data/`.
+- **Computed answers** use exact arithmetic and are rounded once, at the end, as their questions say. Their inputs are on their evidence pages.
+- **Quotes** were copied from the page files: one for each page an item needs.
+
+### Counts
+
+- 30 items, `dev-01` to `dev-30`, 5 per document, grouped in the order of SPEC 21's table: `dev-01` to `dev-05` on `APPLE_2022_10K`, `dev-06` to `dev-10` on `MCDONALDS_2022_10K`, `dev-11` to `dev-15` on `ORACLE_2023_10K`, `dev-16` to `dev-20` on `SALESFORCE_2023_10K`, `dev-21` to `dev-25` on `EBAY_2023Q2_10Q` and `dev-26` to `dev-30` on `INTEL_2023Q1_EARNINGS`.
+- 10 items of each question type, and all three types in every document:
+
+| Document | metrics-generated | domain-relevant | novel-generated | `number` | `words` |
+|---|---|---|---|---|---|
+| `APPLE_2022_10K` | 2 | 2 | 1 | 3 | 2 |
+| `MCDONALDS_2022_10K` | 2 | 1 | 2 | 4 | 1 |
+| `ORACLE_2023_10K` | 1 | 2 | 2 | 3 | 2 |
+| `SALESFORCE_2023_10K` | 2 | 2 | 1 | 3 | 2 |
+| `EBAY_2023Q2_10Q` | 2 | 1 | 2 | 3 | 2 |
+| `INTEL_2023Q1_EARNINGS` | 1 | 2 | 2 | 2 | 3 |
+| Total | 10 | 10 | 10 | 18 | 12 |
+
+- `answer_kind`: 18 `number` and 12 `words`. Each `number` question names its unit and rounding, and its answer is one number in that unit.
+- Evidence: 34 entries on 28 distinct pages; 26 items list one page and 4 list two. No item lists a page twice.
+
+### Checks
+
+- A script read the file back: UTF-8, one object per line, a newline at the end, each object with exactly SPEC 21's keys in its order, the ids in order, the grouping and the counts above. Each quote was found on its page by `alnum_stream` (SPEC 3.3), in the text that `parse_pdf` gives.
+- `uv run --offline pytest -q -s -rA tests/test_devset.py`, at 2aa8069 [1]: 1 failed, 2 passed, in 2.62 s.
+  - T21.2 and T21.3 pass.
+  - T21.1 fails at its line 77, where it reads `dev/dropped.json`, with `FileNotFoundError`, since the check writes that file. Every assertion before that line passes.
+  - T21.3 printed 30 lines, an id and a score each. The highest score is 0.2143, for `dev-21` and `dev-26`; the next is 0.2000 (`dev-03`), and 7 items score 0.0000. No item reached 0.5, and no question was rewritten.
+
+### Not done
+
+- No network, no database, no model and no API call, and no reading of the test questions.
+- How each answer was worked out is not written here or in any tracked file: the second pass works every answer out again from the pages (SPEC 21).
+- `dev/dropped.json`, which the check writes and commits with `dev/questions.jsonl`.
+
+### Left open
+
+- Some quoted rows, and some facts, are printed again, with the same figures, on pages other than the ones an item lists. Each item lists the pages it needs, once each.
+
+### Commits
+
+In order:
+
+1. Add the 30 development questions of SPEC 21, before the check
+2. Add the log of writing the development set (this entry)
