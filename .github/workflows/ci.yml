@@ -29,10 +29,12 @@ jobs:
           --health-timeout 5s
           --health-retries 30
     steps:
-      - uses: actions/checkout@v4
+      # Both actions run on Node 24. setup-uv publishes no major tag for v10, so its full
+      # version is pinned.
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the whole history, for the commit-message check of TESTING H1
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.8"
       - run: uv sync --locked
