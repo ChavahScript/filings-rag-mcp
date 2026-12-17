@@ -448,3 +448,78 @@ def test_t8_9_unknown_scope_and_page():
                     message,
                 )
     assert embedder.calls == []
+
+
+# --- T8.10 ------------------------------------------------------------------------------
+
+
+class FakeConnection:
+    """A fake connection, used as psycopg's is, in a `with` block; it records its queries
+    and finds no row."""
+
+    def __init__(self) -> None:
+        self.queries: list[tuple] = []
+
+    def __enter__(self) -> FakeConnection:
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        return None
+
+    def execute(self, *args, **kwargs) -> FakeConnection:
+        self.queries.append((args, kwargs))
+        return self
+
+    def fetchone(self) -> None:
+        return None
+
+    def fetchall(self) -> list:
+        return []
+
+
+def _raised_in(error: BaseException, function: str) -> bool:
+    """Whether the traceback of error passes through a function of that name."""
+    frame = error.__traceback__
+    while frame is not None:
+        if frame.tb_frame.f_code.co_name == function:
+            return True
+        frame = frame.tb_next
+    return False
+
+
+@pytest.mark.model
+def test_t8_10_a_query_too_long_for_the_model(model_dir):
+    """T8.10 (SPEC 5, 8, check 4): the query of T5.6 that has one token too many, 511 with
+    QUERY_INSTRUCTION, raises ToolError, not ValueError, from the ValueError of embed_query,
+    with a message that names the limit, 510."""
+    from tokenizers import Tokenizer
+
+    from filings.embed import QUERY_INSTRUCTION
+
+    count = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
+    count.no_truncation()
+    count.no_padding()
+
+    def n_tokens(text: str) -> int:
+        return len(count.encode(text, add_special_tokens=False).ids)
+
+    n = n_tokens(QUERY_INSTRUCTION)
+    over = " ".join(["a"] * (511 - n))
+    assert n_tokens(QUERY_INSTRUCTION + over) == 511
+    embedder = shared_embedder(model_dir)
+    with pytest.raises(ValueError) as direct:
+        embedder.embed_query(over)
+
+    mcp_server.configure(
+        mcp_server.Deps(connect=lambda: FakeConnection(), embedder=lambda: embedder)
+    )
+    with pytest.raises(ToolError) as info:
+        mcp_server.search_filings(over)
+    error = info.value
+    assert not isinstance(error, ValueError)
+    assert "510" in str(error), str(error)
+    cause = error.__cause__
+    assert isinstance(cause, ValueError), repr(cause)
+    assert type(cause) is type(direct.value)
+    assert str(cause) == str(direct.value)
+    assert _raised_in(cause, "embed_query")
