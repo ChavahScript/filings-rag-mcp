@@ -1202,3 +1202,86 @@ In order:
 15. Add T13.12: the wording's points, with -0.0 written 0.0
 16. Date the expected values that part b of the eighth fix pass adds
 17. Add the log of part b of the eighth fix pass (this entry)
+
+## 2026-12-16: The eighth fix pass, part c
+
+Part b left two points open. Two rulings of 2026-12-16 settle them. A row of TESTING now runs `filings.summary.main` from end to end, since every README figure comes from `results/summary.json`, and a fix there after the freeze would need an amendment. And a missing `results/grades/grader.jsonl` means that no main run is final. This part writes both into SPEC and TESTING. For the new row, SPEC 12.5, 13 and 17 now say what they were silent on, each time as `filings.summary` already does it: those are choices to confirm. No expected value already in TESTING changed. `tests/`, `filings/` and the frozen paths are as at c82813d.
+
+**Not run:** no network, API, GPU, ssh or SEC call, and no container. PostgreSQL was down, so the `db` tests were skipped. Nothing was written outside the repository: pytest ran with its temporary folders under the git-ignored `.pytest_cache/`, ruff with no cache, and the fixture of T17.6 was built in a folder there, as a git repository with the identity `test` and no global or system configuration, run against the code in memory, and removed afterwards.
+
+The numbers in brackets are those of the commit list below.
+
+### The rulings
+
+- Ruling 1, the summary row: T17.6, new, in TESTING 17, since SPEC 17 defines `results/summary.json`. [7]
+- Ruling 2, no `grader.jsonl`: SPEC 11.3 now says that while `results/grades/grader.jsonl` does not exist, no main run is final, so that `blind packet` and `grade --repeat` raise its `RuntimeError`, naming that file, and not `FileNotFoundError`. [1] T11.17 has it as a fifth case, from the repository as T11.14's first call leaves it, with nothing written under `private/` or `results/grades/`. [2]
+
+### What SPEC now says for T17.6, to confirm
+
+Each is what `filings.summary` does today, and T17.6 checks each.
+
+- SPEC 12.5: the mean tokens are over the requests that succeeded (12.4) whose row gives the count, as latency and cost are. Over every row, `haiku-1-repeat`'s means would count its `error` row. [3]
+- SPEC 13: McNemar is on the 150 pairs of the primary imputation. The other comparisons, the subsets included, pair the indicators of 12.1 with no imputation, and their bootstrap takes n, the number of pairs, for 150, with a generator of its own from the same seed. [4]
+- SPEC 17: without `results/retrieval/<setting>.jsonl`, `citation_correct` and `citation_correct_among_correct` are `{"value": null, "n": null}`, while `no_valid_citation`, from the answer rows alone, is given; a setting without its retrieval summary is left out of `retrieval`. [5]
+- SPEC 17: the subsets of `other_comparisons` come in the order of `by_doc_type`, then of `by_question_type`. `a` and `b` name the runs compared: a repeat under its own name where it stands in for its run, and a run not made under its name of SPEC 13. A comparison with a run not made, or not graded in full, has `null` figures. `numeric_agreement` and `numeric_kappa` pool every row of `numeric.jsonl` whose `agree` is not `null`. What each figure of `grader` counts, and the order and the strings of `prices`. [6]
+
+### T17.6
+
+The fixture is the smallest that the ruling's list needs:
+
+- three runs of 150 handmade questions: `nemotron-off`; `haiku-1`, which fails with six `error` rows; and `haiku-1-repeat`, which stands in for it, with a `refused`, a `no_answer` and an `error` row. Every status and label of SPEC 10.3 and 11.1 occurs but `not_run`;
+- the primary pairing gives `inferior` and the one favouring Nemotron `inconclusive`, so the verdict is `inconclusive`, in the wording that has all eight bounds. There is no `blind-summary.json`, so it is provisional. The numeric check's d, −15.0 points with an interval that includes 0, is disclosed with its sign, and the repeat ending comes before the full stop;
+- under "refusals count" the bootstrap's U is −10.0, which is not below −10, so that pairing's verdict is `inconclusive`. Its sensitivity verdict would be `inconclusive` even if U were taken as below −10, since the pairing favouring Nemotron is not `inferior`;
+- the numeric checker disagrees with the grader on 5 of `nemotron-off`'s 20 rows and on 2 of `haiku-1-repeat`'s, which makes kappa 221/305. A copy of the tree whose `numeric.jsonl` keeps its 39 rows that both label `correct` gives kappa `null` (p_e = 1) and d = 0.0, which is not disclosed;
+- the meta's `wall_seconds` is 2,700 s, and a decoy `rows.jsonl` under `data/runs/` spans 1,800 s;
+- the questions have SPEC 12.1's document types (112, 15, 9 and 14) and question types (50 each), so every cell and subset is filled.
+
+Nothing in `filings.summary.main` needs the real data or runs. T17.6 leaves out, as the ruling's list does, the retrieval figures, citation correctness with retrieval rows, the blind agreement, the grader repeat, the ledger total, the flips, the `shared` runs, and the wordings of `passes`, `inferior`, `inconclusive (grader)` and `no verdict`. Each can be reached with synthetic files in the same way.
+
+**How the values were computed,** each twice, and only then compared with the code:
+
+- the counts: from the fixture's rules, enumerated, and from its files as written, with the labels taken from `grader.jsonl`;
+- the Wilson intervals: in 80-digit decimals and in floats, within 1e-15;
+- the bootstraps: by SPEC 13's numpy code with n for 150, and by draws of 12,500 rows at a time from the same generator, with integer sums and the linear quantile in exact fractions. They gave the same values;
+- the Tango intervals: by bisection in 80-digit decimals and in floats, within 4e-15. The Newcombe intervals: in decimals and in floats;
+- kappa, McNemar, the differences, means, rates and costs, and the grader's `usd`: in exact fractions from the fixture's rules, and in floats from its files. The GPU cost, 4.024, is also `gpu_per_1000(2700, 150)` of T12.5;
+- the verdict text: from SPEC 13's wording, read out of SPEC's table and filled in by a program, and written out by hand. The two texts are the same. No bound or d lies within 1e-6 of a value where `points` would round the other way.
+
+### Against today's code
+
+- T17.6 fails on two values, in both trees, and matches every other value, the Tango bounds within 4e-11 (the code bisects to 1e-12):
+  - `nemotron-off`'s `cost_per_1000_usd.list` is 2.6826666666666665, not 4.024. `read_results` takes the hours from `data/runs/single/nemotron-off/rows.jsonl`, the decoy, and not from the meta's `wall_seconds`, against SPEC 12.6 and 23.1. Without the decoy it writes `null`, with a WARNING.
+  - `verdict_text` has the repeat ending after the full stop, `… [-22.7, -7.0] points). (from the repeat run haiku-1-repeat) The grader's …`, against SPEC 13. In the copy, the text ends with the ending and no full stop.
+- T11.17's fifth case fails: both commands raise `FileNotFoundError` from reading `grader.jsonl` (`_packet` in `filings/blind.py`, and the `--repeat` branch of `main` in `filings/grade.py`). They write nothing under `private/` or `results/grades/`.
+
+### What the code can be brought to
+
+- `filings.summary`: the GPU hours from `wall_seconds` of `results/answers/<setting>/<run>-meta.json`, reading nothing under `data/runs/`; the repeat ending before the wording's full stop.
+- `filings.blind` and `filings.grade --repeat`: a missing `grader.jsonl` raises the `RuntimeError` of SPEC 11.3, naming the file.
+
+### Left open
+
+- SPEC 11.2 reports the agreement with the numeric checker "per run and pooled", and counts the rows left out. `results/summary.json` holds the pooled cell only, now pinned in SPEC 17, and per run only `n_a` and `n_b` in `main_comparison`. Whether to add a cell per run, and the counts, is a ruling to make.
+- `filings.summary` lets a repeat stand in for its run as soon as the repeat's answer rows exist, while SPEC 11.3 replaces a run once `grader.jsonl` has rows of its repeat. The two differ only while a repeat is answered and not yet graded: the code then writes a `null` main comparison, where SPEC's rule would give `no verdict` from the failed run. In T17.6 the repeat is graded, and they agree.
+
+### Checks
+
+- `ruff check --no-cache .`: "All checks passed!". `ruff format --check --no-cache .`: "83 files already formatted".
+- `pytest -q -p no:cacheprovider`, with `TMPDIR` under `.pytest_cache/`: 579 passed, 28 skipped, 3 deselected, as before. The skips are the 15 `db` tests, with PostgreSQL down, the 9 `model` tests, the 3 tests of the development questions, and H8.
+- `uv.lock`, `pyproject.toml`, `tests/`, `filings/` and the frozen paths are as at c82813d: `git diff` prints nothing for them.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 134 files read, and nothing found.
+- **The documents:** every table row has its header's number of cells, 86 tables with 732 body rows, seven of the tables new; every relative link (35) and anchor (10) resolves. SPEC, TESTING and LOG have as many code blocks as before. No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this part has a co-author line.
+
+### Commits
+
+In order:
+
+1. Make a missing grader.jsonl a RuntimeError of the blind draw
+2. Add the case of a missing grader.jsonl to T11.17
+3. Say over which requests the mean tokens are taken
+4. Say which pairs McNemar and the other comparisons take
+5. Say what the summary writes without the retrieval files
+6. Fill in SPEC 17's rules for the comparisons, grader figures and prices
+7. Add T17.6, an end-to-end row for filings.summary.main
+8. Date and describe the methods of the values that part c adds
+9. Add the log of part c of the eighth fix pass (this entry)
