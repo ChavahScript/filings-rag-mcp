@@ -217,7 +217,13 @@ def read_results(repo: Path, cfg: dict, questions: list[Question]) -> Results:
     nothing under `data/runs/` (SPEC 12.6, 23.1)."""
     grades_dir = repo / "results" / "grades"
     grades = _optional_jsonl(grades_dir / "grader.jsonl")
-    by_key = {(g["setting"], g["run"], g["id"]): g for g in grades or []}
+    # SPEC 17, Errors, check 1: one row per key (SPEC 16), checked as the file is read.
+    by_key: dict[tuple[str, str, str], dict] = {}
+    for grade in grades or []:
+        key = (grade["setting"], grade["run"], grade["id"])
+        if key in by_key:
+            raise ValueError(f"results/grades/grader.jsonl: more than one row for {'/'.join(key)}")
+        by_key[key] = grade
 
     runs = []
     answers = repo / "results" / "answers"
@@ -331,13 +337,20 @@ def _citation_figures(run: Run, questions: list[Question], passages: dict | None
             "no_valid_citation": no_valid,
             "citation_correct_among_correct": _share(None, None),
         }
+    # SPEC 17, Errors, check 3: each such row needs a retrieval row of its id with the same
+    # prompt SHA-256, so that the pages are those of the passages the answer was given.
+    where = f"results/retrieval/{run.setting}.jsonl"
     correct_flags = []
     for row, label, question in rows:
         found = passages.get(row["id"])
-        if found is None or found["prompt_sha256"] != row["prompt_sha256"]:
+        if found is None:
+            raise ValueError(
+                f"{run.setting}/{run.name}, {row['id']}: no row in {where} for this answered row"
+            )
+        if found["prompt_sha256"] != row["prompt_sha256"]:
             raise ValueError(
                 f"{run.setting}/{run.name}, {row['id']}: the prompt SHA-256 of the answer row "
-                f"differs from that of results/retrieval/{run.setting}.jsonl"
+                f"differs from that of its row in {where}"
             )
         hit = citation_correct(row["citations"], found["pages"], question.gold_pages)
         correct_flags.append((hit, label))
