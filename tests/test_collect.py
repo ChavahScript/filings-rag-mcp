@@ -330,8 +330,7 @@ def test_t16_2_collect_checks_then_writes(tmp_path, monkeypatch, isolated_git):
     assert second["declined"] is True
 
     written = json.loads((answers / "nemotron-off-meta.json").read_text(encoding="utf-8"))
-    added = {"gpu_clocks", "gpu_samples", "collected"}
-    assert set(written) == set(meta) | added
+    added = {"gpu_clocks", "gpu_samples", "wall_seconds", "collected"}
     assert {k: v for k, v in written.items() if k not in added} == meta
 
     samples = copy.deepcopy(written["gpu_samples"])
@@ -372,3 +371,10 @@ def test_t16_2_collect_checks_then_writes(tmp_path, monkeypatch, isolated_git):
     assert collected["freeze_sha256"] is None
     assert collected["amendments"] == []
     assert collected["head"] == git(repo, "rev-parse", "HEAD").strip()
+
+    # The four keys that collect adds, checked last so that the checks above run on their
+    # own; wall_seconds is the last t_end, 111.5, less the first sent, 100.0, as a float
+    # (SPEC 12.6, 16).
+    assert set(written) == set(meta) | added
+    assert type(written.get("wall_seconds")) is float, written.get("wall_seconds")
+    assert written["wall_seconds"] == 11.5
