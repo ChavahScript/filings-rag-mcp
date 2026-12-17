@@ -1371,3 +1371,71 @@ In order:
 11. Add T17.7, the parts of the summary that T17.6 leaves out
 12. Date and describe the methods of the values that part d adds
 13. Add the log of part d of the eighth fix pass (this entry)
+
+## 2026-12-16: The eighth fix pass, part e
+
+Part d left two points open. Rulings of 2026-12-16 confirm four of its choices and settle the rest: SPEC 17 now lists the errors that `filings.summary` raises, and SPEC 11.3 calls a main run replaced, and final, by section 13's rule, so that the blind packet is never drawn when a repeat failed too. This part writes them into SPEC and TESTING. One expected value already in TESTING changed: T11.17's third case now checks the words of its reason (below). `tests/`, `filings/` and the frozen paths are as at c82813d.
+
+**Not run:** no network, API, GPU, ssh or SEC call, and no container. PostgreSQL was down, so the `db` tests were skipped. Nothing was written outside the repository: pytest ran with its temporary folders under the git-ignored `.pytest_cache/`, ruff with no cache, and the files of T17.8's faults and of T11.17's cases were built in a folder there, without git or the gate, run against the code in memory, and removed afterwards.
+
+The numbers in brackets are those of the commit list below.
+
+### The rulings
+
+- Confirmed as part d wrote them, with nothing changed: the counting rules of `numeric_agreement_by_run`, with no kappa per run; `main_comparison` all `null` while `results/grades/numeric.jsonl` does not exist; no repeat ending in `no verdict`, with the `failed` argument of `verdict_text` as SPEC 23.1 defines it; and the retrieval figures copied from the summary files, not computed. Part d's open point on the word "replaced" in SPEC 11.3 is settled by ruling 2.
+- Ruling 1, the summary's errors: SPEC 17 lists them in the code's order, and SPEC 23.1 points to the list [1]. T17.8 has a case for each, and three cases of their order [2].
+  - a. Each answer file, a repeat's included: a second row of an id, a question with no row, and an id not in the question list, the first in sorted order, checked in that order. Each message starts with the file's path.
+  - b. A status not of section 10.3, naming `<setting>/<run>`, the id and the status.
+  - c. The retrieval rows, now with two messages: a missing row, with the words `no row in`, and another prompt hash, with `prompt SHA-256` and `differs`. Without the file, nothing is checked and the figures stay `null`.
+  - d. A row of `grader-repeat.jsonl` with no first grade, naming the file and the key.
+  - e. A key twice in `grader.jsonl`, naming the file and the key. SPEC lets no key have two rows there: section 16 has one row per row that needs a grade; a retried grade keeps its one row, with its tries in `attempts` and `failures`; `grade` writes only keys not yet in the file (11.1); and the development grading writes its own file, `results/grades/dev/grader.jsonl`, which its second pass replaces. So the case is added.
+- Ruling 2, one definition: SPEC 11.3 calls a main run replaced once its repeat stands in by section 13's rule, and final when the run in use, the run itself or the repeat that replaced it, is graded in full and did not fail. The draw's `RuntimeError` has four reasons: a failed run whose repeat does not stand in gets the words `not graded in full yet`, and a repeat that failed too the words `failed too`. Section 13 no longer says that grading the repeat in full makes the run final, and says that the packet is never drawn when the repeat failed too [3]. T11.17 has two new cases, and its third case checks the new words [4].
+
+### What SPEC now says, to confirm
+
+- SPEC 17, the order: `grader.jsonl` first, as it is read; then every answer file, in the order of `runs`; then the statuses and citations of each run, run by run; then `grader-repeat.jsonl`. A fault in a later run's answer file therefore comes before an earlier run's status, and a run's citations before the next run's statuses, as in today's code. The new check of `grader.jsonl` goes first, where the file is read. [1]
+- SPEC 17, the words: the three messages of an answer file are fixed in full, as the rulings quote them, with the path relative to the repository; the others fix the parts they name and, for the retrieval rows, the words that tell the two faults apart. [1]
+- SPEC 17 also places section 13's `impute` error, for a `refused` row of `nemotron-off`, between steps 3 and 4, where today's code meets it. The error is not new: T13.5 checks it, and T17.8 has no case for it. [1]
+- SPEC 11.3: the repeat stands in only once its answer file exists, which section 13's rule takes for granted; the run named is `nemotron-off` when both wait, as in today's code; and the last two reasons name the repeat. The words `not graded in full yet` also cover a repeat not made, so that a failed run has one reason until its repeat stands in. [3]
+
+### T17.8 and T11.17
+
+- **T17.8**: eight faults, each one change to T17.6's fixture, or to T17.7's for the retrieval rows and the grader repeat, and three cases of order: the three checks of one answer file; `grader.jsonl`, an answer file and a status; a run's citations, the next run's status and the grader repeat. The ids follow from the fixtures' rules: question 5 is the first `answered` row of `single/nemotron-off`, not declined, whose retrieval row is taken out; question 7 is one of its `error` rows, with no grade; item 33 of T17.7's grader repeat is (`nemotron-off`, question 2). Each was read twice, from the rules and from the files as built, row by row.
+- **T11.17**: the sixth case is the fourth copy without the grade of the repeat's second question, so the repeat does not stand in and `haiku-1`, which failed, is the run in use. The seventh is the fourth copy with six `error` rows in the repeat, for the six ids of the third case: the repeat stands in and failed too. The third case, a failed `haiku-1` with no repeat, now checks the words `not graded in full yet` where it checked only the names. Its derivation is SPEC 11.3's third reason [3]; the change shares commit [4] with the new cases, although TESTING asks for a commit of its own when an expected value changes.
+
+### Against today's code
+
+T17.8 was run on its fixtures' files through `read_results` and `build_summary`, without the gate, and T11.17 through `blind_draw`.
+
+- T17.8: the key twice in `grader.jsonl` raises nothing: the last row wins, and the summary is built with 439 grades. The missing retrieval row raises the message of another hash, which names the run, the id and the file but says `differs`, not `no row in`. The second case of order fails at its first step, which raises the row missing from `haiku-1.jsonl`. Every other case and step gives the message expected; the three messages of an answer file match in full.
+- T11.17: the third case fails on its words, since the message says "has no grades yet". The sixth fails: the repeat stands in as soon as `grader.jsonl` has a row of it, so the message is that of 1 `answered` row of `haiku-1-repeat` with no grade, without `not graded in full yet`. The seventh fails: the failure is checked only for the run itself, so both runs are final, no `RuntimeError` is raised, and the draw reaches the `ValueError` of a stratified pool. The fifth fails as part c found, with `FileNotFoundError`.
+
+### What the code can be brought to (M2b)
+
+- `filings.summary.read_results`: a `ValueError` for a key twice in `grader.jsonl`, where `by_key` is built.
+- `filings.summary._citation_figures`: two messages, one for a missing retrieval row and one for another hash.
+- `filings.blind.stand_ins` (lines 241–248): the repeat only once its answer rows exist and every `answered` row of it has a grade; today it is taken as soon as `grader.jsonl` has a row of it.
+- `filings.blind._check_final` (lines 279–295): the failure checked for the run in use, the repeat included, with the reasons and words of SPEC 11.3; today it is checked only when the run itself is in use. `filings.grade --repeat` draws through `blind_draw` and follows, and so does `blind score`, through `stand_ins`. The docstring of `blind_draw` states the old rule too.
+
+### Left open
+
+- The summary does not check for a key twice in `grader-repeat.jsonl`, `numeric.jsonl` or the retrieval rows, where the last row wins. SPEC 16 has one row per key in each; the rulings asked for no check.
+- SPEC 17 does not list the summary's other errors: the gate's (section 14), a line that is not JSON, a chunk key that `parse_chunk_key` refuses, and a run with no table in `config/eval.toml`.
+
+### Checks
+
+- `ruff check --no-cache .`: "All checks passed!". `ruff format --check --no-cache .`: "83 files already formatted".
+- `pytest -q -p no:cacheprovider`, with `TMPDIR` under `.pytest_cache/`: 579 passed, 28 skipped, 3 deselected, as before.
+- `uv.lock`, `pyproject.toml`, `tests/`, `filings/` and the frozen paths are as at c82813d: `git diff` prints nothing for them.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 134 files read, and nothing found.
+- **The documents:** every table row has its header's number of cells, 96 tables with 841 body rows, one of the tables new; every relative link (35) and anchor (10) resolves. SPEC, TESTING and LOG have as many code blocks as before. No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this part has a co-author line.
+
+### Commits
+
+In order:
+
+1. Write the errors of the summary into SPEC 17
+2. Add T17.8, one case for each error of the summary
+3. Define a replaced run by section 13's rule, and stop the draw when the repeat failed too
+4. Add T11.17's cases of a repeat graded in part and of one that failed too
+5. Add the log of part e of the eighth fix pass (this entry)
