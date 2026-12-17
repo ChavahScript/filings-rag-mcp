@@ -39,6 +39,12 @@ REFUSED = [
     ("service=filings", {}, "host"),  # no host: the first check that fails
     (SPEC_DEFAULT_DSN, {"PGHOSTADDR": "10.0.0.5"}, "hostaddr"),
     (SPEC_DEFAULT_DSN, {"PGSERVICE": "filings"}, "service"),
+    # A key of the DSN, or a variable of the environment, that is set counts though it is
+    # empty (SPEC 2).
+    ("host=127.0.0.1 port=5435 dbname=filings user=filings hostaddr=''", {}, "hostaddr"),
+    ("postgresql://filings@127.0.0.1:5435/filings?service=", {}, "service"),
+    (SPEC_DEFAULT_DSN, {"PGHOSTADDR": ""}, "hostaddr"),
+    (SPEC_DEFAULT_DSN, {"PGSERVICE": ""}, "service"),
 ]
 
 
