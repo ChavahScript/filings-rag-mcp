@@ -155,7 +155,7 @@ class Run:
     rows: list[dict]
     labels: list[str | None]  # the grader's label of each answered row; None otherwise
     graded: bool  # every answered row has its grade in grader.jsonl
-    wall_seconds: float | None  # a GPU run: from the first request sent to the last end
+    wall_seconds: float | None  # a GPU run: `wall_seconds` of its collected meta (SPEC 12.6)
 
 
 @dataclass(frozen=True)
@@ -185,17 +185,14 @@ def _rows_in_question_order(rows: list[dict], questions: list[Question], where: 
     return [by_id[question.id] for question in questions]
 
 
-def _wall_seconds(path: Path) -> float | None:
-    """From the first request sent to the last response ended, in the rows.jsonl of a GPU
-    run (SPEC 12.6); None when the file is not there."""
-    if not path.is_file():
-        return None
-    rows = read_jsonl(path)
-    sent = [row["sent"] for row in rows if row.get("sent") is not None]
-    ends = [row["t_end"] for row in rows if row.get("t_end") is not None]
-    if not sent or not ends:
-        return None
-    return max(ends) - min(sent)
+def _wall_seconds(path: Path, where: str) -> float | None:
+    """`wall_seconds` of a GPU run's collected meta, `results/answers/<setting>/<run>-meta.json`,
+    where `collect` writes it (SPEC 12.6, 16); None, with a WARNING, while it is null or
+    missing. Never read from the files of the GPU session under data/runs/."""
+    wall = read_json(path).get("wall_seconds") if path.is_file() else None
+    if wall is None:
+        log.warning("%s gives no wall_seconds: the GPU cost of the run is null", where)
+    return wall
 
 
 def _optional_jsonl(path: Path) -> list[dict] | None:
@@ -209,8 +206,8 @@ def _run_names(answers: Path, setting: str, name: str) -> list[str]:
 
 
 def read_results(repo: Path, cfg: dict, questions: list[Question]) -> Results:
-    """Everything `build_summary` needs from `results/` (and, for the GPU hours of a
-    Nemotron run, its `data/runs/<setting>/<run>/rows.jsonl`)."""
+    """Everything `build_summary` needs, from the committed files under `results/` only:
+    nothing under `data/runs/` (SPEC 12.6, 23.1)."""
     grades_dir = repo / "results" / "grades"
     grades = _optional_jsonl(grades_dir / "grader.jsonl")
     by_key = {(g["setting"], g["run"], g["id"]): g for g in grades or []}
@@ -237,15 +234,8 @@ def read_results(repo: Path, cfg: dict, questions: list[Question]) -> Results:
             engine = run_config(cfg, name)["engine"]
             wall = None
             if engine == "vllm":
-                wall = _wall_seconds(repo / "data" / "runs" / setting / name / "rows.jsonl")
-                if wall is None:
-                    log.warning(
-                        "no data/runs/%s/%s/rows.jsonl: the GPU cost of %s/%s is null",
-                        setting,
-                        name,
-                        setting,
-                        name,
-                    )
+                meta_rel = f"results/answers/{setting}/{name}-meta.json"
+                wall = _wall_seconds(repo / meta_rel, meta_rel)
             if not graded:
                 log.warning("%s/%s is not graded yet: its labels are null", setting, name)
             runs.append(Run(setting, name, engine, rows, labels, graded, wall))
