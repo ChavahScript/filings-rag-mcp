@@ -1285,3 +1285,89 @@ In order:
 7. Add T17.6, an end-to-end row for filings.summary.main
 8. Date and describe the methods of the values that part c adds
 9. Add the log of part c of the eighth fix pass (this entry)
+
+## 2026-12-16: The eighth fix pass, part d
+
+Part c left two points open, and filled gaps of SPEC to match the code. Rulings of 2026-12-16 confirm those gaps as filled and settle the rest: the agreement with the numeric checker goes into `results/summary.json` per run; a repeat stands in for its failed run only once it is final; a unit row checks the verdict text of every outcome; and a second end-to-end row covers what T17.6 leaves out. This part writes them into SPEC and TESTING. No expected value already in TESTING changed: T17.6 gains the values of the new key, and one sentence of its fixture now says which of the repeat's questions are answered, as its counts already had it. `tests/`, `filings/` and the frozen paths are as at c82813d.
+
+**Not run:** no network, API, GPU, ssh or SEC call, and no container. PostgreSQL was down, so the `db` tests were skipped. Nothing was written outside the repository: pytest ran with its temporary folders under the git-ignored `.pytest_cache/`, ruff with no cache, and the fixtures of T17.6, its two copies and T17.7 were built in a folder there, as git repositories with the identity `test` and no global or system configuration, run against the code in memory, and removed afterwards.
+
+The numbers in brackets are those of the commit list below.
+
+### The rulings
+
+- Ruling 0: the gaps that part c filled are confirmed as written: the means of SPEC 12.5 over the requests that succeeded; McNemar on the pairs of the primary imputation; the other comparisons on the indicators of 12.1, with no imputation, n pairs and a generator each from the same seed; the order, names and `null` figures of `other_comparisons`; `grader_checks` pooling every row, the failed run's included; the `grader` and `prices` strings; and the `null` citation figures without the retrieval files. Nothing changed for it.
+- Ruling 1, the agreement per run: SPEC 17 adds `numeric_agreement_by_run` to `grader_checks`, and SPEC 11.2 points to it. [1] T17.6 and its first copy have its values. [7]
+- Ruling 2, when a repeat stands in: SPEC 13 says that a repeat takes the failed run's place only once every `answered` row of the repeat has a grade, which makes the run final (11.3). Until then the failed run is in use, in the main comparison and in the other comparisons, and the verdict is `no verdict`. [2] SPEC 17 says what the summary writes meanwhile. [3] T17.6 has a second copy in which the repeat is answered but not graded. [8]
+- Ruling 3, the verdict text: SPEC 23.1 publishes `verdict_text`, and SPEC 13 says how `no verdict` names the failed runs [4] and that it has no repeat ending [9]. T13.13 gives the exact text of 16 calls. [10]
+- Ruling 4, the second end-to-end row: SPEC 17 says that the retrieval figures are copied from the summary files [5], and T17.7 is new [11].
+- A wording fix: T17.6's fixture now says that the repeat answers questions 141, 142, 143, 145 and 146, where `haiku-1` has `error` rows, since "by `haiku-1`'s rule" could be read to take those in. Its counts already had them answered. [6]
+
+### What SPEC now says, to confirm
+
+SPEC was silent on each of these, and each is a choice:
+
+- SPEC 17, `numeric_agreement_by_run`: `null` while `numeric.jsonl` does not exist, else one entry for each entry of `runs` that has rows in the file, in that order, with exactly the keys `setting`, `run`, `value`, `ci95`, `agree`, `n`, `unparsed` and `ungraded`. `n` counts the rows whose `agree` is not `null`, and `value` and `ci95` are `null` and `[null, null]` when it is 0. `unparsed` counts the checker's `unparsed` rows and `ungraded` the grader's `ungraded` ones, so a row can count in both, and a row not graded yet never counts in `ungraded`. There is no kappa per run, which the ruling did not ask for. [1]
+- SPEC 17, a run not graded in full: its four label counts, `declined_rate`, `citation_correct_among_correct`, and the `value`, `ci95` and `correct` of each accuracy cell are `null`, while `n` and the figures that need no label are given. Today's code already writes this. [3]
+- SPEC 17, `main_comparison`: every figure is `null` while a run in use is not made or not graded in full, or while `numeric.jsonl` does not exist, as today's code writes it. With `no verdict` it holds the figures of the runs in use, the failed run's included, with `provisional` false and `disclosed` false for each check that has items. [3]
+- SPEC 13, the wording of `no verdict`: [run] is the failed run, never its repeat, and [k] its own count; ", and so does its repeat" when the repeat in use failed too; two clauses joined by "; ", `nemotron-off` first, when both runs failed; and no repeat ending, whatever `repeats` holds. [4, 9]
+- SPEC 23.1, `verdict_text`: plain tuples, not the code's own types, so that a test can call it, with `n`, `margin` and `max_failed` at 150, 10.0 and 5; `failed` holds (run, count, whether its repeat is in use and failed too). `final_verdict` counts the rows of the runs in use, a repeat once it stands in. [2, 4, 9]
+- SPEC 17, `retrieval`: copied from `overall` of `results/retrieval/<setting>-summary.json`; the summary computes none of it. [5]
+
+### T17.6's second copy, T13.13 and T17.7
+
+- **The second copy** has `grader.jsonl` without the repeat's 147 rows, and `numeric.jsonl` with `grader_label` and `agree` `null` in its 20 rows. The runs in use are `nemotron-off` and `haiku-1`, which failed with six `error` rows, so the text is that of `no verdict` for `haiku-1` alone, and every figure is that of `nemotron-off` against `haiku-1`. Its numeric check excludes 0, −25.0 points in [−46.9, −3.8], and is not disclosed, since `no verdict` comes first. The repeat keeps an entry in the agreement per run, with 20 rows and `n` 0.
+- **T13.13** calls `verdict_text` 16 times. Passes, inferior, inconclusive and the inconclusive wording after a primary `inferior` each come with and without the prefix and the ending; one call has two endings, in order; disclosed checks of both kinds come in order, in case 4 with intervals that end at 0; bounds of −0.04 and 0.04 are written `0.0`; `inconclusive (grader)` comes from the blind check, and from the numeric checker when both exclude 0; `no verdict` covers one failed run, a failed repeat and both runs, and adds no ending for a repeat in use. Each call's `FinalVerdict` is one that `final_verdict` returns for the same intervals and checks (T13.9). Case 10 is T17.6's text, and case 14 that of its second copy.
+- **T17.7** adds to T17.6's fixture `haiku-2`, with `haiku-1`'s rows; the two shared runs; retrieval rows and summaries; a blind summary as `blind score` writes it, for 48 items made up rather than drawn; a grader repeat with three changes; and T15.2's first ledger. The retrieval figures are made up and differ from what the rows would give. A citation lies on the gold page by a rule for each setting; in `shared` the other passage lies on the same page number of another document. The blind check, 14 of 21 against 20 of 21 (T13.11's third row), excludes 0, so the verdict is `inconclusive (grader)`, with the numeric check still disclosed. `shared/nemotron-off` has an `error` row, `unparsed` and `ungraded` numeric rows, a grade that failed as `errored`, which `max_tokens_ungraded` does not count, and its own meta, 1,800 s, with no file under `data/runs/shared/`. `haiku-2` and the repeat differ on 11 questions.
+
+**How the values were computed,** each twice, and only then compared with the code:
+
+- the counts: from the fixtures' rules, enumerated, and from their files as written; T17.7's citation counts and flips also by hand, counting residues;
+- the Wilson intervals in 80-digit decimals and in floats; the bootstraps by SPEC 13's numpy code and by draws of 12,500 rows with exact fractions; the Tango and Newcombe intervals in decimals and in floats; kappa, McNemar, the grader's `usd`, the GPU costs and the ledger total in exact fractions and in floats;
+- the blind cells: from the rules of the items, and from the file as built;
+- the verdict texts: filled in from SPEC 13's table by a program, and written out by hand. The two agree for the 16 cases, both copies of T17.6 and T17.7. No bound or d lies within 1e-6 of a value where `points` would round the other way.
+
+### Against today's code
+
+- T17.6, its first copy and T17.7 fail on the two values that part c found, the GPU cost from the decoy and the repeat ending after the full stop, and on the missing `numeric_agreement_by_run`. In T17.7 the GPU cost of `shared/nemotron-off` is also `null`, not 2.6826666666666665: the code takes the hours from `data/runs/`, not from the meta, and there is no `rows.jsonl` under `data/runs/shared/`. Every other value matches within its tolerance, T17.7's citations, retrieval figures, blind agreement and check, grader repeat, ledger total, flips, shared comparison, grader figures and prices included.
+- T17.6's second copy fails, beyond the GPU cost and the missing key, on `main_comparison`, whose every figure is `null`, `verdict`, `provisional` and `from_repeat` included, and on `other_comparisons`, which name `haiku-1-repeat` where `haiku-1` is in use and give the seven subsets `null` figures. `_in_use` takes the repeat as soon as its answer rows exist. The repeat's `null` labels, the pooled agreement, kappa and the grader figures match.
+- T13.13 fails first on the signature, which the code does not have. Called through the code's own types, cases 3, 6, 8, 10 and 13 fail, each with the ending after the full stop, and case 3 with no full stop at the end; the other 11 match, 15 and 16 included.
+- Nothing else fails. The code also raises `ValueError` when an answer row's `prompt_sha256` differs from its retrieval row's, which SPEC does not say; T17.7 keeps the two equal.
+
+### What the code can be brought to
+
+- `filings.summary.grader_checks`: `numeric_agreement_by_run`, after `numeric_agreement`.
+- `filings.summary._in_use`: a repeat stands in only once every `answered` row of it has a grade in `grader.jsonl`.
+- `filings.summary.verdict_text`: the signature of SPEC 23.1, and the repeat ending before the full stop.
+- The GPU hours from the meta's `wall_seconds`, as part c found.
+
+### Left open
+
+- SPEC 11.3 calls a main run "replaced" once `grader.jsonl` has rows of its repeat, and SPEC 13 now lets the repeat stand in only once it is graded in full. SPEC 11.3 uses the word only for the blind draw, which waits until both runs are final, and then the two agree; ruling 2 keeps 11.3 as it is.
+- The check of the prompt hashes in `filings.summary`, which SPEC does not state: to add to SPEC 17, or to drop from the code.
+
+### Checks
+
+- `ruff check --no-cache .`: "All checks passed!". `ruff format --check --no-cache .`: "83 files already formatted".
+- `pytest -q -p no:cacheprovider`, with `TMPDIR` under `.pytest_cache/`: 579 passed, 28 skipped, 3 deselected, as before.
+- `uv.lock`, `pyproject.toml`, `tests/`, `filings/` and the frozen paths are as at c82813d: `git diff` prints nothing for them.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 134 files read, and nothing found.
+- **The documents:** every table row has its header's number of cells, 95 tables with 832 body rows, nine of the tables new; every relative link (35) and anchor (10) resolves. SPEC, TESTING and LOG have as many code blocks as before. No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this part has a co-author line.
+
+### Commits
+
+In order:
+
+1. Add the agreement with the numeric checker per run to the summary
+2. Let a repeat stand in for its run only once it is graded in full
+3. Say what the summary writes for a run or a repeat not graded yet
+4. Publish verdict_text and say how no verdict names the failed runs
+5. Say that the summary copies the retrieval figures
+6. Say which questions of haiku-1-repeat are answered in T17.6
+7. Add the agreement per run to T17.6's expected values
+8. Add a copy of T17.6 in which the repeat is not graded yet
+9. Say that no verdict has no repeat ending
+10. Add T13.13, the verdict texts of each outcome
+11. Add T17.7, the parts of the summary that T17.6 leaves out
+12. Date and describe the methods of the values that part d adds
+13. Add the log of part d of the eighth fix pass (this entry)
