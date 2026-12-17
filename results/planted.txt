@@ -1,0 +1,34 @@
+P1 caught with=1 after=0 tests/test_search.py::test_t7_1_rrf_two_lists
+P2 caught with=1 after=0 tests/test_data.py::test_t1_3_load_questions_synthetic_row
+P3 caught with=1 after=0 tests/test_chunk.py::test_t4_1_window_bounds
+P4 caught with=1 after=0 tests/test_search.py::test_t6_1_query_text
+P5 caught with=1 after=0 tests/test_numeric.py::test_t11_5d_candidate_number tests/test_numeric.py::test_t11_5d_no_candidate_number
+P6 caught with=1 after=0 tests/test_stats.py::test_t13_1_wilson
+P7 caught with=1 after=0 tests/test_stats.py::test_t13_3_paired_bootstrap tests/test_stats.py::test_t13_3_paired_bootstrap_of_equal_runs
+P8 caught with=1 after=0 tests/test_stats.py::test_t13_4_verdict
+P9 caught with=1 after=0 tests/test_claude.py::test_t10_1_answer_request_body
+P10 caught with=1 after=0 tests/test_backoff.py::test_t20_3_is_retryable_status tests/test_edgar.py::test_t19_4_a_403_stops_every_client
+P11 caught with=1 after=0 tests/test_edgar.py::test_t19_2_fetch
+P12 caught with=1 after=0 tests/test_answer.py::test_t10_8_visible_answer
+P13 caught with=1 after=0 tests/test_hostrun.py::test_t10_6_request_bodies
+P14 caught with=1 after=0 tests/test_metrics.py::test_t12_3_citation_correct
+P15 caught with=1 after=0 tests/test_search.py::test_t6_4_ties_in_chunk_order_collate_c tests/test_search.py::test_t7_7_equal_vectors_in_chunk_order
+P16 caught with=1 after=0 tests/test_textnorm.py::test_t3_1_clean_page_text
+P17 caught with=1 after=0 tests/test_stats.py::test_t13_4_verdict
+P18 caught with=1 after=0 tests/test_stats.py::test_t13_5_impute_example_side_b tests/test_stats.py::test_t13_5_impute_each_kind_of_row
+P19 caught with=1 after=0 tests/test_blind.py::test_t11_7_draw_sample tests/test_blind.py::test_t11_7_a_dropped_run
+P20 caught with=1 after=0 tests/test_freeze.py::test_t14_3_frozen_paths_must_be_clean
+P21 caught with=1 after=0 tests/test_run_claude.py::test_t15_4_the_budget_stops_a_claude_run
+P22 caught with=1 after=0 tests/test_db.py::test_t2_1_check_dsn_refuses
+P23 caught with=1 after=0 tests/test_edgar.py::test_t19_6_check_window
+P24 caught with=1 after=0 tests/test_data.py::test_t1_6_load_dev_questions
+P25 caught with=1 after=0 tests/test_claude.py::test_t10_15_refusal_mid_stream
+P26 caught with=1 after=0 tests/test_mcp_server.py::test_t8_8_citation_url_financebench
+P27 caught with=1 after=0 tests/test_claude.py::test_t10_5_retry_after_an_error_event tests/test_backoff.py::test_t20_8_claude_failure tests/test_backoff.py::test_t20_8_stream_errors_through_call_with_backoff
+P28 caught with=1 after=0 tests/test_freeze.py::test_t14_11_verify_host
+P29 caught with=1 after=0 tests/test_stats.py::test_t13_9_final_verdict
+P30 caught with=1 after=0 tests/test_stats.py::test_t13_9_final_verdict
+P31 caught with=1 after=0 tests/test_run_claude.py::test_t15_5_each_attempt_is_reserved_and_settled tests/test_run_claude.py::test_t15_5_six_failing_attempts tests/test_run_claude.py::test_t15_5_the_budget_refuses_the_retry
+P32 caught with=1 after=0 tests/test_grade.py::test_t11_12_a_batch_that_does_not_fit_shrinks
+P33 caught with=1 after=0 tests/test_hygiene.py::test_h6_no_frozen_module_imports_the_export
+33 of 33 caught
