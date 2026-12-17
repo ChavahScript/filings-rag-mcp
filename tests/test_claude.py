@@ -298,6 +298,58 @@ def test_t10_5_a_400_is_not_retried():
     assert len(client.messages.calls) == 1
 
 
+def test_t10_5_the_reason_of_a_400():
+    """T10.5: the 400, raised as anthropic.BadRequestError, as the SDK raises it for that
+    status: error after 1 attempt, with the class name, a space and the status (SPEC 16)."""
+    client = FakeClient([_status_error(400, "invalid_request_error", anthropic.BadRequestError)])
+    result = _answer_one(client)
+    assert result.status == "error"
+    assert result.attempts == 1
+    assert result.reason == "BadRequestError 400"
+    assert len(client.messages.calls) == 1
+
+
+def _overloaded_529():
+    """A create call that raises anthropic.OverloadedError on a 529 response, as the SDK
+    raises it for that status."""
+    return _status_error(529, "overloaded_error", anthropic.OverloadedError)
+
+
+def _overloaded_event_after_a_text_delta() -> list:
+    """A stream that raises the status-200 `overloaded_error` of an `error` event in the
+    stream (SPEC 23.4) after one text delta."""
+    error_event = _status_error(200, "overloaded_error")
+    assert error_event.status_code == 200 and error_event.type == "overloaded_error"
+    return [message_start(), block_start(0, "text"), text_delta(0, "Partial"), error_event]
+
+
+def _connection_error():
+    """A create call that raises anthropic.APIConnectionError, which has no status."""
+    request = httpx2.Request("POST", "https://api.anthropic.invalid/v1/messages")
+    return anthropic.APIConnectionError(request=request)
+
+
+@pytest.mark.parametrize(
+    ("make_script", "reason"),
+    [
+        (_overloaded_529, "OverloadedError 529"),
+        (_overloaded_event_after_a_text_delta, "APIStatusError 529"),
+        (_connection_error, "APIConnectionError"),
+    ],
+    ids=["overloaded-529", "overloaded-error-event", "connection-error"],
+)
+def test_t10_5_every_attempt_fails(make_script, reason):
+    """T10.5: a client whose every attempt fails, with the default 6 attempts: error after
+    6, with the class name, then a space and the status when there is one (SPEC 16); the
+    status of an error event is that of its type (SPEC 23.4)."""
+    client = FakeClient([make_script() for _ in range(6)])
+    result = _answer_one(client)
+    assert result.status == "error"
+    assert result.attempts == 6
+    assert len(client.messages.calls) == 6
+    assert result.reason == reason
+
+
 @pytest.mark.parametrize(
     ("model", "status", "reason"),
     [
