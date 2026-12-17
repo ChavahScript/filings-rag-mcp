@@ -27,6 +27,7 @@ from filings.meta import run_meta
 from filings.metrics import citation_correct, nearest_rank
 from filings.questions import Question
 from filings.stats import (
+    FinalVerdict,
     agreement_difference,
     checker_labels,
     cohen_kappa,
@@ -128,17 +129,23 @@ WORDING = {
         "between " + A_TEXT + " and " + B_TEXT + "; its 95 % interval, [{L}, {U}] points, "
         "excludes 0."
     ),
-    "no verdict": (
-        "No verdict: {run} has {k} rows that are errors, not run or ungraded, more than the "
-        "{max_failed} allowed{repeat}."
-    ),
 }
+# `no verdict`: one clause per failed run, nemotron-off first, joined by "; ".
+NO_VERDICT = "No verdict: {clauses}."
+NO_VERDICT_CLAUSE = (
+    "{run} has {k} rows that are errors, not run or ungraded, more than the {max_failed} "
+    "allowed{repeat}"
+)
+REPEAT_FAILED_TOO = ", and so does its repeat"
 PROVISIONAL = "Provisional: grader not validated on non-numeric questions. "
+# Just before the full stop that ends the wording, once for each repeat in use (SPEC 13).
 REPEAT_ENDING = " (from the repeat run {run})"
 DISCLOSED = (
     " The grader's agreement with {check} differs by {d} points between the two "
     "configurations; its 95 % interval, [{L}, {U}] points, includes 0."
 )
+# The two checks of the grader rule, in their order (SPEC 13, 23.1).
+CHECKS = ("numeric_checker", "blind")
 CHECK_NAMES = {"numeric_checker": "the numeric checker", "blind": "the owner's labels"}
 
 
@@ -296,8 +303,9 @@ def _agreement_cell(agree: int, n: int, z: float) -> dict | None:
     return {"value": agree / n, "ci95": list(wilson(agree, n, z)), "agree": agree, "n": n}
 
 
-def _points(x: float) -> str:
-    """A bound in points, to one decimal (SPEC 13, "Wording")."""
+def points(x: float) -> str:
+    """A d or a bound in points, as the wording of SPEC 13 writes it: `format(x, ".1f")`,
+    except that "-0.0" is written "0.0" (SPEC 13, 23.1)."""
     text = format(x, ".1f")
     return "0.0" if text == "-0.0" else text
 
@@ -585,66 +593,80 @@ def _agreement_entry(check: tuple[float, float, float] | None, n_a, n_b, disclos
 
 
 def verdict_text(
-    final,
-    primary: Intervals,
+    final: FinalVerdict,
     primary_verdict: str,
-    favouring: Intervals,
-    checks: dict[str, tuple[float, float, float] | None],
-    failed: list[tuple[Run, int, bool]],
-    repeats: list[str],
-    n: int,
-    cfg: dict,
+    primary: tuple[tuple[float, float], tuple[float, float]],
+    favouring_nemotron: tuple[tuple[float, float], tuple[float, float]],
+    agreement: tuple[tuple[float, float, float] | None, tuple[float, float, float] | None],
+    failed: Sequence[tuple[str, int, bool]] = (),
+    repeats: Sequence[str] = (),
+    n: int = 150,
+    margin: float = 10.0,
+    max_failed: int = 5,
 ) -> str:
-    """The whole text reported (SPEC 13, 18): the provisional prefix if any, the wording, the
-    repeat ending if any, and the sentence of each disclosed check."""
-    stats = cfg["stats"]
-    margin = format(stats["margin_points"], "g")
-    bounds = {
-        "Lb": _points(primary.bootstrap[0]),
-        "Ub": _points(primary.bootstrap[1]),
-        "Lt": _points(primary.tango[0]),
-        "Ut": _points(primary.tango[1]),
-        "Lb_f": _points(favouring.bootstrap[0]),
-        "Ub_f": _points(favouring.bootstrap[1]),
-        "Lt_f": _points(favouring.tango[0]),
-        "Ut_f": _points(favouring.tango[1]),
-    }
+    """`main_comparison.verdict_text` (SPEC 13, 17, 23.1).
+
+    The provisional prefix when `final.provisional`; the wording of `final.verdict`, or for
+    `inconclusive` after a primary `inferior` that of its own row, with the repeat ending of
+    each name of `repeats`, in order, before its full stop, except in `no verdict`, which has
+    none; then the sentence of each check of `final.disclose`, in order.
+
+    `primary` and `favouring_nemotron` are the (bootstrap, Tango) intervals under the two
+    imputations, each (L, U) in points; `agreement` is the (d, L, U) of the numeric checker
+    and of the blind labels, None for a check with no items; `failed` holds, for `no
+    verdict`, each failed run as (its name, its rows `error`, `not_run` or `ungraded`,
+    whether its repeat is in use and failed too), nemotron-off first. Every bound and d is
+    written by `points`, and the margin by `format(margin, "g")`.
+    """
+    checks = dict(zip(CHECKS, agreement, strict=True))
     if final.verdict == "no verdict":
-        parts = [
-            WORDING["no verdict"]
-            .format(
-                run=run.name.removesuffix(REPEAT_SUFFIX),
-                k=count,
-                max_failed=stats["max_failed_rows"],
-                repeat=", and so does its repeat" if repeat_failed else "",
+        if not failed:
+            raise ValueError("verdict_text: no verdict needs the failed runs")
+        clauses = [
+            NO_VERDICT_CLAUSE.format(
+                run=run, k=k, max_failed=max_failed, repeat=REPEAT_FAILED_TOO if too else ""
             )
-            .removeprefix("No verdict: ")
-            for run, count, repeat_failed in failed
+            for run, k, too in failed
         ]
-        return "No verdict: " + "; ".join(part.removesuffix(".") for part in parts) + "."
+        return NO_VERDICT.format(clauses="; ".join(clauses))
     if final.verdict == "inconclusive (grader)":
-        name = next(
+        # The check whose interval excludes 0, the numeric checker if both do.
+        excluding = [
             name
-            for name in ("numeric_checker", "blind")
+            for name in CHECKS
             if checks[name] is not None and (checks[name][1] > 0 or checks[name][2] < 0)
-        )
-        d, low, high = checks[name]
+        ]
+        if not excluding:
+            raise ValueError("verdict_text: inconclusive (grader) needs a check that excludes 0")
+        d, low, high = checks[excluding[0]]
         text = WORDING["inconclusive (grader)"].format(
-            check=CHECK_NAMES[name], d=_points(d), L=_points(low), U=_points(high)
+            check=CHECK_NAMES[excluding[0]], d=points(d), L=points(low), U=points(high)
         )
     else:
+        (bootstrap, tango), (bootstrap_f, tango_f) = primary, favouring_nemotron
         key = final.verdict
-        if final.verdict == "inconclusive" and primary_verdict == "inferior":
+        if key == "inconclusive" and primary_verdict == "inferior":
             key = "inconclusive, primary inferior"
-        text = WORDING[key].format(m=margin, n=n, **bounds)
+        text = WORDING[key].format(
+            m=format(margin, "g"),
+            n=n,
+            Lb=points(bootstrap[0]),
+            Ub=points(bootstrap[1]),
+            Lt=points(tango[0]),
+            Ut=points(tango[1]),
+            Lb_f=points(bootstrap_f[0]),
+            Ub_f=points(bootstrap_f[1]),
+            Lt_f=points(tango_f[0]),
+            Ut_f=points(tango_f[1]),
+        )
+    endings = "".join(REPEAT_ENDING.format(run=run) for run in repeats)
+    text = text.removesuffix(".") + endings + "."
     if final.provisional:
         text = PROVISIONAL + text
-    for run in repeats:
-        text += REPEAT_ENDING.format(run=run)
     for name in final.disclose:
         d, low, high = checks[name]
         text += DISCLOSED.format(
-            check=CHECK_NAMES[name], d=_points(d), L=_points(low), U=_points(high)
+            check=CHECK_NAMES[name], d=points(d), L=points(low), U=points(high)
         )
     return text
 
@@ -714,23 +736,26 @@ def main_comparison(runs: dict[tuple[str, str], Run], results: Results, cfg: dic
         float(stats["disclose_agreement_difference_points"]),
     )
     max_failed = int(stats["max_failed_rows"])
+    # SPEC 13: `no verdict` names each failed run, never its repeat, with its own count,
+    # and says when the repeat in use failed too.
     failed = []
     for run, count in ((run_a, failed_a), (run_b, failed_b)):
         if count > max_failed:
-            original = runs.get((run.setting, run.name.removesuffix(REPEAT_SUFFIX)), run)
-            is_repeat = run.name.endswith(REPEAT_SUFFIX)
-            failed.append((original, _failed_count(original), is_repeat))
+            name = run.name.removesuffix(REPEAT_SUFFIX)
+            original = runs.get((run.setting, name), run)
+            failed.append((name, _failed_count(original), run.name != name))
     repeats = [run.name for run in (run_a, run_b) if run.name.endswith(REPEAT_SUFFIX)]
     text = verdict_text(
         final,
-        intervals["primary"],
         primary,
-        intervals["favour_nemotron"],
-        checks,
+        (intervals["primary"].bootstrap, intervals["primary"].tango),
+        (intervals["favour_nemotron"].bootstrap, intervals["favour_nemotron"].tango),
+        (checks["numeric_checker"], checks["blind"]),
         failed,
-        repeats if final.verdict != "no verdict" else [],
-        len(run_a.rows),
-        cfg,
+        repeats,
+        n=len(run_a.rows),
+        margin=float(stats["margin_points"]),
+        max_failed=max_failed,
     )
 
     def interval_fields(found: Intervals) -> dict:
