@@ -191,12 +191,13 @@ def test_t8_2_search_result_fields(model_dir):
         (lambda: mcp_server.search_filings("   "), "query"),
         (lambda: mcp_server.search_filings("revenue", k=0), "k"),
         (lambda: mcp_server.search_filings("revenue", k=21), "k"),
-        (lambda: mcp_server.get_page("TOY_2020_10K", 0), "page"),
+        (lambda: mcp_server.get_page("TOY_2020_10K", 0), "page 0"),
     ],
     ids=["empty query", "query of spaces", "k=0", "k=21", "page 0"],
 )
 def test_t8_3_arguments_checked_before_any_connection(call, names):
-    """T8.3 (SPEC 8): bad arguments raise ToolError naming the problem; no fake is called."""
+    """T8.3 (SPEC 8): bad arguments raise ToolError naming the problem; no fake is called.
+    The page is named as SPEC 23 (Messages) names one: `page 0`."""
     connect, embedder = Recorder(), Recorder()
     mcp_server.configure(mcp_server.Deps(connect=connect, embedder=embedder))
     with pytest.raises(ToolError) as info:
@@ -204,6 +205,8 @@ def test_t8_3_arguments_checked_before_any_connection(call, names):
     message = str(info.value)
     if names == "k":
         assert re.search(r"\bk\b", message), message
+    elif names == "page 0":
+        assert re.search(r"(?<!\w)page 0(?!\w)", message), message
     else:
         assert names in message.lower(), message
     assert connect.calls == []
