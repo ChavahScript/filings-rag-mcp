@@ -38,6 +38,11 @@ def test_t10_8_visible_answer(completion, reasoning, expected):
             True,
         ),
         ("`Final answer:` `7.5%`", "7.5%", False),
+        # str.splitlines() ends a line at "\r\n" and at U+2028; the whitespace stripped is
+        # whatever Python's \s matches: the tab, U+3000 and the no-break space U+00A0.
+        ("Total 5\r\nFinal answer:\t1,234\t", "1,234", False),
+        ("Final answer: 1\N{LINE SEPARATOR}Final answer: 2", "2", False),
+        ("\N{IDEOGRAPHIC SPACE}Final answer:\N{NO-BREAK SPACE}7\N{NO-BREAK SPACE}", "7", False),
     ],
 )
 def test_t10_9_final_answer_and_declined(text, final, declined):
