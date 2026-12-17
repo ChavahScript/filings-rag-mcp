@@ -19,6 +19,7 @@ import copy
 import fcntl
 import hashlib
 import json
+import logging
 import os
 import random
 import shutil
@@ -452,6 +453,100 @@ def test_t11_3_grading_through_the_fake_batch_client(tmp_path, monkeypatch):
         {"batch_id": event[1], "custom_ids": event[2], "created_utc": NOW_UTC, "ended_utc": NOW_UTC}
         for event in (first, retry, group2)
     ]
+
+
+class FakeBatchesWithGaps(FakeBatches):
+    """The fake of T11.3, in which a scripted result of None leaves the request out of its
+    batch's results: the batch gives no entry for it."""
+
+    def results(self, batch_id, **kwargs):
+        for entry in super().results(batch_id, **kwargs):
+            if entry.result is not None:
+                yield entry
+
+
+def unknown_result() -> SimpleNamespace:
+    """An entry's result of a type that SPEC 11.1 does not name."""
+    return SimpleNamespace(type="unknown")
+
+
+def succeeded_with_cache_writes(tokens: int) -> SimpleNamespace:
+    """A succeeded result with a valid grade whose usage also has cache_creation_input_tokens
+    and, like every usage of this fake, no cache_creation."""
+    result = succeeded()
+    result.message.usage.cache_creation_input_tokens = tokens
+    assert not hasattr(result.message.usage, "cache_creation")
+    return result
+
+
+def test_t11_3_a_result_missing_or_of_an_unknown_type(tmp_path, monkeypatch, caplog):
+    """T11.3, a result missing, or of an unknown type (SPEC 11.1, step 3; 12.6): each counts
+    as errored, with no usage, and is retried; cache writes without a split are priced as
+    5-minute writes."""
+    monkeypatch.chdir(tmp_path)
+    caplog.set_level(logging.WARNING, logger="filings.grade")
+    ledger = tmp_path / "spend.jsonl"
+    keys = {q: ("single", "nemotron-off", q) for q in "hij"}
+    requests = {keys[q]: grader_request(f"Grader prompt {q}.") for q in keys}
+    ids = {q: cid(keys[q]) for q in keys}
+    script = {
+        ids["h"]: [None, succeeded()],  # no entry in the first batch's results
+        ids["i"]: [unknown_result(), succeeded()],
+        ids["j"]: [succeeded_with_cache_writes(1000), succeeded()],
+    }
+    events: list = []
+    batches = FakeBatchesWithGaps(events, ledger, script)
+    client = SimpleNamespace(messages=SimpleNamespace(batches=batches))
+    budget = Budget(limit_usd=10, ledger=ledger, now=fixed_now())
+
+    results = grade_all(
+        client,
+        requests,
+        budget,
+        now=fixed_now(),
+        sleep=recording_sleep(events),
+        rand=lambda: 0.5,
+        batch_log=tmp_path / "grades" / "batches.jsonl",
+    )
+
+    # The first batch holds h, i and j; the retry batch exactly h and i.
+    made = creates(events)
+    assert len(made) == 2
+    (_, first), (_, retry) = made
+    assert sorted(first[2]) == sorted(ids.values())
+    assert sorted(retry[2]) == sorted([ids["h"], ids["i"]])
+
+    # h and i are graded after 2 attempts, each with the failure errored from its first; j
+    # after 1 attempt.
+    assert set(results) == set(keys.values())
+    for q in "hi":
+        result = results[keys[q]]
+        assert (result.label, result.attempts, list(result.failures)) == (
+            "correct",
+            2,
+            ["errored"],
+        ), q
+    result = results[keys["j"]]
+    assert (result.label, result.attempts, list(result.failures)) == ("correct", 1, [])
+
+    # h's and i's first attempts are settled at 0. j's is settled at 0.0055: 1,000 × $2 +
+    # 100 × $10 + 1,000 × $2.50 per million, the batch price, with its cache writes at the
+    # 5-minute price (tolerance 1e-12).
+    final = read_jsonl(ledger)
+    for q in "hi":
+        assert [line["usd"] for line in lines_of(final, f"{ids[q]}#1", "settle")] == [0], q
+    settled = lines_of(final, f"{ids['j']}#1", "settle")
+    assert len(settled) == 1
+    assert abs(settled[0]["usd"] - 0.0055) <= 1e-12
+
+    # For each of h and i, a WARNING record of filings.grade, with the first batch's id.
+    warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "filings.grade" and record.levelno == logging.WARNING
+    ]
+    for q in "hi":
+        assert f"batch {first[1]} gave no result for {ids[q]}; taken as errored" in warnings, q
 
 
 # --- T11.10, T11.12: batches and the budget ---------------------------------------------
