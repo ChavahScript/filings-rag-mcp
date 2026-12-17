@@ -1010,6 +1010,133 @@ def test_t14_10_run_setting_checks_the_packet_first(tmp_path, monkeypatch):
     assert json.loads(json.dumps(returned)) == meta
 
 
+@dataclasses.dataclass(frozen=True)
+class GpuRepo:
+    """The temporary repository of T14.10, with a packet whose hashes match its files."""
+
+    repo: Path
+    packet: Path
+    out_dir: Path
+    server_log: Path
+
+
+def gpu_repo(tmp_path: Path, monkeypatch) -> GpuRepo:
+    """The repository and packet of T14.10, with matching hashes. The working folder is
+    another temporary folder, so that only `repo` locates the packet's files and
+    config/eval.toml."""
+    repo = tmp_path / "repo"
+    files = {
+        ".gitignore": "data/\n",
+        "config/eval.toml": spec_block("23.3", "toml"),
+        "config/freeze.json": json.dumps({"schema": "filings-rag-mcp/freeze/1"}, indent=2) + "\n",
+        "filings/__init__.py": '"""A synthetic package."""\n',
+        "filings/backoff.py": '"""A synthetic module."""\n',
+        "filings/config.py": '"""Another synthetic module."""\n',
+        "filings/hostrun.py": '"""A third synthetic module."""\n',
+        PINS_REL: pins_text(),
+    }
+    for rel, text in files.items():
+        write(repo / rel, text)
+    setting_dir = repo / "data" / "runs" / "single"
+    prompts_path = setting_dir / "prompts.jsonl"
+    write(
+        prompts_path,
+        "".join(
+            json.dumps({"id": qid, "prompt_sha256": sha256_bytes(p.encode()), "prompt": p}) + "\n"
+            for qid, p in PROMPTS
+        ),
+    )
+    server_log = repo / "data" / "runs" / "server.log"
+    write(server_log, "A synthetic start-up line.\n" + MAX_CONCURRENCY_LINE + "\n")
+    git(repo, "init", "-q", "-b", "main")
+    head = commit_all(repo, "Add the synthetic repository")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+
+    packet = setting_dir / "packet.json"
+    good = {
+        "setting": "single",
+        "commit": head,
+        "freeze_commit": head,
+        "freeze_sha256": sha256_file(repo / "config" / "freeze.json"),
+        "amendments": [],
+        "prompts_sha256": sha256_file(prompts_path),
+        "n_prompts": len(PROMPTS),
+        "files": {rel: sha256_file(repo / rel) for rel in PACKET_FILES},
+    }
+    write(packet, json.dumps(good, indent=2) + "\n")
+    return GpuRepo(repo, packet, setting_dir / "nemotron-off", server_log)
+
+
+def run_gpu_repo(gpu: GpuRepo, *, clock, stop_at: float | None = None) -> dict:
+    """run_setting on the fakes of T14.10, with now fixed at 2027-01-05T10:00:00Z; the
+    meta that it writes."""
+    server = FakeServer()
+    hostrun.run_setting(
+        gpu.packet,
+        gpu.repo,
+        "nemotron-off",
+        gpu.out_dir,
+        get_json=server.get_json,
+        post_json=server.post_json,
+        open_stream=server.open_stream,
+        run_cmd=host_run_cmd,
+        sampler=make_sampler([]),
+        server_log=gpu.server_log,
+        clock=clock,
+        now=lambda: datetime(2027, 1, 5, 10, 0, 0, tzinfo=UTC),
+        sleep=no_sleep,
+        rand=lambda: 0.5,
+        stop_at=stop_at,
+    )
+    return json.loads((gpu.out_dir / "meta.json").read_text(encoding="utf-8"))
+
+
+def test_t14_10_the_meta_without_a_stop_line(tmp_path, monkeypatch):
+    """T14.10 (SPEC 16): with matching hashes and no stop line, meta.json has stop_at_utc
+    null and the command of the run, without --stop-at."""
+    gpu = gpu_repo(tmp_path, monkeypatch)
+    meta = run_gpu_repo(gpu, clock=Clock())
+    setting = json.loads(gpu.packet.read_bytes())["setting"]
+    assert meta["stop_at_utc"] is None
+    assert meta["command"] == ["filings.hostrun", "--setting", setting, "--run", "nemotron-off"]
+
+
+@pytest.mark.parametrize(
+    ("stop_at", "stop_at_utc"),
+    [(4600.4, "2027-01-05T11:00:00Z"), (4600.6, "2027-01-05T11:00:01Z")],
+)
+def test_t14_10_the_stop_line_rebuilt_from_the_clocks(tmp_path, monkeypatch, stop_at, stop_at_utc):
+    """T14.10 (SPEC 16): a clock that always returns 1000.0 and now at 2027-01-05T10:00:00Z.
+    stop_at_utc is now() + (stop_at - clock()), 3,600.4 s or 3,600.6 s, rounded to the
+    nearest second, and the command ends with --stop-at and that time."""
+    gpu = gpu_repo(tmp_path, monkeypatch)
+    meta = run_gpu_repo(gpu, clock=lambda: 1000.0, stop_at=stop_at)
+    setting = json.loads(gpu.packet.read_bytes())["setting"]
+    assert meta["stop_at_utc"] == stop_at_utc
+    assert meta["command"] == [
+        "filings.hostrun",
+        "--setting",
+        setting,
+        "--run",
+        "nemotron-off",
+        "--stop-at",
+        stop_at_utc,
+    ]
+
+
+def test_t14_10_verify_packet_returns_the_packet_and_its_sha256(tmp_path, monkeypatch):
+    """T14.10 (SPEC 23.1): verify_packet with matching hashes returns the packet, parsed, and
+    the SHA-256 of its bytes."""
+    gpu = gpu_repo(tmp_path, monkeypatch)
+    data = gpu.packet.read_bytes()
+    assert hostrun.verify_packet(gpu.packet, gpu.repo) == {
+        "packet": json.loads(data),
+        "sha256": sha256_bytes(data),
+    }
+
+
 # --- T14.11 ------------------------------------------------------------------------------
 
 
