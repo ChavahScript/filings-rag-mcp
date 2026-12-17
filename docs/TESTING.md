@@ -8,14 +8,14 @@ Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the 
 - Seeds are fixed below and are never drawn again after a failure.
 - The tests are written separately, before the code is seen, and committed first, failing against stubs ([AGENT-WORKFLOW](AGENT-WORKFLOW.md)).
 
-**How the expected values were made.** Every expected value in this file was computed twice by two separate methods, and the two agreed in every case: on 2026-12-15, and on 2026-12-16 for those that the eighth fix pass and its parts b, c and d added (LOG). The methods:
+**How the expected values were made.** Every expected value in this file was computed twice by two separate methods, and the two agreed in every case: on 2026-12-15, and on 2026-12-16 for those that the eighth fix pass and its parts b, c, d and e added (LOG). The methods:
 
 - exact fractions and floating point (RRF, Wilson, McNemar, costs, tolerances, kappa; in T17.6 and T17.7 also the differences, means, rates and the ledger total);
 - 80-digit decimals and floating point (the Wilson, Tango and Newcombe intervals of T17.6 and T17.7);
 - two implementations of the same rule written apart from each other (text cleaning, normalisation, the numeric checker's word rule, prompt rendering, the bootstrap);
 - a regular expression and a hand parser (the 52 single-number answers);
 - a library call and a reimplementation of its algorithm (`random.shuffle`, `random.sample`, `random.random`);
-- the rules of a fixture and its files as written (the counts of T17.6, its copies and T17.7, the citations and flips of T17.7 also counted by hand), and a text filled in from SPEC's wording by a program and one written out by hand (their verdict texts and those of T13.13).
+- the rules of a fixture and its files as written (the counts of T17.6, its copies and T17.7, the citations and flips of T17.7 also counted by hand, and the rows that the faults of T17.8 change), and a text filled in from SPEC's wording by a program and one written out by hand (their verdict texts and those of T13.13).
 
 Those scripts are not part of the repository, so no reference implementation sits next to the code. The data facts come from `docs/checks/evidence_pages.json` and DATA.md.
 
@@ -767,6 +767,7 @@ Times are taken where each engine runs: Nemotron's on the GPU host, Claude's fro
 | T17.5 | in a temporary folder, a copy of README and F saved as `summary.json`: `main(["--write", <copy>, "--summary", <summary.json>])`, then `--check` with the same arguments; then one digit of the block changed and `--check` again; then three copies of README with broken markers (no begin line; two begin lines; the end line before the begin line), each given to `--write` and to `--check` | `--write` returns 0, puts B and a newline between the marker lines, and leaves every byte outside them as it was; `--check` returns 0; after the change it returns 1 and the file is unchanged; for each broken copy both return 2 and the file is unchanged |
 | T17.6 | `filings.summary.main([])` end to end (SPEC 12, 13, 17, 23.1), run from a temporary repository whose gate passes, as in T11.14 (`monkeypatch.chdir`), with the fixture below; then from two copies of it: one whose `results/grades/numeric.jsonl` keeps only its 39 rows whose `label` and `grader_label` are both `correct`, and one in which `haiku-1-repeat` is answered but not graded yet (below) | returns 0 and writes `results/summary.json` with exactly the keys of SPEC 17 and the values below: fractions to 1e-12, the Tango bounds and the Newcombe d and bounds to 1e-9, kappa to 1e-15, and ints, strings, booleans and `null` exactly. `meta` has exactly the keys of SPEC 16's first table, with `command` `["filings.summary"]`, `freeze_commit` and `head` F, `freeze_sha256` the SHA-256 of `config/freeze.json` and `amendments` `[]`. Each copy differs only in the values that its table lists |
 | T17.7 | `filings.summary.main([])` end to end, for the parts that T17.6 leaves out (SPEC 11.2 to 11.4, 12.2, 12.3, 13, 15, 17): the retrieval figures, citation correctness, the blind agreement, the grader repeat, the ledger, the flips and the shared runs. Run as T17.6, from T17.6's fixture with the files below added | returns 0 and writes `results/summary.json` with exactly the keys of SPEC 17, `meta` as in T17.6, and T17.6's values with its tolerances, except those that T17.7's tables below list |
+| T17.8 | `filings.summary.main([])`, run as T17.6, from T17.6's or T17.7's fixture with the faults below (SPEC 17, Errors) | each case raises `ValueError` with the message given below, and no `results/summary.json` is written. A message given in full, that of an answer file, is matched in full, since SPEC 17 fixes it; any other must contain each part listed: a path, a `<setting>/<run>`, an id, a status or a key, and the words that SPEC 17 gives |
 
 T17.6, the fixture, in a temporary repository built as T11.14's: the ten files of `mac_files`, with `config/eval.toml` as SPEC gives it, and a freeze commit F whose `config/freeze.json` pins the questions below; then the files below, outside the frozen paths. Nothing else is under `results/`: no retrieval file, no `blind-summary.json`, no `grader-repeat.jsonl` and no ledger. Question i is the one whose id is `financebench_id_9` followed by i in four digits, from `financebench_id_90001` to `financebench_id_90150`.
 
@@ -1044,6 +1045,27 @@ The other values that change:
 `verdict_text` is the wording of `inconclusive (grader)` for the blind check, with the repeat ending before its full stop, and then the disclosed numeric check (SPEC 13); it is never provisional:
 
 `Inconclusive (grader): the grader's agreement with the owner's labels differs by -28.6 points between Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) and Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens); its 95 % interval, [-50.2, -4.5] points, excludes 0 (from the repeat run haiku-1-repeat). The grader's agreement with the numeric checker differs by -15.0 points between the two configurations; its 95 % interval, [-38.0, 9.4] points, includes 0.`
+
+T17.8, the faults, one change to a fixture each; question i is that of T17.6:
+
+| Fault | Fixture and change | Message |
+|---|---|---|
+| a key twice in `grader.jsonl` | T17.6's, with the row of (`single`, `nemotron-off`, question 2) of `results/grades/grader.jsonl` written twice, the copy right after it | names `results/grades/grader.jsonl` and `single/nemotron-off/financebench_id_90002` |
+| an answer row twice | T17.6's, with the row of question 3 of `results/answers/single/haiku-1-repeat.jsonl` written twice, the copy right after it | `results/answers/single/haiku-1-repeat.jsonl: more than one row for financebench_id_90003` |
+| an answer row missing | T17.6's, with the row of question 150 taken out of `results/answers/single/haiku-1.jsonl` | `results/answers/single/haiku-1.jsonl: no row for financebench_id_90150` |
+| ids not in the question list | T17.6's, with two rows added at the end of `results/answers/single/nemotron-off.jsonl`, copies of its row of question 2 with the ids `financebench_id_99999` and then `financebench_id_99998` | `results/answers/single/nemotron-off.jsonl: financebench_id_99998 is not a question of the question list`: the first in sorted order, not in file order |
+| a status not of SPEC 10.3 | T17.6's, with the `status` of question 141's row of `haiku-1.jsonl` set to `"timeout"` | names `single/haiku-1`, `financebench_id_90141` and `timeout` |
+| no retrieval row | T17.7's, with the row of question 5 taken out of `results/retrieval/single.jsonl` | names `single/nemotron-off`, `financebench_id_90005` and `results/retrieval/single.jsonl`, with the words `no row in` |
+| another prompt hash | T17.7's, with the `prompt_sha256` of question 5's row of `results/retrieval/single.jsonl` set to 64 zeros | names the same three, with the words `prompt SHA-256` and `differs` |
+| a repeat grade with no first grade | T17.7's, with the `id` of the row of item 33 (`nemotron-off`, question 2) of `results/grades/grader-repeat.jsonl` set to that of question 7, which is `error` in `nemotron-off` and has no grade | names `results/grades/grader-repeat.jsonl` and `single/nemotron-off/financebench_id_90007` |
+
+Question 5 of `nemotron-off` is `answered` and not declined, and questions 1 to 4 keep their retrieval rows, so the first run checked, `single/nemotron-off`, raises at question 5.
+
+The order of the checks (SPEC 17), with several of the faults above at once; each step raises the fault named, and its message is matched as above:
+
+- T17.6's, with the row of question 1 of `haiku-1.jsonl` written twice, the copy right after it, and its row of question 2 taken out: `results/answers/single/haiku-1.jsonl: more than one row for financebench_id_90001`, since the three checks of an answer file run in that order.
+- T17.6's, with the key twice in `grader.jsonl`, the row of question 150 taken out of `haiku-1.jsonl`, and the `status` of question 7's row of `nemotron-off.jsonl` set to `"timeout"`: the fault of `grader.jsonl`; without it, the row missing from `haiku-1.jsonl`, though `nemotron-off` comes first in `runs`; without both, the status, naming `single/nemotron-off`, `financebench_id_90007` and `timeout`.
+- T17.7's, with the retrieval row of question 5 taken out, the `status` of question 141's row of `haiku-1.jsonl` set to `"timeout"`, and the row of item 33 of `grader-repeat.jsonl` changed as above: the retrieval row of `single/nemotron-off`; without it, the status of `single/haiku-1`; without both, the row of `grader-repeat.jsonl`.
 
 ## 18. Website export (SPEC 18)
 
