@@ -1720,3 +1720,80 @@ In order:
 
 1. Add dev/dropped.json: the check disputes no development question
 2. Add the log of checking the development set (this entry)
+
+## 2026-12-17: Development runs, part a: the Claude runs of the first pass (PLAN M5)
+
+The development set was searched and its run packet written, and Claude Haiku (`haiku-1`) and Claude Sonnet (`sonnet`) answered its 30 questions live, as the first development pass (SPEC 15, step 3). Nothing was graded: the whole first pass is graded at once in part c, after the Nemotron runs of part b. `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `docs/`, `uv.lock` and `pyproject.toml` are as at c05e122.
+
+**Not run:** no grading, no GPU host, no ssh, no AWS and no SEC call. The network carried only the Anthropic API requests of `filings.run_claude`: 60 requests, one attempt each. The commands of retrieval and of the runs ran under `caffeinate -i`, with their output in the git-ignored `data/logs/`. PostgreSQL ran only in `filings-rag-pg`, started with `scripts/db.sh start` and stopped at the end.
+
+The numbers in brackets are those of the commit list below.
+
+### The plan
+
+Written before anything was spent.
+
+- **Runs**, all in the setting `dev`: `haiku-1` and `sonnet`, Claude, live on the Mac; `nemotron-off` and `nemotron-on`, vLLM, in the GPU session of part b.
+- **The first pass, in order:** retrieval and the run packet; `haiku-1`; `sonnet`; the GPU session, `nemotron-off` then `nemotron-on`, collected on the Mac (part b); then one grading, `filings.grade --setting dev` (part c), of every `answered` row of the four runs (SPEC 11.1). That is the pass SPEC 15's table counts: 60 Claude answers and 120 grades.
+- **The second pass**, after the amendments that the first pass leads to: `haiku-1` and `sonnet` again, with the same request keys (SPEC 15), then the grading again, of every `answered` row of the four runs. Nemotron is not run again: its rows of the first pass stay, and are graded again.
+- **Budgets:** each command gets `--budget-usd` 15 minus the ledger total at its start, so that all of them together spend at most $15 (SPEC 15). The ledger does not exist yet, so `haiku-1` gets 15.
+- **Readings where SPEC is open**, each the one that spends least:
+  - one Haiku run on the development set, `haiku-1`, the run of T15.2's key `dev/haiku-1/dev-01#1`; not `haiku-2`, and no `shared` run, since `dev` has only its own scope;
+  - no `nemotron-off-2`;
+  - the second pass repeats the two Claude runs and the grading, not the Nemotron runs.
+
+### Retrieval and the run packet
+
+- `caffeinate -i uv run --offline python -m filings.retrieve --setting dev`, from 17:14:58Z to 17:15:00Z, exit 0: 30 questions, page recall@10 0.917 and MRR@10 0.705 [1]. At its end it wrote the run packet: 30 prompts, commit c05e122 [2].
+- `caffeinate -i uv run --offline python -m filings.packet --setting dev`, at 17:15:05Z, exit 0, wrote the same packet again: `shasum -a 256` gives `f1341ea3c824f4b75e6bf108fd9641551f4312223864e197d147562a3dd9ba63` for `data/runs/dev/packet.json` and `results/packets/dev.json`, before and after. Its `prompts_sha256` is that of `data/runs/dev/prompts.jsonl`, `93bbbf9bc51d2e33f922c9d0f750845bcc7bbedf7db33733618240c73e32dd14`.
+- The 30 prompts, read by a script: 13,273 to 20,296 bytes (mean 16,682), and 10 passages each (`passage_count`).
+- `results/retrieval/dev-summary.json`: fused page recall@1, @3, @5 and @10 of 0.533, 0.85, 0.9 and 0.917; at 10, the vector list alone 0.933 and the full-text list 0.883.
+- Gold pages not among the fused 10, from `results/retrieval/dev.jsonl`: `dev-02` misses page 34 of `APPLE_2022_10K` (its page 32 is at rank 2); `dev-07` page 39 of `MCDONALDS_2022_10K` (page 36 at rank 9); `dev-13` its one page, 47 of `ORACLE_2023_10K`; `dev-17` page 64 of `SALESFORCE_2023_10K` (page 61 at rank 3).
+
+### The Claude runs
+
+- `caffeinate -i uv run --offline python -m filings.run_claude --setting dev --run haiku-1 --budget-usd 15`: ledger total 0.0 at its start, with no ledger yet, and limit 15.0. Exit 0, 30 `answered` [3].
+- `caffeinate -i uv run --offline python -m filings.run_claude --setting dev --run sonnet --budget-usd 14.974188`: 15 minus the ledger total at its start, 0.0258111, rounded down to the millionth. Limit 14.9999991. Exit 0, 30 `answered` [4].
+
+### Measured
+
+A script read the answer rows and metas of `results/answers/dev/` and the ledger. TTFA and total are by nearest rank over the 30 rows (SPEC 12.4); tokens are over the 30 rows (SPEC 12.5).
+
+- **`haiku-1`**, from 17:15:30Z to 17:15:40Z by its meta, `budget_stopped` false:
+  - 30 `answered`, each in 1 attempt, all with `stop_reason` `end_turn`; no flag, refusal or error;
+  - input tokens: mean 6,259.4, max 7,241; output tokens, thinking included: mean 468.9, max 1,019; no cache tokens;
+  - TTFA p50 1.53 s and p90 2.15 s; total p50 2.29 s, p90 3.17 s and max 4.68 s;
+  - spend $0.025811: $0.000860 a request, $0.86 per 1,000 questions.
+- **`sonnet`**, from 17:16:19Z to 17:16:28Z by its meta, `budget_stopped` false:
+  - 30 `answered`, each in 1 attempt, all `end_turn`; no flag, refusal or error;
+  - input tokens: mean 6,259.4, max 7,241, the same counts as Haiku's; output tokens: mean 224.5, max 562; no cache tokens;
+  - TTFA p50 0.56 s and p90 1.07 s; total p50 1.65 s, p90 3.26 s and max 5.02 s;
+  - spend $0.442902: $0.014763 a request, $14.76 per 1,000 questions.
+- **The answers.** In both runs, every visible answer has one line that holds the words "final answer", and `final_answer` parses for 30 of 30. 3 are declined, the same three in both runs: `dev-02`, `dev-07` and `dev-13`, the questions whose gold pages retrieval did not all find (above). No citation is bad. Of the 27 answers not declined, 27 cite a passage on a gold page, in each run (SPEC 12.3). Sonnet's `dev-13` cites nothing.
+- **The rows.** In both runs, the ids, their order and the prompt SHA-256 equal those of `prompts.jsonl`, and every row has exactly the keys of SPEC 16.
+- **The ledger** `results/spend.jsonl` [5]: 120 lines, 60 reservations and 60 settlements, all of `filings.run_claude`, and no open reservation. Its total (`filings.budget.ledger_total`) is $0.4687131: $0.025811 settled for `haiku-1` and $0.442902 for `sonnet`.
+
+### CHECKs settled
+
+- **The form of `model` (SPEC 10.2):** the API returns the requested id itself, without a date: `claude-haiku-5-5` in 30 of 30 responses, and `claude-sonnet-5-5` in 30 of 30. No row is `model_mismatch`.
+- **The full-text query text (T6.1):** `TMPDIR="$PWD/.pytest_cache/tmp" uv run --offline pytest -q -p no:cacheprovider -rA tests/test_search.py -k t6_1`, with the database up: 1 passed. On the corpus database, which reports `17.12 (Debian 17.12-1.pgdg13+1)`, `filings.search.fts_query_text` gives `'revenu' | 'growth' | '2022'` for "What was the revenue growth in 2022?", as TESTING expects.
+- **The ONNX names and pooling** were settled at M3: this log, 2026-12-17, "Data prep (PLAN M3)", Downloads, item 3, "The check of SPEC 5".
+
+The CHECKs of the GPU host and of the grader are for parts b and c.
+
+### Left open
+
+- **Tokens against the planning assumptions:** the prompts average 6,259.4 input tokens (max 7,241), above the 5,000 or so assumed (SPEC 10.1, 15). The answers' output tokens, thinking included, average 468.9 for Haiku and 224.5 for Sonnet, below the 1,500 to 2,500 assumed (SPEC 15). Both go into the amendment after M5 (PLAN M5), with the figures of parts b and c.
+- **Retrieval misses:** both engines declined the three questions whose gold pages were not all among the fused 10 (`dev-02`, `dev-07` and `dev-13`). `dev-17` misses one of its two pages, and both engines answered it. The grading of part c tells whether those answers are right.
+- **The second pass and Nemotron:** if an amendment after the first pass changes retrieval or the answer prompt, the development prompts change, and Nemotron's rows of the first pass no longer match them. The second pass would then need the Nemotron runs again, in a GPU session, or would grade them on the old prompts. The plan above does not settle this.
+
+### Commits
+
+In order:
+
+1. Add the retrieval of the development set
+2. Add the run packet of the development set
+3. Add the haiku-1 answers of the first development pass
+4. Add the sonnet answers of the first development pass
+5. Add the API spend ledger, with the two Claude runs of the first development pass
+6. Add the log of part a of the development runs (this entry)
