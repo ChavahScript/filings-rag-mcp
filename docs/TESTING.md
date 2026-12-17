@@ -766,6 +766,7 @@ Times are taken where each engine runs: Nemotron's on the GPU host, Claude's fro
 | T17.4 | `main(["--check", "README.md"])`, run from the repository root while `results/summary.json` does not exist | returns 0; the only line between the markers is `No results yet.` |
 | T17.5 | in a temporary folder, a copy of README and F saved as `summary.json`: `main(["--write", <copy>, "--summary", <summary.json>])`, then `--check` with the same arguments; then one digit of the block changed and `--check` again; then three copies of README with broken markers (no begin line; two begin lines; the end line before the begin line), each given to `--write` and to `--check` | `--write` returns 0, puts B and a newline between the marker lines, and leaves every byte outside them as it was; `--check` returns 0; after the change it returns 1 and the file is unchanged; for each broken copy both return 2 and the file is unchanged |
 | T17.6 | `filings.summary.main([])` end to end (SPEC 12, 13, 17, 23.1), run from a temporary repository whose gate passes, as in T11.14 (`monkeypatch.chdir`), with the fixture below; then from two copies of it: one whose `results/grades/numeric.jsonl` keeps only its 39 rows whose `label` and `grader_label` are both `correct`, and one in which `haiku-1-repeat` is answered but not graded yet (below) | returns 0 and writes `results/summary.json` with exactly the keys of SPEC 17 and the values below: fractions to 1e-12, the Tango bounds and the Newcombe d and bounds to 1e-9, kappa to 1e-15, and ints, strings, booleans and `null` exactly. `meta` has exactly the keys of SPEC 16's first table, with `command` `["filings.summary"]`, `freeze_commit` and `head` F, `freeze_sha256` the SHA-256 of `config/freeze.json` and `amendments` `[]`. Each copy differs only in the values that its table lists |
+| T17.7 | `filings.summary.main([])` end to end, for the parts that T17.6 leaves out (SPEC 11.2 to 11.4, 12.2, 12.3, 13, 15, 17): the retrieval figures, citation correctness, the blind agreement, the grader repeat, the ledger, the flips and the shared runs. Run as T17.6, from T17.6's fixture with the files below added | returns 0 and writes `results/summary.json` with exactly the keys of SPEC 17, `meta` as in T17.6, and T17.6's values with its tolerances, except those that T17.7's tables below list |
 
 T17.6, the fixture, in a temporary repository built as T11.14's: the ten files of `mac_files`, with `config/eval.toml` as SPEC gives it, and a freeze commit F whose `config/freeze.json` pins the questions below; then the files below, outside the frozen paths. Nothing else is under `results/`: no retrieval file, no `blind-summary.json`, no `grader-repeat.jsonl` and no ledger. Question i is the one whose id is `financebench_id_9` followed by i in four digits, from `financebench_id_90001` to `financebench_id_90150`.
 
@@ -946,6 +947,103 @@ The subsets of the second copy pair `nemotron-off` with `haiku-1`: 65 against 90
 | `domain-relevant` | −26.0 | [−40.0, −12.0] |
 | `metrics-generated` | −16.0 | [−28.0, −4.0] |
 | `novel-generated` | −16.0 | [−28.0, −4.0] |
+
+T17.7, the fixture: T17.6's, with the files below added. Their rows take the values of T17.6's table by kind, and question i is that of T17.6.
+
+- `results/answers/single/haiku-2.jsonl`, as `haiku-1.jsonl`: `error` for 141 to 146, and every other question `answered`, and `correct` when i mod 5 is not 0, else `incorrect`.
+- `results/answers/shared/nemotron-off.jsonl` and `shared/haiku.jsonl`, whose `prompt_sha256` is the SHA-256 of `"A synthetic shared prompt for <id>."`:
+  - `nemotron-off`: `error` for 23; `answered` and `incorrect` for 30, and `answered` and graded `ungraded` for 37, both with `final_answer` `"none"` and `visible_answer` `"Final answer: none"`; `answered` and graded `ungraded` for 44; every other question `answered`, and `correct` when i mod 4 is not 0, else `incorrect`.
+  - `haiku`: every question `answered`, and `correct` when i mod 10 is not 0, else `incorrect`; `citations` is `[]` when i mod 25 is 0.
+- `results/answers/shared/nemotron-off-meta.json`: `wall_seconds` 1800.0. There is no file under `data/runs/shared/`.
+- `results/grades/grader.jsonl`: T17.6's 438 rows and one per `answered` row of the three new runs, 881 rows (438 + 144 + 149 + 150), sorted as in T17.6, with `custom_id` `<setting>__<run>__<id>`. Question 37 of `shared/nemotron-off` is `ungraded` as question 133 of `single/nemotron-off` is (2 attempts, `failures` `["max_tokens", "max_tokens"]`, tokens 2,000 and 16,384, `usd` 0.16784); its question 44 is `ungraded` with `reason` `null`, 2 attempts, `failures` `["errored", "errored"]`, tokens 0 and 0, and `usd` 0.0.
+- `results/grades/numeric.jsonl`: T17.6's 60 rows and 20 for each new run, on the same questions, 120 rows sorted as in T17.6. `grader_label` is the row's grade, `null` for question 23 of `shared/nemotron-off`, which has none. `label` is the same, except that in `shared/nemotron-off` questions 23, 30 and 37 are `unparsed`, with `candidate` and `percent` `null`, 44 is `correct` and 51 `incorrect`, and that question 100 of `shared/haiku` is `correct`. `agree` is as SPEC 16 says: `null` unless both labels are `correct`, `incorrect` or `declined`.
+- `results/retrieval/single.jsonl` and `shared.jsonl`, one row per question with exactly the keys of SPEC 16: `gold_pages` `[[<doc_name>, i + 1]]`; two passages, P1 and P2, each a chunk key `<doc_id>:p<page>:c0`, as `vector` `[[P1, 0.2], [P2, 0.3]]`, `fulltext` `[[P1, 0.09], [P2, 0.06]]` and `fused` `[[P1, 2/61], [P2, 2/62]]`; and the `prompt_sha256` of the setting's answer rows. In `single`, P1 lies on the gold page and P2 on page i + 2 of the same document when i mod 3 is not 0, and the two are swapped otherwise. In `shared`, P1 lies on the gold page and P2 on page i + 1 of the other document (`ACME_2022Q3_10Q` for a question on `ACME_2022_10K`, else `ACME_2022_10K`) when i is even, and the two are swapped otherwise. So a citation `[1]` is correct when i mod 3 is not 0 in `single`, and when i is even in `shared`.
+- `results/retrieval/single-summary.json` and `shared-summary.json`, in the layout of SPEC 23.1 (`filings.retrieve`): `overall` is the setting's object in `retrieval` below, and so is each entry of `by_question_type` and `by_doc_type`. The figures are made up and differ from those of the rows, whose recall@10 would be 1.0: the summary copies them and computes none (SPEC 17).
+- `results/grades/blind-summary.json`, as `filings.blind score` writes it: a `meta` with the keys of SPEC 16, which the summary does not read, then the keys of `blind_summary(key, owner, grader)` (SPEC 11.3, 23.1) for 48 items made up for this test, not drawn by `draw_sample`:
+  - items 1 to 30, `discordant`: for questions 1, 6, 11, 12, 16, 21, 26, 31, 33, 36, 41, 46, 51, 54 and 56, in that order, the item of `nemotron-off` and then that of `haiku-1`. These are the first 15 ids of D (SPEC 11.3), with the repeat's labels for `haiku-1`;
+  - items 31 to 48, `stratified`: two questions of each question type, in sorted order, for `nemotron-off` (4 and 10; 2 and 5; 3 and 9), `haiku-1` (4 and 7; 2 and 5; 3 and 9) and `haiku-2` (1 and 4; 2 and 5; 3 and 6);
+  - an item's grader label is its run's grade in `grader.jsonl`, that of `haiku-1-repeat` for a `haiku-1` item (SPEC 11.3). The owner's label is the same, except at the nine items 1, 3, 5, 7, 9, 31, 32, 37 and 43, where it is `correct` if the grader's is `incorrect`, and `incorrect` otherwise. These nine are the file's `disagreements`.
+- `results/grades/grader-repeat.jsonl`: one row per item, 48 rows in the layout of SPEC 16, sorted as `grader.jsonl`: `setting` `single`, `run` the item's run as `grader.jsonl` names it (`haiku-1-repeat` for a `haiku-1` item, SPEC 11.1), `custom_id` `r__single__<run>__<id>`, `label` that of the item's grade in `grader.jsonl`, and the other values of an `answered` grade row of T17.6. Three labels differ from the first grade: item 33 (`nemotron-off`, question 2) is `incorrect`, item 8 (`haiku-1-repeat`, question 12) `correct`, and item 47 (`haiku-2`, question 3) `incorrect`.
+- `results/spend.jsonl`: the first ledger of T15.2, in its order, seven lines, each with `time` `"2027-01-05T00:00:00Z"` and `command` `"filings.grade"`.
+
+The cells of `blind-summary.json`, each with `value` agree / n; `runs.haiku-2.discordant` is `null`, since `haiku-2` has no discordant item:
+
+| Cell | `agree` / `n` | `ci95` | `kappa` |
+|---|---|---|---|
+| `runs.nemotron-off.discordant` | 10 / 15 | [0.4171354773851978, 0.8482367556028527] | 19/44 = 0.4318181818181818 |
+| `runs.nemotron-off.stratified` | 4 / 6 | [0.29999331513839206, 0.9032285888942195] | 0.25 |
+| `runs.nemotron-off.all` | 14 / 21 | [0.45373451974255247, 0.8280524739491653] | 115/262 = 0.4389312977099237 |
+| `runs.haiku-1.discordant` | 15 / 15 | [0.7961166989641514, 1.0] | 1.0 |
+| `runs.haiku-1.stratified` | 5 / 6 | [0.4364971778135298, 0.9699466302516934] | 4/7 = 0.5714285714285714 |
+| `runs.haiku-1.all` | 20 / 21 | [0.7733063992587744, 0.9915440121901736] | 128/149 = 0.8590604026845637 |
+| `runs.haiku-2.stratified` and `runs.haiku-2.all` | 5 / 6 | [0.4364971778135298, 0.9699466302516934] | 4/7 = 0.5714285714285714 |
+| `pooled.discordant` | 25 / 30 | [0.6643564949358397, 0.9266345762815145] | 119/169 = 0.7041420118343196 |
+| `pooled.stratified` | 14 / 18 | [0.5478541568378738, 0.9099907189139831] | 5/11 = 0.45454545454545453 |
+| `pooled.all` | 39 / 48 | [0.680601328507153, 0.8980860904515235] | 251/395 = 0.6354430379746835 |
+
+T17.7, the expected values: those of T17.6, except the ones below. `runs` holds six entries: T17.6's three, then `single/haiku-2`, `shared/nemotron-off` and `shared/haiku`, each with the `label` of its run in `config/eval.toml`. `haiku-2` has the values of T17.6's `haiku-1`, whose rows it repeats, except its citations. The shared runs:
+
+| Key | `shared/nemotron-off` | `shared/haiku` |
+|---|---|---|
+| `status_counts`: `answered`, `refused`, `no_answer`, `error`, `not_run` | 149, 0, 0, 1, 0 | 150, 0, 0, 0, 0 |
+| `label_counts`: `correct`, `incorrect`, `declined`, `ungraded` | 110, 37, 0, 2 | 135, 15, 0, 0 |
+| `accuracy`: `correct` of 150 | 110 | 135 |
+| `by_doc_type`: `correct` of 112, 15, 9 and 14 | 81, 12, 6, 11 | 101, 14, 8, 12 |
+| `by_question_type`: `correct` of 50 each | 36, 37, 37 | 45, 45, 45 |
+| `declined_rate`, `refused_rate` | 0.0, 0.0 | 0.0, 0.0 |
+| `latency_s`: TTFA p50 and p90, total p50 and p90, n | 0.5, 0.5, 3.0, 3.0, 149 | 2.0, 2.0, 6.0, 6.0, 150 |
+| `tokens_mean`: input, output | 6000.0, 250.0 | 5000.0, 800.0 |
+| `cost_per_1000_usd`: `list`, `batch` | `gpu_per_1000(1800, 150)` = 1006/375 = 2.6826666666666665, from its own meta; `null` | 0.9, 0.45 |
+
+The citations of every run (SPEC 12.3), each `{"value": k / n, "n": n}`. With the retrieval rows, `citation_correct` and `citation_correct_among_correct` are no longer `null`:
+
+| Run | `citation_correct` | `citation_correct_among_correct` | `no_valid_citation` |
+|---|---|---|---|
+| `single/nemotron-off` | 93 / 141 = 0.6595744680851063 | 56 / 86 = 0.6511627906976745 | 0.0 of 141, as in T17.6 |
+| `single/haiku-1` and `single/haiku-2` | 96 / 144 = 0.6666666666666666 | 77 / 115 = 0.6695652173913044 | 0.0 of 144 |
+| `single/haiku-1-repeat` | 95 / 144 = 0.6597222222222222 | 77 / 112 = 0.6875 | 0.0 of 144 |
+| `shared/nemotron-off` | 75 / 149 = 0.5033557046979866 | 37 / 110 = 0.33636363636363636 | 0.0 of 149 |
+| `shared/haiku` | 72 / 150 = 0.48 | 60 / 135 = 0.4444444444444444 | 6 / 150 = 0.04 of 150 |
+
+The Wilson intervals of the new cells (tolerance 1e-12), each `wilson(k, n)` of T13.1, beside those of T17.6's table:
+
+| k / n | Interval |
+|---|---|
+| 110 / 150 | [0.657385499510917, 0.7976283864506474] |
+| 135 / 150 | [0.8415651883318528, 0.9384586161736859] |
+| 81 / 112 | [0.6340021985730062, 0.7976222000578225] |
+| 101 / 112 | [0.8326536744357278, 0.9442702430997637] |
+| 14 / 15 | [0.7018347012621998, 0.9881331045067314] |
+| 8 / 9 | [0.565000294423344, 0.980109112361455] |
+| 11 / 14 | [0.524107694133997, 0.9242861328730682] |
+| 12 / 14 | [0.6005862050302965, 0.9599060787285351] |
+| 36 / 50 | [0.5833487630404344, 0.8252582933408877] |
+| 45 / 50 | [0.7863976856252034, 0.9565242350681096] |
+| 15 / 16 | [0.7167126242970107, 0.9888806552353575] |
+| 19 / 20 | [0.763868806553258, 0.9911185511992046] |
+| 107 / 116 | [0.8591003375006443, 0.9586467173531092] |
+
+The other values that change:
+
+| Key | Value |
+|---|---|
+| `retrieval` | `single` and `shared`, in that order, each the `overall` of its summary file: for `single`, `recall_at_10` 0.9, `mrr_at_10` 0.7712, `recall_at` with `fused` 0.68, 0.82, 0.86 and 0.9, `vector` 0.62, 0.78, 0.84 and 0.88, and `fulltext` 0.56, 0.7, 0.74 and 0.8 (for `"1"`, `"3"`, `"5"` and `"10"`), and `n` 150; for `shared`, 0.82, 0.6371, `fused` 0.54, 0.7, 0.76 and 0.82, `vector` 0.46, 0.64, 0.72 and 0.78, `fulltext` 0.4, 0.58, 0.66 and 0.74, and `n` 150 |
+| `main_comparison.grader_agreement.blind` | `difference_points` −200/7 = −28.571428571428573 (14 of 21 in `runs.nemotron-off.all` less 20 of 21 in `runs.haiku-1.all`), `ci95_points` [−50.2217968009376, −4.46477505665562] (T13.11), `n_a` 21, `n_b` 21, `disclosed` false: its interval excludes 0 |
+| `main_comparison.verdict`, `provisional` | `inconclusive (grader)`, from the blind check, and false (SPEC 13); `from_repeat` stays true, and the numeric check stays disclosed |
+| `main_comparison.verdict_text` | the text below |
+| `other_comparisons`, the fourth entry | `haiku-2` − `haiku-1-repeat`: 115 against 112 correct, `difference_points` 2.0, `ci95_bootstrap_points` [−2.0, 6.666666666666667], and `flips` 11: questions 12, 33, 54, 77, 98, 119 and 132, `correct` in `haiku-2` and `incorrect` in the repeat, and 141, 142, 143 and 146, `error` in `haiku-2` and `correct` in the repeat |
+| `other_comparisons`, the fifth entry | `shared/nemotron-off` − `shared/haiku`: 110 against 135 correct, `difference_points` −50/3 = −16.666666666666668 and `ci95_bootstrap_points` [−24.666666666666668, −9.333333333333334] |
+| `grader_checks.numeric_agreement` | `{"value": 0.9224137931034483, "ci95": [0.8591003375006443, 0.9586467173531092], "agree": 107, "n": 116}`: 107/116, from the 120 rows less the four whose `agree` is `null` |
+| `grader_checks.numeric_agreement_by_run` | six entries, in the order of `runs`: T17.6's three; `single/haiku-2` 20 of 20 (`value` 1.0); `shared/nemotron-off` 15 of 16 (0.9375), with `unparsed` 3 (questions 23, 30 and 37) and `ungraded` 2 (37 and 44); `shared/haiku` 19 of 20 (0.95). Each has the `ci95` of its k / n, and the others have `unparsed` and `ungraded` 0 |
+| `grader_checks.numeric_kappa` | 3881/4925 = 0.7880203045685279: p_o = 107/116 and p_e = (90 × 87 + 25 × 28 + 1 × 1) / 13,456, the grader giving 90 `correct`, 25 `incorrect` and 1 `declined`, the checker 87, 28 and 1 |
+| `grader_checks.blind_agreement` | `{"value": 0.8125, "ci95": [0.680601328507153, 0.8980860904515235], "agree": 39, "n": 48}`, copied from `pooled.all` |
+| `grader_checks.grader_repeat_changes` | `{"changed": 3, "n": 48}` |
+| `grader` | `grades` 881, `ungraded` 3, `max_tokens_ungraded` 2 (question 44's failures are `errored`), `usd` 878 × 0.003 + 2 × 0.16784 = 2.96968 and `usd_per_grade` 2.96968 / 881 = 0.003370805902383655 |
+| `spend_usd` | 4.1, the total of T15.2's first ledger: 1.00, 2.50 and 0.20 settled, and 0.40 reserved and not settled |
+
+`verdict_text` is the wording of `inconclusive (grader)` for the blind check, with the repeat ending before its full stop, and then the disclosed numeric check (SPEC 13); it is never provisional:
+
+`Inconclusive (grader): the grader's agreement with the owner's labels differs by -28.6 points between Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) and Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens); its 95 % interval, [-50.2, -4.5] points, excludes 0 (from the repeat run haiku-1-repeat). The grader's agreement with the numeric checker differs by -15.0 points between the two configurations; its 95 % interval, [-38.0, 9.4] points, includes 0.`
 
 ## 18. Website export (SPEC 18)
 
