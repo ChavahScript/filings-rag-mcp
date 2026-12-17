@@ -1439,3 +1439,83 @@ In order:
 3. Define a replaced run by section 13's rule, and stop the draw when the repeat failed too
 4. Add T11.17's cases of a repeat graded in part and of one that failed too
 5. Add the log of part e of the eighth fix pass (this entry)
+
+## 2026-12-17: Data prep (PLAN M3)
+
+The development PDFs and the embedding model were downloaded, checked against DATA and pinned; `dev/documents.json` was written from SPEC 21; and both corpora were ingested into the project's database. `tests/`, `filings/`, `scripts/`, `docs/`, `uv.lock` and `pyproject.toml` are as at 0a513f3.
+
+**Not run:** no API, GPU, ssh or SEC call. The stage's commands used the network only for the twelve downloads of DATA's two blocks: six development PDFs from `raw.githubusercontent.com`, and six model files from `huggingface.co`, whose redirects `curl -L` follows. PostgreSQL ran only in `filings-rag-pg`, started with `scripts/db.sh start`. Apart from the database's volume, the stage's commands wrote files only inside the repository: pytest ran with its temporary folders under the git-ignored `.pytest_cache/`, ruff with no cache, and the long commands wrote their output to the git-ignored `data/logs/`.
+
+The numbers in brackets are those of the commit list below.
+
+### The image
+
+- `docker image inspect --format '{{json .RepoDigests}}' pgvector/pgvector:pg17` prints `["pgvector/pgvector@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061"]`, the digest of SPEC 1 and DATA ("PostgreSQL image"). Nothing was pulled.
+- On the database it runs, `SHOW server_version` gives `17.12 (Debian 17.12-1.pgdg13+1)`, and `SELECT extversion FROM pg_extension WHERE extname = 'vector'` gives `1.0.0`.
+
+### Downloads
+
+1. **FinanceBench.** In `data/financebench/` since 2026-12-15, and not downloaded again: `shasum -a 256 -c pins/financebench.sha256` reports 85 OK.
+2. **The development PDFs.** DATA's loop ("Development PDFs") fetched them from `raw.githubusercontent.com`, at commit `cc39aeb4afdf33909ee1412188bf89035950c2eb`, on 2026-12-17 from 05:54:03Z to 05:54:05Z.
+   - 6 files, 7,272,517 bytes. Each begins with `%PDF-1.4`, except `INTEL_2023Q1_EARNINGS.pdf`, which begins with `%PDF-1.7`.
+   - The size (`stat -f %z`) and the git blob SHA-1 (`git hash-object --no-filters`) match DATA's table for 6 of 6.
+   - `shasum -a 256 data/dev/pdfs/*.pdf > pins/dev.sha256`, from the root [1]. `shasum -a 256 -c pins/dev.sha256`: 6 OK.
+3. **The embedding model.** DATA's loop ("Embedding model") fetched it from `huggingface.co`, at revision `a5beb1e3e68b9ab74eb54cfd186867f64f240e1a`, from 05:55:37Z to 05:55:45Z.
+   - 6 files, 436,524,393 bytes, each of the size in DATA's table.
+   - The SHA-256 of `onnx/model.onnx` and the git blob SHA-1 of the other five files match the table.
+   - `pins/bge-base-en-v1.5.sha256` was written with DATA's command, from the root [2]. `shasum -a 256 -c pins/bge-base-en-v1.5.sha256`: six OK.
+   - **The check of SPEC 5.** An ONNX Runtime 1.32.0 session of `onnx/model.onnx` with `CPUExecutionProvider` only, opened with `uv run --offline python -I` from the root, lists the inputs `input_ids`, `attention_mask` and `token_type_ids`, int64 of shape `[batch_size, sequence_length]`, and one output, `last_hidden_state`, float of shape `[batch_size, sequence_length, 768]`. `1_Pooling/config.json` sets `pooling_mode_cls_token` to true and its three other modes to false.
+
+### The development documents
+
+`dev/documents.json` is written at data prep (SPEC 21). It holds the six rows of SPEC 21's table, in its order, each with exactly `doc_id`, `company`, `doc_type` and `source_url`, the URL being the PDF's GitHub URL at the pinned commit [3]. A script read it back: its first entry equals SPEC 21's JSON block, its six entries equal those made from the table's rows, and `filings.ingest.corpus_documents("dev", Path("."))` reads them with `pins/dev.sha256`.
+
+### Ingest
+
+Both commands ran from the root, one after the other, under `/usr/bin/time -p`, with their output in `data/logs/`. The Mac has 10 cores, 4 of them performance cores (`sysctl -n hw.ncpu hw.perflevel0.physicalcpu`), and ONNX Runtime uses 4 threads (SPEC 5).
+
+- `uv run --offline python -m filings.ingest --corpus financebench`: from 05:57:07Z to 06:41:37Z; real 2,670.62 s, user 10,128.70 s, sys 106.50 s; exit 0.
+- `uv run --offline python -m filings.ingest --corpus dev`: from 06:41:47Z to 06:45:01Z; real 193.69 s, user 734.33 s, sys 5.92 s; exit 0.
+
+Each logged one line per document, `<doc_id>: <pages> pages, <chunks> chunks`. Summed with awk, the lines give the documents, pages and chunks below.
+
+### Counts
+
+Read from the database after both runs, through `filings.db.connect(read_only=True)`:
+
+- **`financebench`:** 84 documents, 12,013 pages, 29,774 chunks and 9,501,420 tokens.
+- **`dev`:** 6 documents, 670 pages, 1,621 chunks and 508,583 tokens.
+
+The queries:
+
+- **Documents and pages:** `SELECT corpus, count(*), sum(pages) FROM documents GROUP BY corpus ORDER BY corpus`. The `pages` rows agree: `SELECT d.corpus, count(*) FROM pages p JOIN documents d USING (doc_id) GROUP BY d.corpus ORDER BY d.corpus`.
+- **Chunks and tokens:** `SELECT corpus, count(*), sum(n_tokens), min(n_tokens), max(n_tokens) FROM chunks GROUP BY corpus ORDER BY corpus`. The tokens are those of the chunks' windows (SPEC 4), so the 64 tokens that two windows share count in both. A window has from 1 to 384 tokens, in both corpora.
+- **Pages with no chunk**, that is, with no token (SPEC 4): 65 in `financebench` and none in `dev`, from `SELECT d.corpus, count(*) FROM pages p JOIN documents d USING (doc_id) WHERE NOT EXISTS (SELECT 1 FROM chunks c WHERE c.doc_id = p.doc_id AND c.page = p.page) GROUP BY d.corpus ORDER BY d.corpus`.
+- **Corpus:** no chunk has a corpus other than its document's. `SELECT count(*) FROM chunks c JOIN documents d USING (doc_id) WHERE c.corpus <> d.corpus` gives 0.
+
+### The evidence check
+
+- T3.6 passes on the text that `parse_pdf` gives for the 84 PDFs. As letters and digits, 188 of 189 evidence texts are on their gold page. The other is `financebench_id_01198` (`AMD_2022_10K`, page 43), as on 2026-12-15 (the first entry, Data, item 3).
+- The same check on the stored text: for each evidence item, the row of its gold page (`SELECT text FROM pages WHERE doc_id = %s AND page = %s`), and `alnum_stream` of the evidence text inside `alnum_stream` of the page's text. 188 of 189 are found. The other is the same item, whose page row exists. The script printed counts and ids only.
+
+### Checks
+
+- `TMPDIR="$PWD/.pytest_cache/tmp" uv run --offline pytest -q -p no:cacheprovider -rA`, with the database up, from 06:45:27Z: 792 passed, 4 skipped, 3 deselected, in 89.40 s.
+  - The skips: the 3 tests of `dev/questions.jsonl`, which M4 writes, and H8, while `results/planted.txt` does not exist.
+  - The 31 tests of TESTING 1 to 8 that carry the `db`, `model` or `data` marker, as `pytest --collect-only -q -m "db or model or data"` lists them, each have a PASSED line: those of T1.1, T1.2, T1.4, T1.5 (the 150 ids), T2.4, T3.5, T3.6, T4.5, T4.8, T4.10, T5.1 to T5.6, T6.1 to T6.4, T7.5 to T7.8, T8.2, T8.4, T8.5, T8.6, T8.8 (the EDGAR page), T8.9 and T8.10. T2.4 finds the versions above, and T8.10 runs with the real model.
+- `uv run --offline ruff check --no-cache .`: "All checks passed!". `uv run --offline ruff format --check --no-cache .`: "84 files already formatted".
+
+### Left open
+
+- PLAN M3 does not name `dev/documents.json` among its steps, although SPEC 21 has it written at data prep, and `filings.ingest --corpus dev` and T4.10 need it. It was written here [3].
+
+### Commits
+
+In order:
+
+1. Pin the six development PDFs by SHA-256
+2. Pin the six bge-base-en-v1.5 files by SHA-256
+3. Add dev/documents.json with the six development documents of SPEC 21
+4. Add the log of data prep (this entry)
+
+The planted run of PLAN M3, step 6, comes after this entry, from a clean tree with the database up. It writes `results/planted.txt`.
