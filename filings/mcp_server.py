@@ -34,6 +34,10 @@ MAX_K = 20
 NOT_REACHABLE = (
     "the database at 127.0.0.1:5435 is not reachable: start it with `scripts/db.sh start`"
 )
+QUERY_TOO_LONG = (
+    "the query is too long for the embedding model, which takes at most 510 tokens of the "
+    "query with its instruction: shorten the query"
+)
 EDGAR_LABEL = " (page of the HTML as split here)"
 
 
@@ -77,6 +81,21 @@ def _connect(deps: Deps) -> psycopg.Connection:
         return deps.connect()
     except psycopg.Error as exc:
         raise ToolError(NOT_REACHABLE) from exc
+
+
+class _QueryLength:
+    """The embedder as `hybrid_search` calls it, with check 4 of SPEC 8: a query that has more
+    than 510 tokens with its instruction, for which `embed_query` raises ValueError, raises
+    ToolError from that error."""
+
+    def __init__(self, embedder: Embedder) -> None:
+        self._embedder = embedder
+
+    def embed_query(self, text: str):
+        try:
+            return self._embedder.embed_query(text)
+        except ValueError as exc:
+            raise ToolError(QUERY_TOO_LONG) from exc
 
 
 def _check_scope(conn, corpus: str, doc_id: str | None, company: str | None) -> None:
@@ -136,7 +155,8 @@ def search_filings(
         raise ToolError(f"k is {k}: give a number of results from 1 to {MAX_K}")
     with _connect(deps) as conn:
         _check_scope(conn, corpus, doc_id, company)
-        result = hybrid_search(conn, deps.embedder(), query, Scope(corpus, doc_id, company), k)
+        embedder = _QueryLength(deps.embedder())
+        result = hybrid_search(conn, embedder, query, Scope(corpus, doc_id, company), k)
         doc_ids = sorted({passage.doc_id for passage in result.passages})
         sources = dict(
             conn.execute(
