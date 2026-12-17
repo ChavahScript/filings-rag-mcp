@@ -1,0 +1,33 @@
+{
+  "command": [
+    "filings.retrieve",
+    "--setting",
+    "dev"
+  ],
+  "freeze_commit": null,
+  "head": "c05e122287dd29f6d97b4debd318eef7df43e551",
+  "freeze_sha256": null,
+  "amendments": [],
+  "started_utc": "2026-12-17T17:14:58Z",
+  "ended_utc": "2026-12-17T17:15:00Z",
+  "python": "3.13.18",
+  "packages": {
+    "anthropic": "2.21.0",
+    "mcp": "2.3.0",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "pandas": "3.1.2",
+    "pgvector": "0.5.1",
+    "psycopg": "3.3.10",
+    "psycopg-binary": "3.3.10",
+    "pydantic": "2.14.4",
+    "pypdfium2": "5.15.2",
+    "tokenizers": "0.23.3"
+  },
+  "machine": {
+    "system": "Darwin",
+    "release": "27.2.0",
+    "machine": "arm64",
+    "cpus": 10
+  }
+}
