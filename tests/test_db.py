@@ -419,13 +419,13 @@ def _create_call() -> list[str]:
     return words[1:]
 
 
-def _fake_docker(folder: Path, replies: dict[str, tuple[str, int]]) -> Path:
+def _fake_docker(folder: Path, replies: dict[str, tuple[str, str, int]]) -> Path:
     """Writes the fake `docker` of T2.5 into `folder` and returns its log, empty.
 
     Each call appends to the log the number of its arguments, then the arguments, each
     ended by a NUL byte. To a call whose first argument is a key of `replies`, the fake
-    prints the text given there on stdout and exits with the status given there; to any
-    other call it prints nothing and exits with status 0.
+    prints the first text given there on stdout and the second on stderr, and exits with the
+    status given there; to any other call it prints nothing and exits with status 0.
     """
     log = folder / "docker.log"
     log.write_bytes(b"")
@@ -434,8 +434,11 @@ def _fake_docker(folder: Path, replies: dict[str, tuple[str, int]]) -> Path:
         f'printf \'%s\\0\' "$#" "$@" >> {shlex.quote(str(log))}',
         'case "$1" in',
     ]
-    for command, (text, status) in replies.items():
-        lines.append(f"  {command}) printf '%s' {shlex.quote(text)}; exit {status} ;;")
+    for command, (out, err, status) in replies.items():
+        lines.append(
+            f"  {command}) printf '%s' {shlex.quote(out)}; printf '%s' {shlex.quote(err)} >&2;"
+            f" exit {status} ;;"
+        )
     lines += ["esac", "exit 0", ""]
     fake = folder / "docker"
     fake.write_text("\n".join(lines), encoding="utf-8")
@@ -457,7 +460,7 @@ def _calls(log: Path) -> list[list[str]]:
 
 
 def _run_db_sh(
-    repo_root: Path, tmp_path: Path, args: list[str], replies: dict[str, tuple[str, int]]
+    repo_root: Path, tmp_path: Path, args: list[str], replies: dict[str, tuple[str, str, int]]
 ) -> tuple[subprocess.CompletedProcess, list[list[str]]]:
     """Runs `scripts/db.sh <args>` from the repository root, the fake docker first on PATH.
 
@@ -487,48 +490,71 @@ def _run_db_sh(
 
 @pytest.mark.parametrize("args", [[], ["bogus"]], ids=["no_argument", "bogus"])
 def test_t2_5_usage(repo_root, tmp_path, args):
-    """T2.5 (SPEC 2): status 2, the usage on stderr, nothing on stdout, and no docker call."""
+    """T2.5 (SPEC 2): status 2, a usage on stderr that begins with `usage: scripts/db.sh`,
+    nothing on stdout, and no docker call."""
     result, calls = _run_db_sh(repo_root, tmp_path, args, {})
     assert calls == []
     assert result.returncode == 2
-    assert result.stderr.strip(), "no usage on stderr"
+    assert result.stderr.startswith("usage: scripts/db.sh"), result.stderr
     assert result.stdout == ""
 
 
 @pytest.mark.parametrize(
     ("inspect", "line"),
-    [(("running\n", 0), "running\n"), (("exited\n", 0), "exited\n"), (("", 1), "absent\n")],
+    [
+        (("running\n", "", 0), "running\n"),
+        (("exited\n", "", 0), "exited\n"),
+        (("", "inspect-err\n", 1), "absent\n"),
+    ],
     ids=["running", "exited", "absent"],
 )
 def test_t2_5_status(repo_root, tmp_path, inspect, line):
-    """T2.5 (SPEC 2): `status` makes exactly one call, the inspect command, and prints the
-    state that it prints, or `absent` when it fails; status 0 each time. The `exited` case
-    is SPEC 2's "prints the state that it prints": a script that always printed `running`
-    would pass the other two."""
+    """T2.5 (SPEC 2): `status` makes exactly one call, the inspect command, and prints only
+    the state line: the state that the inspect prints, or `absent` when it prints a line on
+    stderr and fails, whose stderr is hidden; status 0 and nothing on stderr each time. The
+    `exited` case is SPEC 2's "prints the state that it prints": a script that always
+    printed `running` would pass the other two."""
     result, calls = _run_db_sh(repo_root, tmp_path, ["status"], {"inspect": inspect})
     assert calls == [_inspect_call()]
     assert result.stdout == line
+    assert result.stderr == ""
     assert result.returncode == 0
+
+
+# The fake's replies in the cases of `start` and `stop`: the inspect prints a line on stdout
+# and one on stderr, and exits 1 when the container is absent and 0 when it is present; every
+# other call prints the line `out` on stdout and the line `err` on stderr, and exits 0, or 3
+# for the one that fails.
+INSPECT_ABSENT = ("inspect-out\n", "inspect-err\n", 1)
+INSPECT_PRESENT = ("exited\n", "inspect-err\n", 0)
+CALLS_AFTER = ("run", "start", "stop")  # the first words of the calls other than the inspect
+
+
+def _replies(inspect: tuple[str, str, int], fails: str | None = None) -> dict:
+    """The replies of a case: the inspect's, and `out` and `err` for every other call, with
+    status 3 for the call named by `fails`."""
+    replies = {name: ("out\n", "err\n", 3 if name == fails else 0) for name in CALLS_AFTER}
+    return {"inspect": inspect, **replies}
 
 
 # (the argument, the fake's replies, the calls in order, the status of the script)
 START_STOP_CASES = {
-    "start_absent": (["start"], {"inspect": ("", 1)}, ["inspect", "create"], 0),
-    "start_present": (["start"], {"inspect": ("exited\n", 0)}, ["inspect", "start"], 0),
-    "stop": (["stop"], {}, ["stop"], 0),
+    "start_absent": (["start"], _replies(INSPECT_ABSENT), ["inspect", "create"], 0),
+    "start_present": (["start"], _replies(INSPECT_PRESENT), ["inspect", "start"], 0),
+    "stop": (["stop"], _replies(INSPECT_PRESENT), ["stop"], 0),
     "start_absent_create_fails": (
         ["start"],
-        {"inspect": ("", 1), "run": ("", 3)},
+        _replies(INSPECT_ABSENT, fails="run"),
         ["inspect", "create"],
         3,
     ),
     "start_present_start_fails": (
         ["start"],
-        {"inspect": ("exited\n", 0), "start": ("", 3)},
+        _replies(INSPECT_PRESENT, fails="start"),
         ["inspect", "start"],
         3,
     ),
-    "stop_fails": (["stop"], {"stop": ("", 3)}, ["stop"], 3),
+    "stop_fails": (["stop"], _replies(INSPECT_PRESENT, fails="stop"), ["stop"], 3),
 }
 
 
@@ -540,8 +566,10 @@ START_STOP_CASES = {
 def test_t2_5_start_and_stop(repo_root, tmp_path, args, replies, expected, status):
     """T2.5 (SPEC 2): `start` makes the inspect, then the create command when the inspect
     fails or `docker start` when it passes, and no other call; `stop` makes exactly one
-    call. When the call after the inspect, or that of `stop`, exits with status 3, the
-    script exits with status 3; when no call fails, with status 0."""
+    call. The inspect's output is hidden: stdout is exactly the line `out` and stderr
+    exactly the line `err`, those of the call after the inspect or of `stop`'s call. When
+    that call exits with status 3, the script exits with status 3; when no call fails, with
+    status 0."""
     words = {
         "inspect": _inspect_call(),
         "create": _create_call(),
@@ -550,4 +578,6 @@ def test_t2_5_start_and_stop(repo_root, tmp_path, args, replies, expected, statu
     }
     result, calls = _run_db_sh(repo_root, tmp_path, args, replies)
     assert calls == [words[name] for name in expected]
+    assert result.stdout == "out\n"
+    assert result.stderr == "err\n"
     assert result.returncode == status
