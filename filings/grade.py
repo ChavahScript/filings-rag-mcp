@@ -19,7 +19,7 @@ import pydantic
 from anthropic import Anthropic
 
 from filings.backoff import acall_with_backoff, call_with_backoff, utc_now, utc_text
-from filings.blind import blind_draw, read_answer_rows
+from filings.blind import blind_draw, read_answer_rows, read_grade_rows
 from filings.budget import Budget, api_lock, ledger_total, open_reservations, request_bound_usd
 from filings.claude import Usage, claude_failure, grader_request
 from filings.config import load_eval
@@ -637,7 +637,7 @@ def main(
             earlier = _earlier_rows(out / f"{name}.jsonl")
             done = {_row_key(row) for row in earlier}
             single = read_answer_rows(ANSWERS / "single")
-            sample, stand_in = blind_draw(read_jsonl(GRADES / "grader.jsonl"), single, by_id)
+            sample, stand_in = blind_draw(read_grade_rows(GRADES / "grader.jsonl"), single, by_id)
             index = {(run, row["id"]): row for run, run_rows in single.items() for row in run_rows}
             keys = [("single", stand_in[run], qid) for _, run, qid in sample]
             rows = [(key, index.get(key[1:], {})) for key in keys if key not in done]

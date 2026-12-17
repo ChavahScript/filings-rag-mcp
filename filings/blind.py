@@ -32,6 +32,7 @@ DISCORDANT_MAX = 15
 PER_TYPE = 2
 # SPEC 13: a main run fails with more than this many rows error, not_run or ungraded.
 MAX_FAILED_ROWS = 5
+WAITS = "the blind sample waits until both main runs are final (SPEC 11.3, 13)"
 PACKET_HEADER = (
     "item",
     "question",
@@ -238,33 +239,61 @@ def single_labels(grade_rows: list[dict]) -> dict[str, dict[str, str]]:
     return labels
 
 
-def stand_ins(labels: dict[str, dict[str, str]]) -> dict[str, str]:
-    """For each run of the draw, the run whose answers and labels stand for it: a main
-    run's repeat, `<run>-repeat`, once grader.jsonl has rows of it, else the run itself
-    (SPEC 11.3, 13)."""
-    return {
-        run: run + REPEAT_SUFFIX if run in MAIN_RUNS and labels.get(run + REPEAT_SUFFIX) else run
-        for run in DRAW_RUNS
-    }
+def read_grade_rows(path: Path = GRADER_ROWS) -> list[dict] | None:
+    """The rows of grader.jsonl, or None while the file does not exist."""
+    return read_jsonl(path) if Path(path).is_file() else None
+
+
+def _not_graded(rows: list[dict], labels: dict[str, str]) -> list[str]:
+    """The ids of the answered rows that have no grade in grader.jsonl."""
+    return [row["id"] for row in rows if row["status"] == "answered" and row["id"] not in labels]
+
+
+def _failed_rows(rows: list[dict], labels: dict[str, str]) -> int:
+    """The rows that are `error` or `not_run`, and the answered rows graded `ungraded` (SPEC
+    13, "Failed main run")."""
+    return sum(
+        row["status"] in ("error", "not_run")
+        or (row["status"] == "answered" and labels.get(row["id"]) == "ungraded")
+        for row in rows
+    )
+
+
+def stand_ins(labels: dict[str, dict[str, str]], answers: dict[str, list[dict]]) -> dict[str, str]:
+    """For each run of the draw, the run whose answers and labels stand for it (SPEC 11.3,
+    13): a main run's repeat, `<run>-repeat`, once its answer rows exist and every answered
+    row of it has a grade in grader.jsonl; until then the run itself."""
+    found = {}
+    for run in DRAW_RUNS:
+        repeat = run + REPEAT_SUFFIX
+        rows = answers.get(repeat)
+        replaced = (
+            run in MAIN_RUNS and rows is not None and not _not_graded(rows, labels.get(repeat, {}))
+        )
+        found[run] = repeat if replaced else run
+    return found
 
 
 def blind_draw(
-    grade_rows: list[dict], answers: dict[str, list[dict]], questions: dict[str, Question]
+    grade_rows: list[dict] | None, answers: dict[str, list[dict]], questions: dict[str, Question]
 ) -> tuple[list[tuple[str, str, str]], dict[str, str]]:
-    """The blind sample as `filings.blind packet` draws it, from the rows of grader.jsonl,
-    the answer rows of the single runs by run name and the questions by id; and the
-    stand-in of each run (`stand_ins`). Shared with `filings.grade --repeat` (SPEC 11.4).
+    """The blind sample as `filings.blind packet` draws it, from the rows of grader.jsonl
+    (None while the file does not exist), the answer rows of the single runs by run name
+    and the questions by id; and the stand-in of each run (`stand_ins`). Shared with
+    `filings.grade --repeat` (SPEC 11.4).
 
-    The draw waits until both main runs are final (SPEC 11.3, 13): each, or its repeat
-    when grader.jsonl has rows of one, must have a grade for every answered row; and a main
-    run that failed (more than 5 rows error, not_run or ungraded) waits for its repeat.
-    Until then it raises RuntimeError, saying which run it waits for.
+    The draw waits until both main runs are final (SPEC 11.3, 13): the run in use, the run
+    itself or the repeat that replaced it, has a grade for every answered row and did not
+    fail (more than 5 rows error, not_run or ungraded). Until then it raises RuntimeError,
+    naming the run it waits for, nemotron-off when both wait, and why. While grader.jsonl
+    does not exist, no main run is final.
     """
+    if grade_rows is None:
+        raise RuntimeError(f"{WAITS}: {GRADER_ROWS} does not exist, so no main run is final yet")
     labels = single_labels(grade_rows)
-    stand_in = stand_ins(labels)
+    stand_in = stand_ins(labels, answers)
     for run in MAIN_RUNS:
-        source = stand_in[run]
-        _check_final(run, source, labels.get(source, {}), answers.get(source))
+        _check_final(run, stand_in[run], labels, answers)
     grades = {}
     for run in DRAW_RUNS:
         by_id = labels.get(stand_in[run], {})
@@ -276,22 +305,44 @@ def blind_draw(
     return draw_sample(grades), stand_in
 
 
-def _check_final(run: str, source: str, labels: dict[str, str], rows: list[dict] | None) -> None:
-    waits = "the blind sample waits until both main runs are final (SPEC 11.3, 13)"
+def _check_final(
+    run: str, in_use: str, labels: dict[str, dict[str, str]], answers: dict[str, list[dict]]
+) -> None:
+    """Raises RuntimeError, naming the main run and why, unless it is final (SPEC 11.3): the
+    run in use, `in_use`, has a grade for every answered row and did not fail."""
+    repeat = run + REPEAT_SUFFIX
+    if in_use == repeat:  # replaced: the repeat is graded in full, by `stand_ins`
+        failed = _failed_rows(answers[repeat], labels.get(repeat, {}))
+        if failed > MAX_FAILED_ROWS:
+            raise RuntimeError(
+                f"{WAITS}: {run} failed and was replaced by its repeat {repeat}, which failed "
+                f"too: {failed} rows that are error, not_run or ungraded, more than "
+                f"{MAX_FAILED_ROWS}"
+            )
+        return
+    rows = answers.get(run)
     if rows is None:
-        raise RuntimeError(f"{waits}: {SINGLE_ANSWERS / (source + '.jsonl')} does not exist")
-    answered = [row["id"] for row in rows if row["status"] == "answered"]
-    not_graded = [qid for qid in answered if qid not in labels]
+        path = SINGLE_ANSWERS / f"{run}.jsonl"
+        raise RuntimeError(f"{WAITS}: {run} has no answer rows: {path} does not exist")
+    not_graded = _not_graded(rows, labels.get(run, {}))
     if not_graded:
         raise RuntimeError(
-            f"{waits}: {len(not_graded)} answered rows of {source} have no grade in {GRADER_ROWS}"
+            f"{WAITS}: {len(not_graded)} answered rows of {run} have no grade in {GRADER_ROWS}"
         )
-    failed = sum(row["status"] in ("error", "not_run") for row in rows)
-    failed += sum(labels[qid] == "ungraded" for qid in answered)
-    if source == run and failed > MAX_FAILED_ROWS:
+    failed = _failed_rows(rows, labels.get(run, {}))
+    if failed > MAX_FAILED_ROWS:
+        repeat_rows = answers.get(repeat)
+        if repeat_rows is None:
+            state = "is not made, so it is not graded in full yet"
+        else:
+            missing = len(_not_graded(repeat_rows, labels.get(repeat, {})))
+            state = (
+                f"is not graded in full yet: {missing} of its answered rows have no grade in "
+                f"{GRADER_ROWS}"
+            )
         raise RuntimeError(
-            f"{waits}: {run} has {failed} rows that are error, not_run or ungraded, more "
-            f"than {MAX_FAILED_ROWS}, and its repeat {run}{REPEAT_SUFFIX} has no grades yet"
+            f"{WAITS}: {run} has {failed} rows that are error, not_run or ungraded, more than "
+            f"{MAX_FAILED_ROWS}, and its repeat {repeat} {state}"
         )
 
 
@@ -308,7 +359,7 @@ def _packet() -> None:
     questions, _ = load_test_questions(REPO, Path(cfg["sources"]["dataset_file"]))
     by_id = {question.id: question for question in questions}
     answers = read_answer_rows(SINGLE_ANSWERS)
-    sample, stand_in = blind_draw(read_jsonl(GRADER_ROWS), answers, by_id)
+    sample, stand_in = blind_draw(read_grade_rows(GRADER_ROWS), answers, by_id)
     rows = {(run, row["id"]): row for run, run_rows in answers.items() for row in run_rows}
     texts = {}
     for _, run, qid in sample:
@@ -332,7 +383,9 @@ def _score() -> None:
     key = read_json(BLIND_DIR / "key.json")
     owner = read_labels(BLIND_DIR / "packet.csv", key)
     labels = single_labels(read_jsonl(GRADER_ROWS))
-    stand_in = stand_ins(labels)
+    # SPEC 11.3: the grader's labels as the draw takes them, from a repeat that replaced its
+    # run; whether it did needs the repeat's answer rows.
+    stand_in = stand_ins(labels, read_answer_rows(SINGLE_ANSWERS))
     grader = {
         (run, qid): label
         for run in DRAW_RUNS
