@@ -121,6 +121,11 @@ def test_t11_5c_question_scale(question, scale):
         ("a decrease of 0.04", 0.04, False, False),
         ("$-582", -582.0, False, False),
         ("31,415", 31415.0, False, False),
+        ("5% million", 5.0, True, False),  # the suffix % takes no scale word
+        ("5bn million", 5e9, False, True),  # the suffix bn is the scale; the next word unread
+        ("(2,022)", -2022.0, False, False),  # not a bare year: parentheses and a comma
+        ("(2022) million", -2022e6, False, True),
+        ("($2022)", -2022.0, False, False),
     ],
 )
 def test_t11_5d_candidate_number(final, value, percent, scale_word):
@@ -132,7 +137,16 @@ def test_t11_5d_candidate_number(final, value, percent, scale_word):
     assert candidate.scale_word is scale_word
 
 
-@pytest.mark.parametrize("final", ["9X's capex was $2,468M", "2022", "3,14"])
+@pytest.mark.parametrize(
+    "final",
+    [
+        "9X's capex was $2,468M",
+        "2022",
+        "3,14",
+        "(2022)",  # a bare year: parentheses alone do not stop one
+        "$(2022)",  # not a number: the pattern puts ( before $
+    ],
+)
 def test_t11_5d_no_candidate_number(final):
     assert candidate_number(final) is None
 
