@@ -1,0 +1,51 @@
+{
+  "command": [
+    "filings.run_claude",
+    "--setting",
+    "dev",
+    "--run",
+    "sonnet",
+    "--budget-usd",
+    "14.974188"
+  ],
+  "freeze_commit": null,
+  "head": "a6d2e31fa0e22bbc3717227f6cd56f08a152e08b",
+  "freeze_sha256": null,
+  "amendments": [],
+  "started_utc": "2026-12-17T17:16:19Z",
+  "ended_utc": "2026-12-17T17:16:28Z",
+  "python": "3.13.18",
+  "packages": {
+    "anthropic": "2.21.0",
+    "mcp": "2.3.0",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "pandas": "3.1.2",
+    "pgvector": "0.5.1",
+    "psycopg": "3.3.10",
+    "psycopg-binary": "3.3.10",
+    "pydantic": "2.14.4",
+    "pypdfium2": "5.15.2",
+    "tokenizers": "0.23.3"
+  },
+  "machine": {
+    "system": "Darwin",
+    "release": "27.2.0",
+    "machine": "arm64",
+    "cpus": 10
+  },
+  "setting": "dev",
+  "run": "sonnet",
+  "run_config": {
+    "name": "sonnet",
+    "engine": "claude",
+    "model": "claude-sonnet-5-5",
+    "max_tokens": 16384,
+    "concurrency": 8,
+    "max_attempts": 6,
+    "effort": "medium"
+  },
+  "budget_usd": 14.974188,
+  "ledger_total_start": 0.0258111,
+  "budget_stopped": false
+}
