@@ -1338,6 +1338,77 @@ def test_t14_13_build_freeze(tmp_path, monkeypatch):
     assert names(info.value, "financebench_merged.jsonl")
 
 
+# T14.13: each error of build_freeze. Each case changes the repository, the dataset or the
+# record of T14.13, and returns the record to pass.
+
+
+def _pins_sha256_differs(repo: Path, dataset: Path, record: dict) -> dict:
+    return dict(record, pins_sha256="0" * 64)
+
+
+def _vllm_version_differs(repo: Path, dataset: Path, record: dict) -> dict:
+    return dict(record, vllm_version="0.35.1")
+
+
+def _answer_prompt_missing(repo: Path, dataset: Path, record: dict) -> dict:
+    (repo / "prompts" / "answer.txt").unlink()
+    return record
+
+
+def _dataset_missing(repo: Path, dataset: Path, record: dict) -> dict:
+    dataset.unlink()
+    return record
+
+
+def _dataset_byte_changed(repo: Path, dataset: Path, record: dict) -> dict:
+    change_dataset_byte(dataset)
+    return record
+
+
+def _question_list_differs(repo: Path, dataset: Path, record: dict) -> dict:
+    path = repo / "config" / "eval.toml"
+    text, count = re.subn(
+        r'^question_list_sha256 = "[0-9a-f]{64}"$',
+        f'question_list_sha256 = "{"0" * 64}"',
+        path.read_text(encoding="utf-8"),
+        flags=re.M,
+    )
+    assert count == 1
+    write(path, text)
+    assert tomllib.loads(text)["sources"]["question_list_sha256"] == "0" * 64
+    return record
+
+
+T14_13_ERRORS = [
+    ("pins-sha256", _pins_sha256_differs, "2", PINS_REL),
+    ("vllm-version", _vllm_version_differs, "2", "config/eval.toml"),
+    ("answer-txt-missing", _answer_prompt_missing, "2", "prompts/answer.txt"),
+    ("dataset-missing", _dataset_missing, "dataset", DATASET_REL),
+    ("dataset-byte", _dataset_byte_changed, "dataset", DATASET_REL),
+    ("question-list", _question_list_differs, "dataset", DATASET_REL),
+]
+
+
+@pytest.mark.parametrize(
+    ("change", "rule", "rel"),
+    [case[1:] for case in T14_13_ERRORS],
+    ids=[case[0] for case in T14_13_ERRORS],
+)
+def test_t14_13_build_freeze_errors_and_their_rules(tmp_path, monkeypatch, change, rule, rel):
+    """T14.13 (SPEC 14, Writing it): build_freeze raises FreezeError naming the file, with
+    rule "2" for the pins file, config/eval.toml and a missing file of mac_files, and rule
+    "dataset" for the dataset: missing, one byte changed, or a question list that differs
+    from [sources]."""
+    home = make_home(tmp_path)
+    built = build_repo(tmp_path / "repo", frozen=False)
+    repo, dataset = built.path, built.dataset
+    monkeypatch.chdir(repo)
+    record = change(repo, dataset, record_of_t14_13(repo, home))
+    with pytest.raises(FreezeError) as info:
+        freeze.build_freeze(repo, dataset, record, "2027-01-04T15:00:00Z")
+    assert_rule(info.value, rule, rel)
+
+
 # --- T14.14 ------------------------------------------------------------------------------
 
 HOST_RECORD_REL = "data/host/host-record.json"  # SPEC 14, The host record
