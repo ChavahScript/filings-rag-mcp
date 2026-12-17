@@ -1,0 +1,17 @@
+{
+  "setting": "dev",
+  "commit": "c05e122287dd29f6d97b4debd318eef7df43e551",
+  "freeze_commit": null,
+  "freeze_sha256": null,
+  "amendments": [],
+  "prompts_sha256": "93bbbf9bc51d2e33f922c9d0f750845bcc7bbedf7db33733618240c73e32dd14",
+  "n_prompts": 30,
+  "files": {
+    "config/eval.toml": "13a3c8b3b97e8f89479025db77a730d0456374aa997c4f9fe8afc3ce8c5d5078",
+    "filings/__init__.py": "d27902a5fce431c06ab4ef86600cb2d5fa43c84d9fb8738f88f901b712984bcc",
+    "filings/backoff.py": "57d70eab648b4c60eb2a31822be7c937de3f4db4baa70e4f6d3d1f1bb0fefdb5",
+    "filings/config.py": "c8e58280d09ef6b4a4f322780592df6639b1c285776651c3b61f6d2d5f68370c",
+    "filings/hostrun.py": "ee80724e591cfc776798e6c646659d5a85ff3401824841492a5f649554967135",
+    "pins/nemotron-nano-9b-v2-fp8.sha256": "c1712e8e65e9ff681a817908892bd79eb1b53498c001491668b8054073ef1ecd"
+  }
+}
