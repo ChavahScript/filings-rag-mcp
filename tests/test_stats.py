@@ -204,6 +204,13 @@ def test_t13_5_impute_counts_each_kind(rule, expected):
     assert impute(MIXED_A, "a", rule) == (expected, {"error": 2, "ungraded": 1})
 
 
+@pytest.mark.parametrize("rule", RULES)
+def test_t13_5_impute_raises_for_a_refused_row_of_side_a(rule):
+    # nemotron-off rows are never refused, so the table has no rule for one (SPEC 13).
+    with pytest.raises(ValueError):
+        impute([("refused", None)], "a", rule)
+
+
 def test_t13_6_flips():
     assert flips([True, True, False, False], [True, False, True, False]) == 2
 
