@@ -415,3 +415,329 @@ def test_t13_11_agreement_difference(k_a, n_a, k_b, n_b, expected, excludes_zero
     assert_within((d, low, high), expected, 1e-9)
     assert abs(d - 100 * (k_a / n_a - k_b / n_b)) <= 1e-9
     assert (low > 0 or high < 0) is excludes_zero
+
+
+# T13.12 and T13.13: points and verdict_text of filings.summary (SPEC 13, Wording; 23.1).
+# Each test imports them itself, so that a missing name or another signature fails these
+# tests alone, not the module.
+
+
+@pytest.mark.parametrize(
+    ("x", "expected"),
+    [
+        (-0.04, "0.0"),
+        (-0.0, "0.0"),
+        (0.04, "0.0"),
+        (-0.06, "-0.1"),
+        (-3.38288931602496, "-3.4"),
+        (10.24695957241197, "10.2"),
+    ],
+    ids=["-0.04", "-0.0", "0.04", "-0.06", "-3.38288931602496", "10.24695957241197"],
+)
+def test_t13_12_points(x, expected):
+    from filings.summary import points
+
+    # format(x, ".1f"), except that what it writes as -0.0 is written 0.0, never -0.0.
+    assert points(x) == expected
+
+
+# T13.13: the arguments of the cases. Each interval argument is a (bootstrap, Tango) pair of
+# (L, U) in points.
+PAIR_P = ((-3.3333333333333335, 10.0), (-3.38288931602496, 10.24695957241197))  # passes
+# T17.6's pairings of the numeric checker under the primary imputation (I), of the primary
+# imputation (J) and of the one favouring Nemotron (K): I and J inferior, K inconclusive.
+PAIR_I = ((-32.666666666666664, -15.333333333333334), (-32.71965434237537, -15.35281805379686))
+PAIR_J = ((-27.333333333333332, -11.333333333333334), (-27.76168740115337, -11.13632035639141))
+PAIR_K = ((-22.666666666666668, -7.333333333333333), (-22.70280605089480, -6.98053345128975))
+PAIR_M = ((-12.0, -0.04), (-12.3, 0.04))  # inconclusive; its upper bounds are written 0.0
+
+# Each check is (d, L, U) in points: C1 to C5 are the rows of T13.11, in its order; C6 and C7
+# end at 0, and so include it (T13.9); C8 is T17.6's numeric check.
+C1, C2, C3, C4, C5 = CHECK_45_50, CHECK_40_47, CHECK_14_20, CHECK_20_14, CHECK_17_19
+C6 = (-15.0, -30.0, 0.0)
+C7 = (15.0, 0.0, 30.0)
+C8 = (-15.0, -38.02896402439600, 9.39194868226772)
+
+# The texts as TESTING writes them: the bounds and d with the ASCII "-", the "−10" of the
+# wording with U+2212 ("−"), and the apostrophes U+0027.
+VERDICT_TEXT_CASES = [
+    pytest.param(
+        FinalVerdict("passes", False, ()),
+        "passes",
+        PAIR_P,
+        PAIR_P,
+        (C1, C5),
+        (),
+        (),
+        "Non-inferior within 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, "
+        "reasoning off, at most 2,048 output tokens) on one L4 is at most 10 points less "
+        "accurate than Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 "
+        "output tokens). 95 % intervals of the difference: [-3.3, 10.0] points (bootstrap), "
+        "[-3.4, 10.2] points (Tango).",
+        id="case1",
+    ),
+    pytest.param(
+        FinalVerdict("passes", True, ()),
+        "passes",
+        PAIR_P,
+        PAIR_P,
+        (C1, None),
+        (),
+        (),
+        "Provisional: grader not validated on non-numeric questions. Non-inferior within 10 "
+        "points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 "
+        "output tokens) on one L4 is at most 10 points less accurate than Claude Haiku 5.5 "
+        "(adaptive thinking at effort medium, at most 16,384 output tokens). 95 % intervals of "
+        "the difference: [-3.3, 10.0] points (bootstrap), [-3.4, 10.2] points (Tango).",
+        id="case2",
+    ),
+    pytest.param(
+        FinalVerdict("passes", False, ()),
+        "passes",
+        PAIR_P,
+        PAIR_P,
+        (C1, C5),
+        (),
+        ("nemotron-off-repeat", "haiku-1-repeat"),
+        "Non-inferior within 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, "
+        "reasoning off, at most 2,048 output tokens) on one L4 is at most 10 points less "
+        "accurate than Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 "
+        "output tokens). 95 % intervals of the difference: [-3.3, 10.0] points (bootstrap), "
+        "[-3.4, 10.2] points (Tango) (from the repeat run nemotron-off-repeat) (from the repeat "
+        "run haiku-1-repeat).",
+        id="case3",
+    ),
+    pytest.param(
+        FinalVerdict("passes", False, ("numeric_checker", "blind")),
+        "passes",
+        PAIR_P,
+        PAIR_P,
+        (C6, C7),
+        (),
+        (),
+        "Non-inferior within 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, "
+        "reasoning off, at most 2,048 output tokens) on one L4 is at most 10 points less "
+        "accurate than Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 "
+        "output tokens). 95 % intervals of the difference: [-3.3, 10.0] points (bootstrap), "
+        "[-3.4, 10.2] points (Tango). The grader's agreement with the numeric checker differs by "
+        "-15.0 points between the two configurations; its 95 % interval, [-30.0, 0.0] points, "
+        "includes 0. The grader's agreement with the owner's labels differs by 15.0 points "
+        "between the two configurations; its 95 % interval, [0.0, 30.0] points, includes 0.",
+        id="case4",
+    ),
+    pytest.param(
+        FinalVerdict("inferior", False, ()),
+        "inferior",
+        PAIR_I,
+        PAIR_J,
+        (C1, C5),
+        (),
+        (),
+        "Nemotron is worse by more than 10 points: on these 150 questions, Nemotron Nano 9B v2 "
+        "(FP8, reasoning off, at most 2,048 output tokens) on one L4 is less accurate than "
+        "Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) by "
+        "more than the margin, also when every missing answer counts in Nemotron's favour. 95 % "
+        "intervals of the difference: [-32.7, -15.3] points (bootstrap), [-32.7, -15.4] points "
+        "(Tango); with missing answers in Nemotron's favour, [-27.3, -11.3] and [-27.8, -11.1] "
+        "points.",
+        id="case5",
+    ),
+    pytest.param(
+        FinalVerdict("inferior", True, ()),
+        "inferior",
+        PAIR_I,
+        PAIR_J,
+        (C1, None),
+        (),
+        ("haiku-1-repeat",),
+        "Provisional: grader not validated on non-numeric questions. Nemotron is worse by more "
+        "than 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off, at "
+        "most 2,048 output tokens) on one L4 is less accurate than Claude Haiku 5.5 (adaptive "
+        "thinking at effort medium, at most 16,384 output tokens) by more than the margin, also "
+        "when every missing answer counts in Nemotron's favour. 95 % intervals of the "
+        "difference: [-32.7, -15.3] points (bootstrap), [-32.7, -15.4] points (Tango); with "
+        "missing answers in Nemotron's favour, [-27.3, -11.3] and [-27.8, -11.1] points (from "
+        "the repeat run haiku-1-repeat).",
+        id="case6",
+    ),
+    pytest.param(
+        FinalVerdict("inconclusive", False, ()),
+        "inconclusive",
+        PAIR_M,
+        PAIR_P,
+        (C1, C5),
+        (),
+        (),
+        "Inconclusive: for Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) "
+        "on one L4 against Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 "
+        "output tokens) on these 150 questions, the 95 % intervals of the difference, [-12.0, "
+        "0.0] points (bootstrap) and [-12.3, 0.0] points (Tango), do not both lie above −10 "
+        "or both below it.",
+        id="case7",
+    ),
+    pytest.param(
+        FinalVerdict("inconclusive", True, ("numeric_checker",)),
+        "inconclusive",
+        PAIR_M,
+        PAIR_P,
+        (C2, None),
+        (),
+        ("nemotron-off-repeat",),
+        "Provisional: grader not validated on non-numeric questions. Inconclusive: for Nemotron "
+        "Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 against Claude "
+        "Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) on these "
+        "150 questions, the 95 % intervals of the difference, [-12.0, 0.0] points (bootstrap) "
+        "and [-12.3, 0.0] points (Tango), do not both lie above −10 or both below it (from "
+        "the repeat run nemotron-off-repeat). The grader's agreement with the numeric checker "
+        "differs by -12.2 points between the two configurations; its 95 % interval, [-26.0, 1.6] "
+        "points, includes 0.",
+        id="case8",
+    ),
+    pytest.param(
+        FinalVerdict("inconclusive", False, ()),
+        "inferior",
+        PAIR_J,
+        PAIR_K,
+        (C1, C5),
+        (),
+        (),
+        "Inconclusive: for Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) "
+        "on one L4 against Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 "
+        "output tokens) on these 150 questions, the 95 % intervals of the difference lie below "
+        "−10 when missing answers count against Nemotron ([-27.3, -11.3] and [-27.8, -11.1] "
+        "points), but not when they count in its favour ([-22.7, -7.3] and [-22.7, -7.0] points).",
+        id="case9",
+    ),
+    pytest.param(
+        FinalVerdict("inconclusive", True, ("numeric_checker",)),
+        "inferior",
+        PAIR_J,
+        PAIR_K,
+        (C8, None),
+        (),
+        ("haiku-1-repeat",),
+        "Provisional: grader not validated on non-numeric questions. Inconclusive: for Nemotron "
+        "Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 against Claude "
+        "Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) on these "
+        "150 questions, the 95 % intervals of the difference lie below −10 when missing "
+        "answers count against Nemotron ([-27.3, -11.3] and [-27.8, -11.1] points), but not when "
+        "they count in its favour ([-22.7, -7.3] and [-22.7, -7.0] points) (from the repeat run "
+        "haiku-1-repeat). The grader's agreement with the numeric checker differs by -15.0 "
+        "points between the two configurations; its 95 % interval, [-38.0, 9.4] points, includes "
+        "0.",
+        id="case10",
+    ),
+    pytest.param(
+        FinalVerdict("inconclusive (grader)", False, ()),
+        "passes",
+        PAIR_P,
+        PAIR_P,
+        (C1, C3),
+        (),
+        (),
+        "Inconclusive (grader): the grader's agreement with the owner's labels differs by -28.6 "
+        "points between Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) "
+        "and Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output "
+        "tokens); its 95 % interval, [-50.2, -4.5] points, excludes 0.",
+        id="case11",
+    ),
+    pytest.param(
+        FinalVerdict("inconclusive (grader)", False, ()),
+        "passes",
+        PAIR_P,
+        PAIR_P,
+        (C4, C3),
+        (),
+        (),
+        "Inconclusive (grader): the grader's agreement with the numeric checker differs by 28.6 "
+        "points between Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) "
+        "and Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output "
+        "tokens); its 95 % interval, [4.5, 50.2] points, excludes 0.",
+        id="case12",
+    ),
+    pytest.param(
+        FinalVerdict("inconclusive (grader)", False, ("numeric_checker",)),
+        "passes",
+        PAIR_P,
+        PAIR_P,
+        (C2, C3),
+        (),
+        ("haiku-1-repeat",),
+        "Inconclusive (grader): the grader's agreement with the owner's labels differs by -28.6 "
+        "points between Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) "
+        "and Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output "
+        "tokens); its 95 % interval, [-50.2, -4.5] points, excludes 0 (from the repeat run "
+        "haiku-1-repeat). The grader's agreement with the numeric checker differs by -12.2 "
+        "points between the two configurations; its 95 % interval, [-26.0, 1.6] points, includes "
+        "0.",
+        id="case13",
+    ),
+    pytest.param(
+        FinalVerdict("no verdict", False, ()),
+        "passes",
+        PAIR_P,
+        PAIR_P,
+        (C3, None),
+        (("haiku-1", 6, False),),
+        (),
+        "No verdict: haiku-1 has 6 rows that are errors, not run or ungraded, more than the 5 "
+        "allowed.",
+        id="case14",
+    ),
+    pytest.param(
+        FinalVerdict("no verdict", False, ()),
+        "passes",
+        PAIR_P,
+        PAIR_P,
+        (C1, None),
+        (("nemotron-off", 9, True),),
+        ("nemotron-off-repeat",),
+        "No verdict: nemotron-off has 9 rows that are errors, not run or ungraded, more than the "
+        "5 allowed, and so does its repeat.",
+        id="case15",
+    ),
+    pytest.param(
+        FinalVerdict("no verdict", False, ()),
+        "passes",
+        PAIR_P,
+        PAIR_P,
+        (C1, C5),
+        (("nemotron-off", 6, False), ("haiku-1", 7, True)),
+        ("haiku-1-repeat",),
+        "No verdict: nemotron-off has 6 rows that are errors, not run or ungraded, more than the "
+        "5 allowed; haiku-1 has 7 rows that are errors, not run or ungraded, more than the 5 "
+        "allowed, and so does its repeat.",
+        id="case16",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    (
+        "final",
+        "primary_verdict",
+        "primary",
+        "favouring_nemotron",
+        "agreement",
+        "failed",
+        "repeats",
+        "text",
+    ),
+    VERDICT_TEXT_CASES,
+)
+def test_t13_13_verdict_text(
+    final, primary_verdict, primary, favouring_nemotron, agreement, failed, repeats, text
+):
+    from filings.summary import verdict_text
+
+    # The signature of SPEC 23.1, with n, margin and max_failed left at 150, 10.0 and 5.
+    result = verdict_text(
+        final=final,
+        primary_verdict=primary_verdict,
+        primary=primary,
+        favouring_nemotron=favouring_nemotron,
+        agreement=agreement,
+        failed=failed,
+        repeats=repeats,
+    )
+    assert result == text
