@@ -1529,9 +1529,9 @@ The planted run ran at commit 4, 28d4f7c. Commits 5 and 6 came after it: its res
 
 ## 2026-12-17: Development set, written (PLAN M4)
 
-The 30 items of SPEC 21 were written to `dev/questions.jsonl` [1], separately from the code and before the second pass's check, from the six development PDFs and SPEC 21 only. `dev/dropped.json` is not written here: the check writes it. Every other tracked file is as at 533c86f.
+The 30 items of SPEC 21 were written to `dev/questions.jsonl` [1], separately from the code and before the second pass's check, from the six development PDFs and SPEC 21 only. Before the check, `dev-29` was replaced [3], because H4 found a FinanceBench answer's text in it (below). `dev/dropped.json` is not written here: the check writes it. Every other tracked file is as at 533c86f.
 
-**Not run:** no network, API, GPU, ssh or SEC call, no container, no database and no model. Every command ran offline (`uv run --offline`) from the root and wrote only inside the repository, its scratch files under the git-ignored `data/dev/m4-writer/`. The 150 FinanceBench questions were not read: nothing under `data/financebench/` was opened, listed, searched or printed. T21.3 was their only reader, and it prints ids and scores.
+**Not run:** no network, API, GPU, ssh or SEC call, no container, no database and no model. Every command ran offline (`uv run --offline`) from the root and wrote only inside the repository, its scratch files under the git-ignored `data/dev/m4-writer/`. The 150 FinanceBench questions were not read: nothing under `data/financebench/` was opened, listed, searched or printed. Two tests read that folder: T21.3, which prints ids and scores, and H4 of `tests/test_hygiene.py`, which prints ids and paths. H4 was run, but its source was not opened.
 
 The numbers in brackets are those of the commit list below.
 
@@ -1560,14 +1560,22 @@ The numbers in brackets are those of the commit list below.
 
 - `answer_kind`: 18 `number` and 12 `words`. Each `number` question names its unit and rounding, and its answer is one number in that unit.
 - Evidence: 34 entries on 28 distinct pages; 26 items list one page and 4 list two. No item lists a page twice.
+- These counts, and the table, are the same after the replacement of `dev-29` [3], which keeps its document, its type, its `answer_kind` and one evidence page.
 
 ### Checks
 
-- A script read the file back: UTF-8, one object per line, a newline at the end, each object with exactly SPEC 21's keys in its order, the ids in order, the grouping and the counts above. Each quote was found on its page by `alnum_stream` (SPEC 3.3), in the text that `parse_pdf` gives.
+- A script read the file back, before commit [1] and again before commit [3]: UTF-8, one object per line, a newline at the end, each object with exactly SPEC 21's keys in its order, the ids in order, the grouping and the counts above. Each quote was found on its page by `alnum_stream` (SPEC 3.3), in the text that `parse_pdf` gives.
 - `uv run --offline pytest -q -s -rA tests/test_devset.py`, at 2aa8069 [1]: 1 failed, 2 passed, in 2.62 s.
   - T21.2 and T21.3 pass.
   - T21.1 fails at its line 77, where it reads `dev/dropped.json`, with `FileNotFoundError`, since the check writes that file. Every assertion before that line passes.
   - T21.3 printed 30 lines, an id and a score each. The highest score is 0.2143, for `dev-21` and `dev-26`; the next is 0.2000 (`dev-03`), and 7 items score 0.0000. No item reached 0.5, and no question was rewritten.
+
+### H4 and the replacement of dev-29
+
+The review before the check ran H4 (`tests/test_hygiene.py`, no FinanceBench text in committed files) at 6bc95bc. It failed on `dev/questions.jsonl`, at `financebench_id_00563`: the full text of that question's reference answer, a two-word phrase, stood inside `dev-29`'s answer and its first quote. This was a coincidence, not a paraphrase, but H4 forbids it, and tests are not weakened to pass. `dev-29` was replaced before the check [3] by a novel-generated item on another fact of the same document, with a `words` answer and one evidence page; every other line of the file is unchanged. No item was dropped, so the id stays in use. After the fix, at 4c83909:
+
+- `uv run --offline pytest -q tests/test_hygiene.py -k h4`: 1 passed, 29 deselected.
+- `uv run --offline pytest -q -s -rA tests/test_devset.py`: 1 failed, 2 passed, in 2.64 s. T21.2 and T21.3 pass, and T21.1 fails only at its line 77, where it reads `dev/dropped.json`. T21.3's highest score is still 0.2143, for `dev-21` and `dev-26`. The new `dev-29` scores 0.0714, the 29 other items score as before, and 6 items now score 0.0000.
 
 ### Not done
 
@@ -1585,3 +1593,5 @@ In order:
 
 1. Add the 30 development questions of SPEC 21, before the check
 2. Add the log of writing the development set (this entry)
+3. Replace dev-29, whose answer and quote held a FinanceBench answer's text (H4)
+4. Add H4's finding and the new dev-29 to the log of the development set (this entry, updated)
