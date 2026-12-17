@@ -714,6 +714,59 @@ def test_t14_8_commits_outside_the_frozen_paths_pass(frozen):
     assert isinstance(freeze.gate(repo), freeze.GateInfo)
 
 
+def amendment_entry(amendment_id: str, date: str = "2027-01-10") -> dict:
+    """An entry of docs/amendments.json with the five keys of SPEC 14."""
+    return {
+        "id": amendment_id,
+        "date": date,
+        "sections": ["14"],
+        "reason": "A synthetic amendment for the test.",
+        "files": {},
+    }
+
+
+def _entry_without_files() -> dict:
+    entry = amendment_entry("A1")
+    del entry["files"]
+    return entry
+
+
+# T14.8: the five amendment files, each made by one commit after F: None deletes the file.
+T14_8_AMENDMENT_FILES = [
+    ("deleted", None),
+    ("an-object", "{}\n"),
+    ("the-text-bracket", "["),
+    ("an-entry-without-files", json.dumps([_entry_without_files()], indent=2) + "\n"),
+    (
+        "two-entries-with-id-a1",
+        json.dumps([amendment_entry("A1"), amendment_entry("A1", "2027-01-11")], indent=2) + "\n",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("case", "text"), T14_8_AMENDMENT_FILES, ids=[case for case, _ in T14_8_AMENDMENT_FILES]
+)
+def test_t14_8_a_missing_or_malformed_amendments_file_fails_rule_2(frozen, case, text):
+    """T14.8 (SPEC 14, Amendments): one at a time on a clean copy, a commit after F that
+    deletes docs/amendments.json or makes it malformed: the gate raises with rule 2, naming
+    the file. The ids of its entries are in docs/SPEC.md and LOG.md, as an amendment's are,
+    so that only the file itself is wrong."""
+    repo = frozen.path
+    path = repo / "docs" / "amendments.json"
+    if text is None:
+        path.unlink()
+    else:
+        write(path, text)
+        if "A1" in text:
+            append(repo / "docs" / "SPEC.md", "\nAmendment A1: a synthetic change.\n")
+            append(repo / "LOG.md", "\nA1: the synthetic amendment.\n")
+    commit_all(repo, f"Change docs/amendments.json ({case})")
+    with pytest.raises(FreezeError) as info:
+        freeze.gate(repo)
+    assert_rule(info.value, "2", "docs/amendments.json")
+
+
 # --- T14.9 -------------------------------------------------------------------------------
 
 # SPEC 14: the commands behind the gate, with the arguments of their rows in SPEC 16.
