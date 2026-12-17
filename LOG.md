@@ -1505,6 +1505,11 @@ The queries:
   - The 31 tests of TESTING 1 to 8 that carry the `db`, `model` or `data` marker, as `pytest --collect-only -q -m "db or model or data"` lists them, each have a PASSED line: those of T1.1, T1.2, T1.4, T1.5 (the 150 ids), T2.4, T3.5, T3.6, T4.5, T4.8, T4.10, T5.1 to T5.6, T6.1 to T6.4, T7.5 to T7.8, T8.2, T8.4, T8.5, T8.6, T8.8 (the EDGAR page), T8.9 and T8.10. T2.4 finds the versions above, and T8.10 runs with the real model.
 - `uv run --offline ruff check --no-cache .`: "All checks passed!". `uv run --offline ruff format --check --no-cache .`: "84 files already formatted".
 
+### The planted run
+
+- `TMPDIR="$PWD/.pytest_cache/tmp" UV_OFFLINE=1 scripts/planted.sh`, at 28d4f7c, from a clean tree with the database up (PLAN M3, step 6): from 06:50:23Z to 06:51:15Z, exit 0. Its result is the last line of `results/planted.txt` [5]: "33 of 33 caught".
+- The suite after it, at 1513b23: `TMPDIR="$PWD/.pytest_cache/tmp" uv run --offline pytest -q -p no:cacheprovider -rA`, with the database up, from 06:51:23Z: 793 passed, 3 skipped, 3 deselected, in 89.61 s. The 3 skips are the tests of `dev/questions.jsonl`, and H8 passes.
+
 ### Left open
 
 - PLAN M3 does not name `dev/documents.json` among its steps, although SPEC 21 has it written at data prep, and `filings.ingest --corpus dev` and T4.10 need it. It was written here [3].
@@ -1517,5 +1522,7 @@ In order:
 2. Pin the six bge-base-en-v1.5 files by SHA-256
 3. Add dev/documents.json with the six development documents of SPEC 21
 4. Add the log of data prep (this entry)
+5. Add the planted-bug results: 33 of 33 caught
+6. Add the planted run to the log of data prep
 
-The planted run of PLAN M3, step 6, comes after this entry, from a clean tree with the database up. It writes `results/planted.txt`.
+The planted run ran at commit 4, 28d4f7c. Commits 5 and 6 came after it: its result, and then its section in this entry.
