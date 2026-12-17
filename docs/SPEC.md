@@ -737,7 +737,7 @@ The checker is deterministic and uses no model. It applies to the 52 questions w
 
 **Rule.** The answer is `correct` if any value x tried has |x − G| ≤ max(0.5 × 10^(−d) × S, 0.01 × |G|). Otherwise it is `incorrect`. The tolerance is the grader's rule 2: equal after rounding to the gold's decimals, or within 1 %.
 
-**Agreement reported**, per run and pooled: the checker's label against the grader's label, on rows where both gave correct, incorrect or declined. The rows left out (checker `unparsed`, grader `ungraded`) are counted. Agreement is a percent with a Wilson interval, and Cohen's kappa over the three labels: kappa = (p_o − p_e) / (1 − p_e), with p_o the share of rows where the two labels agree and p_e the sum, over the labels, of the product of the two raters' shares of that label. Kappa is undefined when p_e = 1, which happens when both raters give every row one and the same label: `cohen_kappa` then raises `ValueError`, and the results write `null`. Every disagreement is listed in the results.
+**Agreement reported**, per run and pooled (`grader_checks` of section 17): the checker's label against the grader's label, on rows where both gave correct, incorrect or declined. The rows left out (checker `unparsed`, grader `ungraded`) are counted. Agreement is a percent with a Wilson interval, and Cohen's kappa over the three labels: kappa = (p_o − p_e) / (1 − p_e), with p_o the share of rows where the two labels agree and p_e the sum, over the labels, of the product of the two raters' shares of that label. Kappa is undefined when p_e = 1, which happens when both raters give every row one and the same label: `cohen_kappa` then raises `ValueError`, and the results write `null`. Every disagreement is listed in the results.
 
 ### 11.3 Blind labels by the owner
 
@@ -1402,7 +1402,11 @@ A repeat of a failed run (section 13) is named `<run>-repeat`, for example `--ru
   "other_comparisons": [
     {"setting": "single", "a": "nemotron-on", "b": "haiku-1", "subset": null, "difference_points": null, "ci95_bootstrap_points": [null, null], "flips": null}
   ],
-  "grader_checks": {"numeric_agreement": null, "numeric_kappa": null, "blind_agreement": null, "grader_repeat_changes": null},
+  "grader_checks": {
+    "numeric_agreement": null,
+    "numeric_agreement_by_run": [{"setting": "single", "run": "nemotron-off", "value": null, "ci95": [null, null], "agree": null, "n": null, "unparsed": null, "ungraded": null}],
+    "numeric_kappa": null, "blind_agreement": null, "grader_repeat_changes": null
+  },
   "grader": {"grades": null, "ungraded": null, "max_tokens_ungraded": null, "usd": null, "usd_per_grade": null},
   "spend_usd": null,
   "prices": [{"item": "claude-haiku-5-5", "price": "…", "date": "2026-11-03"}]
@@ -1429,7 +1433,7 @@ A repeat of a failed run (section 13) is named `<run>-repeat`, for example `--ru
 | `retrieval` | object | `single` and `shared`, each with `recall_at_10` and `mrr_at_10` of the fused list; `recall_at`, in which `fused`, `vector` and `fulltext` each map `"1"`, `"3"`, `"5"` and `"10"` to the mean page recall; and `n` (section 12.2). A setting without `results/retrieval/<setting>-summary.json` is left out |
 | `main_comparison` | object | the object of `comparison.json` (section 18) |
 | `other_comparisons` | list of objects | the comparisons of section 13, in its order, each with `setting`, `a`, `b`, `subset` (`null`, or the document or question type), `difference_points`, `ci95_bootstrap_points`, and `flips` (an int for `haiku-2` − `haiku-1`, else `null`). The subsets come in the order of `by_doc_type`, then of `by_question_type`. `a` and `b` name the runs compared: where a repeat stands in for its run (section 13), the repeat's name, such as `haiku-1-repeat`; a run not made keeps its name of section 13. A comparison with a run that is not made, or not graded in full, has `null` figures |
-| `grader_checks` | object | `numeric_agreement` and `blind_agreement`, each `null` or an object with `value` (a fraction), `ci95` (Wilson), `agree` and `n`; `blind_agreement` is `null` while the owner's labels do not exist. `numeric_kappa`, a float, or `null` when no row has both labels or when kappa is undefined (section 11.2). `grader_repeat_changes`, `null` or an object with `changed` and `n` (section 11.4). `numeric_agreement` and `numeric_kappa` pool every row of `numeric.jsonl` whose `agree` is not `null`: every setting and run, a failed run and its repeat included |
+| `grader_checks` | object | `numeric_agreement` and `blind_agreement`, each `null` or an object with `value` (a fraction), `ci95` (Wilson), `agree` and `n`; `blind_agreement` is `null` while the owner's labels do not exist. `numeric_kappa`, a float, or `null` when no row has both labels or when kappa is undefined (section 11.2). `grader_repeat_changes`, `null` or an object with `changed` and `n` (section 11.4). `numeric_agreement` and `numeric_kappa` pool every row of `numeric.jsonl` whose `agree` is not `null`: every setting and run, a failed run and its repeat included. `numeric_agreement_by_run`, right after `numeric_agreement`, gives the same agreement per run (section 11.2): `null` while `numeric.jsonl` does not exist, else a list with one object for each entry of `runs` that has rows in `numeric.jsonl`, in the order of `runs`, with exactly the keys `setting`, `run`, `value`, `ci95`, `agree`, `n`, `unparsed` and `ungraded`. `n` counts the run's rows whose `agree` is not `null`, and `agree` those of them whose `agree` is true; `value` is `agree` / `n` and `ci95` its Wilson interval, `null` and `[null, null]` when `n` is 0. `unparsed` and `ungraded` count the rows left out: those whose `label` is `unparsed`, and those whose `grader_label` is `ungraded`. A row can count in both, and a row not graded, whose `grader_label` is `null`, never counts in `ungraded` |
 | `grader` | object | `grades`, the rows of `grader.jsonl`; `ungraded`, those labelled `ungraded`; and `max_tokens_ungraded`, those of them with `max_tokens` among their `failures` (section 11.1, step 4), all ints. `usd`, the sum of the rows' `usd`, and `usd_per_grade`, `usd` ÷ `grades`, at the batch price paid (section 12.6) |
 | `spend_usd` | float | the ledger total (section 15) when the summary was written |
 | `prices` | list of objects | `item`, `price` and `date` of each price used, as in `comparison.json`, in this order: the model of each Claude run, once, in the order of `runs`; then, when `grader.jsonl` has rows, the grader's model and the Batch API; then, when there is a Nemotron run, the GPU. A model's `price` is `"$<input> / $<output> per million input / output tokens"`, with the `input` and `output` of its table in `[prices]` (section 23.3) to two decimals, such as `"$0.10 / $0.50 per million input / output tokens"`; the Batch API's item is `"Message Batches API"` and its price `"50 % of the list price, for the grader"`; the date of these is `[prices].date`. The GPU's item is `"g6.xlarge, us-east-1, on-demand"`, its price `"$0.8048 per hour"` and its date `[gpu].price_date`, `"2026-12-15"` |
@@ -1530,7 +1534,7 @@ Every figure comes from `results/summary.json` (section 17). In `comparison.json
     "imputed_rows": {"primary": {"a": null, "b": null}, "favouring_nemotron": {"a": null, "b": null}, "refusals_count": {"a": null, "b": null}}
   },
   "retrieval": {"recall_at_10": null, "mrr_at_10": null},
-  "grader_checks": {"numeric_agreement": null, "numeric_kappa": null, "blind_agreement": null, "grader_repeat_changes": null},
+  "grader_checks": {"numeric_agreement": null, "numeric_agreement_by_run": null, "numeric_kappa": null, "blind_agreement": null, "grader_repeat_changes": null},
   "prices": [{"item": "claude-haiku-5-5", "price": "$0.10 / $0.50 per million input / output tokens", "date": "2026-11-03"}],
   "notes": []
 }
