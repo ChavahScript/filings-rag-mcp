@@ -1,5 +1,5 @@
-"""TESTING 11: the grader requests, the grading order and grading (SPEC 11.1, 14, 15, 16,
-21, 23.1).
+"""TESTING 11: the grader requests, the grading order and grading (SPEC 11.1, 11.3, 14, 15,
+16, 21, 23.1).
 
 The Claude client is a fake that records its calls (TESTING, harness). Its objects are
 `types.SimpleNamespace` with the SDK's attribute names (T11.3). Every function under test
@@ -7,8 +7,9 @@ gets a fake `sleep`, a fixed `now` and a fixed `rand` (TESTING, "No waiting").
 
 T11.13 and T11.14 run `filings.grade.main` in temporary git repositories made with the
 local git command under tmp_path, with no global or system git configuration; nothing is
-fetched or pushed. Every question, answer and grade in them is made up for the test, in the
-formats of SPEC 1, 16 and 21.
+fetched or pushed. T11.17 runs `filings.blind.main` and `filings.grade.main` in copies of
+T11.14's repository. Every question, answer and grade in them is made up for the test, in
+the formats of SPEC 1, 16 and 21.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import json
 import logging
 import os
 import random
+import re
 import shutil
 import subprocess
 from datetime import UTC, datetime
@@ -32,6 +34,7 @@ import pydantic
 import pytest
 from testsupport import ROOT, exit_status, spec_block
 
+import filings.blind
 import filings.grade
 from filings.budget import Budget, request_bound_usd
 from filings.claude import GRADE_SCHEMA, grader_request
@@ -1302,3 +1305,202 @@ def test_t11_14_the_test_sets_grading_run_twice(tmp_path, monkeypatch, isolated_
         )
     ]
     assert not (grades / "dev").exists()
+
+
+# --- T11.17: the blind draw waits until both main runs are final --------------------------
+
+# The two questions of T11.14's handmade file, in order, which its repeat answers; and the
+# six other ids of T11.17's third case, made up: no question of that file has them.
+REPEAT_QIDS = list(TEST_SET_VISIBLE["haiku-1-repeat"])
+SIX_OTHER_IDS = [f"financebench_id_{n}" for n in range(99903, 99909)]
+T11_17_COMMANDS = ("blind-packet", "grade-repeat")
+T11_17_NOW = datetime(2027, 1, 22, 10, 0, 0, tzinfo=UTC)
+
+
+@pytest.fixture(scope="module")
+def t11_14_first_call_repo(tmp_path_factory) -> Path:
+    """The repository of T11.14 as its first call leaves it, made once; each case of T11.17
+    runs in a copy of it."""
+    with pytest.MonkeyPatch.context() as patch:
+        for name, value in GIT_ENV.items():
+            patch.setenv(name, value)
+        for name in GIT_UNSET:
+            patch.delenv(name, raising=False)
+        repo, _ = make_frozen_repo(tmp_path_factory.mktemp("t11_17") / "repo")
+        patch.chdir(repo)
+        events: list = []
+        status = filings.grade.main(
+            ["--budget-usd", "1"],
+            client=fake_batch_client(events, repo / "results/spend.jsonl"),
+            now=fixed_now(datetime(2027, 1, 20, 10, 0, 0, tzinfo=UTC)),
+            sleep=recording_sleep(events),
+            rand=lambda: 0.5,
+        )
+    assert status == 0
+    # T11.14: the four rows of nemotron-off and haiku-1, sorted.
+    rows = read_jsonl(repo / "results/grades/grader.jsonl")
+    assert [(row["setting"], row["run"], row["id"]) for row in rows] == [
+        ("single", run, qid) for run in ("haiku-1", "nemotron-off") for qid in REPEAT_QIDS
+    ]
+    return repo
+
+
+def first_try_grade(key: tuple[str, str, str]) -> dict:
+    """A grade row of SPEC 16 for a valid grade on the first try, at usage 1,000 and 100,
+    as the fake of T11.3 gives it."""
+    row = {
+        "setting": key[0],
+        "run": key[1],
+        "id": key[2],
+        "custom_id": cid(key),
+        "label": "correct",
+        "reason": "ok",
+        "attempts": 1,
+        "failures": [],
+        "input_tokens": 1000,
+        "output_tokens": 100,
+        "usd": SETTLED_BATCH_USD,
+    }
+    assert set(row) == GRADE_ROW_KEYS
+    return row
+
+
+def write_grade_rows(repo: Path, rows: list[dict]) -> None:
+    """results/grades/grader.jsonl with these rows, sorted by (setting, run, id) (SPEC 16)."""
+    rows = sorted(rows, key=lambda row: (row["setting"], row["run"], row["id"]))
+    write(repo / "results/grades/grader.jsonl", jsonl(rows))
+
+
+def add_error_rows(repo: Path, run: str) -> None:
+    """Six more rows in the run's answer file, each error, for the six other ids."""
+    path = repo / f"results/answers/single/{run}.jsonl"
+    write(path, jsonl(read_jsonl(path) + [error_row(qid) for qid in SIX_OTHER_IDS]))
+
+
+def t11_17_copy(base: Path, dest: Path, case: int | None) -> Path:
+    """A copy of the repository of T11.14 as its first call leaves it, with the change of
+    T11.17's case, 1 to 7 in TESTING's order; None: no change."""
+    shutil.copytree(base, dest, symlinks=True)
+    grader = dest / "results/grades/grader.jsonl"
+    if case == 1:  # haiku-1.jsonl taken out
+        (dest / "results/answers/single/haiku-1.jsonl").unlink()
+    elif case == 2:  # grader.jsonl without its two rows of haiku-1
+        write_grade_rows(dest, [row for row in read_jsonl(grader) if row["run"] != "haiku-1"])
+    elif case == 5:  # grader.jsonl taken out
+        grader.unlink()
+    elif case in (3, 4, 6, 7):
+        add_error_rows(dest, "haiku-1")  # the third copy
+        if case != 3:  # the fourth: a repeat, with a grade for each of its two questions
+            write_answers(dest, "haiku-1-repeat")
+            repeat = [first_try_grade(("single", "haiku-1-repeat", qid)) for qid in REPEAT_QIDS]
+            write_grade_rows(dest, read_jsonl(grader) + repeat)
+        if case == 6:  # without the grade of the repeat's second question
+            second = ("haiku-1-repeat", REPEAT_QIDS[1])
+            write_grade_rows(
+                dest, [row for row in read_jsonl(grader) if (row["run"], row["id"]) != second]
+            )
+        elif case == 7:  # six error rows of the repeat, for the six ids of the third
+            add_error_rows(dest, "haiku-1-repeat")
+    else:
+        assert case is None, case
+    return dest
+
+
+def watched(repo: Path) -> dict[str, dict | None]:
+    """private/ and results/grades/: None while the folder does not exist, else each folder
+    and file under it, with its mode, size, modification time and SHA-256."""
+    return {
+        rel: tree_state(repo / rel) if (repo / rel).exists() else None
+        for rel in ("private", "results/grades")
+    }
+
+
+def names_run(message: str, run: str) -> bool:
+    """Whether the message names the run as a name of its own: haiku-1-repeat alone does not
+    name haiku-1."""
+    return re.search(rf"(?<![\w-]){re.escape(run)}(?![\w-])", message) is not None
+
+
+def t11_17_command(command: str, client, events: list) -> int:
+    """`filings.blind packet`, or `filings.grade --repeat --budget-usd 1` with the fakes."""
+    if command == "blind-packet":
+        return filings.blind.main(["packet"])
+    return filings.grade.main(
+        ["--repeat", "--budget-usd", "1"],
+        client=client,
+        now=fixed_now(T11_17_NOW),
+        sleep=recording_sleep(events),
+        rand=lambda: 0.5,
+    )
+
+
+# The six cases that wait: each with the texts that its message holds and the runs it names.
+T11_17_WAITS = [
+    pytest.param(1, ["results/answers/single/haiku-1.jsonl"], [], id="1-haiku-1-taken-out"),
+    pytest.param(2, [], ["haiku-1"], id="2-haiku-1-not-graded"),
+    pytest.param(
+        3,
+        ["not graded in full yet"],
+        ["haiku-1", "haiku-1-repeat"],
+        id="3-haiku-1-failed-no-repeat",
+    ),
+    pytest.param(5, ["results/grades/grader.jsonl"], [], id="5-grader-jsonl-taken-out"),
+    pytest.param(
+        6,
+        ["not graded in full yet"],
+        ["haiku-1", "haiku-1-repeat"],
+        id="6-repeat-graded-in-part",
+    ),
+    pytest.param(7, ["failed too"], ["haiku-1", "haiku-1-repeat"], id="7-repeat-failed-too"),
+]
+
+
+@pytest.mark.parametrize("command", T11_17_COMMANDS)
+@pytest.mark.parametrize(("case", "texts", "runs"), T11_17_WAITS)
+def test_t11_17_the_draw_waits_until_both_main_runs_are_final(
+    case, texts, runs, command, t11_14_first_call_repo, tmp_path, monkeypatch, isolated_git
+):
+    """T11.17 (SPEC 11.3, 13): while haiku-1 is not final, or grader.jsonl does not exist,
+    both commands raise RuntimeError, naming why; the fake's create is never called, and no
+    file under private/ or results/grades/ is written or changed."""
+    repo = t11_17_copy(t11_14_first_call_repo, tmp_path / "repo", case)
+    monkeypatch.chdir(repo)
+    events: list = []
+    client = fake_batch_client(events, repo / "results/spend.jsonl")
+    before = watched(repo)
+
+    with pytest.raises(RuntimeError) as excinfo:
+        t11_17_command(command, client, events)
+
+    message = str(excinfo.value)
+    for text in texts:
+        assert text in message, message
+    for run in runs:
+        assert names_run(message, run), (run, message)
+    assert created(client) == []
+    assert watched(repo) == before
+
+
+@pytest.mark.parametrize("command", T11_17_COMMANDS)
+@pytest.mark.parametrize(
+    "case", [pytest.param(4, id="4-repeat-stands-in"), pytest.param(None, id="as-t11-14-left-it")]
+)
+def test_t11_17_the_draw_is_reached_once_both_main_runs_are_final(
+    case, command, t11_14_first_call_repo, tmp_path, monkeypatch, isolated_git
+):
+    """T11.17's fourth case (SPEC 11.3, 13), and the repository as T11.14's first call leaves
+    it: both main runs are final, so neither command raises RuntimeError. The draw is
+    reached, and each raises the ValueError of a stratified pool of fewer than 2 ids (SPEC
+    11.3, step 2), naming the run and the type: with every label correct, D is empty, and
+    the first pool drawn, nemotron-off's domain-relevant ids, holds one id."""
+    repo = t11_17_copy(t11_14_first_call_repo, tmp_path / "repo", case)
+    monkeypatch.chdir(repo)
+    events: list = []
+    client = fake_batch_client(events, repo / "results/spend.jsonl")
+
+    with pytest.raises(ValueError) as excinfo:
+        t11_17_command(command, client, events)
+
+    message = str(excinfo.value)
+    assert names_run(message, "nemotron-off"), message
+    assert "domain-relevant" in message, message
