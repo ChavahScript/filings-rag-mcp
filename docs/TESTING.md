@@ -808,7 +808,12 @@ The Wilson intervals of the cells (tolerance 1e-12), each `wilson(k, n)` of T13.
 | 37 / 50 | [0.6044684273515116, 0.8412847250644762] |
 | 35 / 50 | [0.562496495355466, 0.8089644649911906] |
 | 53 / 60 | [0.7782121197582914, 0.9423227935994397] |
+| 15 / 20 | [0.531299122381256, 0.8881382985923343] |
+| 20 / 20 | [0.8388748419471806, 1.0] |
+| 18 / 20 | [0.6989663547715127, 0.9721335187862318] |
 | 39 / 39 | [0.9103331462924286, 1.0] |
+| 7 / 7 | [0.6456695649333126, 1.0] |
+| 16 / 16 | [0.8063923194655636, 1.0] |
 
 The 150 pairs of the main comparison, a `nemotron-off` and b `haiku-1-repeat` in place of `haiku-1`, under the rules of SPEC 13; the last two with the numeric checker's labels. Only the first two are in the file; the others give the sensitivity verdicts:
 
@@ -856,7 +861,7 @@ The 150 pairs of the main comparison, a `nemotron-off` and b `haiku-1-repeat` in
 | `single` | `nemotron-off` | `haiku-1-repeat` | `metrics-generated` | −14.0 | [−28.0, 0.0] |
 | `single` | `nemotron-off` | `haiku-1-repeat` | `novel-generated` | −10.0 | [−26.0, 4.0] |
 
-`grader_checks`: `numeric_agreement` has `value` 53/60 = 0.8833333333333333, the `ci95` of 53 / 60 above, `agree` 53 and `n` 60, the 60 rows of the three runs, 7 of which disagree. `numeric_kappa` is 221/305 = 0.7245901639344262: p_o = 53/60 and p_e = (44 × 41 + 15 × 18 + 1 × 1) / 3,600, the grader giving 44 `correct`, 15 `incorrect` and 1 `declined`, the checker 41, 18 and 1. `blind_agreement` and `grader_repeat_changes` are `null`.
+`grader_checks`: `numeric_agreement` has `value` 53/60 = 0.8833333333333333, the `ci95` of 53 / 60 above, `agree` 53 and `n` 60, the 60 rows of the three runs, 7 of which disagree. `numeric_agreement_by_run` has an entry for each of the three runs, in the order of `runs`, with `setting` `single`, the `ci95` of its k / n above, and `unparsed` and `ungraded` 0, since every row on the 20 questions is `answered` and graded: `nemotron-off` 15 of 20 (`value` 0.75), `haiku-1` 20 of 20 (1.0) and `haiku-1-repeat` 18 of 20 (0.9). `numeric_kappa` is 221/305 = 0.7245901639344262: p_o = 53/60 and p_e = (44 × 41 + 15 × 18 + 1 × 1) / 3,600, the grader giving 44 `correct`, 15 `incorrect` and 1 `declined`, the checker 41, 18 and 1. `blind_agreement` and `grader_repeat_changes` are `null`.
 
 `grader`: `grades` 438, `ungraded` 1, `max_tokens_ungraded` 1, `usd` 437 × 0.003 + 0.16784 = 1.47884 and `usd_per_grade` 1.47884 / 438 = 0.0033763470319634705.
 
@@ -867,6 +872,7 @@ The copy, whose `numeric.jsonl` keeps 39 rows (7 of `nemotron-off` and 16 of eac
 | Key | Value |
 |---|---|
 | `grader_checks.numeric_agreement` | `{"value": 1.0, "ci95": [0.9103331462924286, 1.0], "agree": 39, "n": 39}` |
+| `grader_checks.numeric_agreement_by_run` | `nemotron-off` 7 of 7, `haiku-1` 16 of 16 and `haiku-1-repeat` 16 of 16, each with `value` 1.0, the `ci95` of its k / n above, and `unparsed` and `ungraded` 0 |
 | `grader_checks.numeric_kappa` | `null`: both give every row `correct`, so p_e = 1 (SPEC 11.2) |
 | `main_comparison.grader_agreement.numeric_checker` | `difference_points` 0.0, `ci95_points` [−35.43304350666874, 19.36076805344365], `n_a` 7, `n_b` 16, `disclosed` false |
 | `main_comparison.sensitivity.numeric_checker` | `inconclusive`: the checker changes no label, so its pairings are the primary one and the one favouring Nemotron |
