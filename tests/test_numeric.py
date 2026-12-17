@@ -186,6 +186,21 @@ def test_t11_5e_check(gold, scale, final, label):
 # --- T11.6 -------------------------------------------------------------------------------
 
 
+KAPPA_LABELS = ["correct", "incorrect", "declined"]
+
+
+def _rows_of(table: list[list[int]]) -> tuple[list[str], list[str]]:
+    """The two lists of labels of a table whose rows are the grader's labels and whose
+    columns are the other labels, in the order of KAPPA_LABELS."""
+    grader: list[str] = []
+    other: list[str] = []
+    for i, row in enumerate(table):
+        for j, count in enumerate(row):
+            grader += [KAPPA_LABELS[i]] * count
+            other += [KAPPA_LABELS[j]] * count
+    return grader, other
+
+
 def test_t11_6_cohen_kappa():
     labels = ["correct", "incorrect", "declined"]
     table = [[40, 4, 1], [3, 9, 0], [0, 1, 2]]  # rows: the grader; columns: the other labels
@@ -196,6 +211,23 @@ def test_t11_6_cohen_kappa():
             grader += [labels[i]] * count
             other += [labels[j]] * count
     assert abs(cohen_kappa(grader, other, labels) - 0.6370967741935484) <= 1e-15
+
+
+def test_t11_6_kappa_is_undefined_when_p_e_is_1():
+    """T11.6 (SPEC 11.2): both give `correct` to all three rows, so p_o = p_e = 1 and kappa
+    is undefined: ValueError."""
+    grader, other = _rows_of([[3, 0, 0], [0, 0, 0], [0, 0, 0]])
+    assert grader == other == ["correct"] * 3
+    with pytest.raises(ValueError):
+        cohen_kappa(grader, other, KAPPA_LABELS)
+
+
+def test_t11_6_kappa_is_0_when_p_e_is_0():
+    """T11.6 (SPEC 11.2): the grader gives `correct` and the other `incorrect` to all three
+    rows, so p_o = p_e = 0 and kappa = 0.0."""
+    grader, other = _rows_of([[0, 3, 0], [0, 0, 0], [0, 0, 0]])
+    assert (grader, other) == (["correct"] * 3, ["incorrect"] * 3)
+    assert cohen_kappa(grader, other, KAPPA_LABELS) == 0.0
 
 
 # --- T11.8 -------------------------------------------------------------------------------
