@@ -103,6 +103,34 @@ def test_t11_7_a_dropped_run():
     assert sample == FULL_DRAW[:54]
 
 
+def names_word(message: str, word: str) -> bool:
+    """Whether the message has the word as a word of its own: not inside a longer name."""
+    return re.search(rf"(?<![\w-]){re.escape(word)}(?![\w-])", message) is not None
+
+
+def test_t11_7_too_few_labelled_ids():
+    """T11.7 (SPEC 11.3, step 2): with every novel-generated id of sonnet but q149 labelled
+    ungraded, sonnet's pool of that type has 1 id, and draw_sample raises ValueError,
+    naming sonnet and novel-generated."""
+    grades = fixture_grades()
+    for n, qid in enumerate(IDS):
+        if question_type(n) == "novel-generated" and qid != "q149":
+            grades["sonnet"][qid] = ("novel-generated", "ungraded")
+    labelled = ("correct", "incorrect", "declined")  # SPEC 11.3: "has a grader label"
+    pool = [
+        qid
+        for qid, (qtype, label) in grades["sonnet"].items()
+        if qtype == "novel-generated" and label in labelled
+    ]
+    assert pool == ["q149"]  # TESTING's premise
+
+    with pytest.raises(ValueError) as excinfo:
+        draw_sample(grades)
+    message = str(excinfo.value)
+    assert names_word(message, "sonnet"), message
+    assert names_word(message, "novel-generated"), message
+
+
 def test_t11_7_packet(tmp_path):
     order = list(range(60))
     random.Random(20261217).shuffle(order)
