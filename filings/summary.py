@@ -846,13 +846,43 @@ def other_comparisons(
 # --- The grader (SPEC 11, 12.6, 17) ------------------------------------------------------
 
 
+def _numeric_agreement_by_run(numeric: list[dict], runs: list[Run], z: float) -> list[dict]:
+    """`numeric_agreement_by_run` (SPEC 11.2, 17): one entry for each run that has rows in
+    numeric.jsonl, in the order of `runs`. `n` counts its rows whose `agree` is not null and
+    `agree` those whose `agree` is true; `unparsed` and `ungraded` count the rows left out,
+    by the checker's label and by the grader's, so a row can count in both."""
+    entries = []
+    for run in runs:
+        rows = [row for row in numeric if (row["setting"], row["run"]) == (run.setting, run.name)]
+        if not rows:
+            continue
+        compared = [row for row in rows if row["agree"] is not None]
+        agree = sum(1 for row in compared if row["agree"])
+        n = len(compared)
+        entries.append(
+            {
+                "setting": run.setting,
+                "run": run.name,
+                "value": agree / n if n else None,
+                "ci95": list(wilson(agree, n, z)) if n else [None, None],
+                "agree": agree,
+                "n": n,
+                "unparsed": sum(1 for row in rows if row["label"] == "unparsed"),
+                "ungraded": sum(1 for row in rows if row["grader_label"] == "ungraded"),
+            }
+        )
+    return entries
+
+
 def grader_checks(results: Results, cfg: dict) -> dict:
     z = float(cfg["stats"]["z"])
     numeric_agreement = None
+    numeric_by_run = None
     numeric_kappa = None
     if results.numeric is not None:
         rows = [row for row in results.numeric if row["agree"] is not None]
         numeric_agreement = _agreement_cell(sum(1 for r in rows if r["agree"]), len(rows), z)
+        numeric_by_run = _numeric_agreement_by_run(results.numeric, results.runs, z)
         graders = [row["grader_label"] for row in rows]
         checkers = [row["label"] for row in rows]
         if rows and len(set(graders) | set(checkers)) > 1:
@@ -877,6 +907,7 @@ def grader_checks(results: Results, cfg: dict) -> dict:
         repeat_changes = {"changed": changed, "n": len(results.repeat_grades)}
     return {
         "numeric_agreement": numeric_agreement,
+        "numeric_agreement_by_run": numeric_by_run,
         "numeric_kappa": numeric_kappa,
         "blind_agreement": blind_agreement,
         "grader_repeat_changes": repeat_changes,
