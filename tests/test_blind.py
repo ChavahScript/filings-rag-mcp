@@ -330,6 +330,20 @@ def test_t11_16_blind_summary():
     assert all(type(entry["item"]) is int for entry in summary["disagreements"])
 
 
+def test_t11_16_a_cell_where_p_e_is_1():
+    """T11.16 (SPEC 11.2, 11.3): with item 3's two labels both `correct`, both give `correct`
+    to both items of nemotron-off, so p_e = 1 in its `all` cell too, and every kappa of its
+    cells is None."""
+    owner = dict(SUMMARY_OWNER) | {"3": "correct"}
+    grader = dict(SUMMARY_GRADER) | {("nemotron-off", "q2"): "correct"}
+    summary = blind_summary(SUMMARY_KEY, owner, grader)
+    cells = summary["runs"]["nemotron-off"]
+    assert set(cells) == set(PARTS)
+    expected = [(1, 1, None), (1, 1, None), (2, 2, None)]
+    for part, cell in zip(PARTS, expected, strict=True):
+        check_cell(cells[part], cell)
+
+
 @pytest.mark.parametrize("label", [None, "ungraded"], ids=["lacking", "ungraded"])
 def test_t11_16_an_item_without_a_grader_label(label):
     grader = dict(SUMMARY_GRADER)
