@@ -91,6 +91,18 @@ def t10_2_events(stop_reason: str = "end_turn") -> list[tuple[float, SimpleNames
     ]
 
 
+def t10_2_cache_events(cache_creation) -> list[tuple[float, SimpleNamespace]]:
+    """The events of T10.2 with `cache_creation_input_tokens` 2,000 in `message.usage`, and
+    its `cache_creation` as given: None, as the SDK gives a usage without the split by
+    duration, or the split."""
+    events = t10_2_events()
+    start = events[0][1]
+    assert start.type == "message_start"
+    start.message.usage.cache_creation_input_tokens = 2000
+    start.message.usage.cache_creation = cache_creation
+    return events
+
+
 def answer_stream(model: str = HAIKU) -> list[SimpleNamespace]:
     """A complete stream whose visible answer is "Answer"."""
     return [
@@ -193,6 +205,41 @@ def test_t10_2_consume_stream_times_and_usage():
     assert result.usage.input_tokens == 100
     assert result.usage.output_tokens == 50
     assert result.refusal_category is None
+
+
+def _assert_t10_2_answer(result) -> None:
+    """What T10.2 gives for its events, whatever their cache tokens."""
+    assert result.status == "answered"
+    assert result.ttfa == 2.5
+    assert result.total == 3.0
+    assert result.visible_answer == "Answer"
+    assert result.usage.input_tokens == 100
+    assert result.usage.output_tokens == 50
+    assert result.refusal_category is None
+
+
+def test_t10_2_cache_writes_without_a_split():
+    """T10.2: 2,000 cache-write tokens and `cache_creation` None: every cache-write token at
+    the 5-minute price (SPEC 12.6), (100 × $0.10 + 50 × $0.50 + 2,000 × $0.125) per million,
+    and the row flagged `cache` (SPEC 10.2, outcome 6)."""
+    result = consume_stream(t10_2_cache_events(None), 0.0, HAIKU)
+    _assert_t10_2_answer(result)
+    assert result.usage.cache_write_5m == 2000
+    assert result.usage.cache_write_1h == 0
+    assert abs(result.cost_usd - 0.000285) <= 1e-12
+    assert result.cache is True
+
+
+def test_t10_2_cache_writes_split_by_duration():
+    """T10.2: the same 2,000 tokens split as 500 for 5 minutes and 1,500 for 1 hour:
+    (100 × $0.10 + 50 × $0.50 + 500 × $0.125 + 1,500 × $0.20) per million, flagged `cache`."""
+    split = SimpleNamespace(ephemeral_5m_input_tokens=500, ephemeral_1h_input_tokens=1500)
+    result = consume_stream(t10_2_cache_events(split), 0.0, HAIKU)
+    _assert_t10_2_answer(result)
+    assert result.usage.cache_write_5m == 500
+    assert result.usage.cache_write_1h == 1500
+    assert abs(result.cost_usd - 0.0003975) <= 1e-12
+    assert result.cache is True
 
 
 def test_t10_3_refusal_with_a_category():
