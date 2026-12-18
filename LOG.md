@@ -2416,3 +2416,111 @@ In order:
 3. Add the grades of the second development pass
 4. Add the second development pass to the API spend ledger
 5. Add the log of the second development pass (this entry)
+
+## 2026-12-18: Scripts check (PLAN M5)
+
+The committed session scripts, `scripts/host/start.sh` and `scripts/host/stop.sh` (SPEC 16), ran on the GPU host for the first time, in a GPU session of at most 45 minutes on the development set, before the freeze (PLAN M5, "Scripts check"). `start.sh` did steps 1 to 4 with the runs `dev/nemotron-off` and `dev/nemotron-on`, and `stop.sh` did step 5. The check passed by PLAN's rule (Checks, below). The runs were not collected: their rows are not results, and the Nemotron rows of the first pass stay (SPEC 15). `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `docs/`, `uv.lock` and `pyproject.toml` are as at d181c9f; the tracked files at 8a00172 went to the host.
+
+**Not run:** no Anthropic API call, no grading, no AWS command and no SEC call. From the Mac, the network carried only `ssh` and `rsync` to the host `gpu`, with no tunnel and no port forwarding. The host is started, given step 0 and stopped from outside this repository; nothing here touched its clocks, idle timer or set-up. The timed commands ran under `flock /tmp/gpu-timing.lock`, as the scripts run them. On the Mac, the commands of this repository that ran were `filings.packet` [1] and the tests (Checks); the files that came back were read by scripts that print no question or answer text.
+
+**How the host steps ran:** each script was started from `~/work/filings-rag-mcp` on the host, detached as SPEC 16 says, by one `ssh gpu` command, `cd ~/work/filings-rag-mcp || exit 1; setsid nohup bash scripts/host/start.sh 2026-12-18T10:28:10Z dev/nemotron-off dev/nemotron-on > data/runs/start.log 2>&1 < /dev/null & exit 0`, and the same for `stop.sh 2026-12-18T10:28:10Z` with `stop.log`. Each `ssh` returned within a second. The log was read over `ssh` about every 30 seconds until its last line, "start.sh exits N" or "stop.sh exits N", was there and the script's process was gone. The times below are the scripts' own, unless a file's own time is named.
+
+The numbers in brackets are those of the commit list below.
+
+### Before the session
+
+- `caffeinate -i uv run --offline python -m filings.packet --setting dev`, exit 0: "wrote data/runs/dev/packet.json and results/packets/dev.json: 30 prompts, commit 613a4db339fe778d9ae2ba863df7e2d5f3e22a66" [1]. M2c changed two of the files that the packet pins, so `hostrun` would have stopped at the first pass's packet (PLAN M5).
+- **Against the first pass's packet** (`git show HEAD:results/packets/dev.json`, at 613a4db): the same keys; the same `prompts_sha256`, `93bbbf9bc51d2e33f922c9d0f750845bcc7bbedf7db33733618240c73e32dd14`, `n_prompts` 30, `setting`, amendments and freeze fields. Only `commit` (c05e122 to 613a4db) and the hashes of `config/eval.toml` and `filings/hostrun.py`, the two files that M2c changed, differ. The new packet's SHA-256 is `2a8d24c82f546dd2161c51d7330b26d250745494970b60f03b139814ba0101db`, and `data/runs/dev/packet.json` is the same file.
+
+### Step 0 of this session
+
+From `data/runs/scripts-check/step0-20261218T0955Z.txt`:
+
+- **Launch** 2026-12-18T09:55:10Z; **hard stop** (launch + 45 min) 10:40:10Z; boot 09:55:16 (the host's clock is UTC).
+- **`-rgc`:** before, `2026/12/18 09:55:32.503, 2040 MHz, 6251 MHz, 0x0000000000000001`; exit 0, "All done."; after, `09:55:32.574, 420 MHz, 6251 MHz, 0x0000000000000001`.
+- **`-rmc`:** before, `09:55:32.601, 420 MHz, 6251 MHz, 0x0000000000000001`; exit 0, "All done."; after, `09:55:32.682`, the same values.
+- **`-rac`:** before, `09:55:32.709`, and after, `09:55:32.769`, both `420 MHz, 6251 MHz, 0x0000000000000001`; exit 0, "The requested functionality has been deprecated." then "All done.".
+- **uv:** not on `PATH` in a non-interactive `ssh` shell; `~/.local/bin/uv` is uv 0.13.12. It found Python 3.13 in its own folder, where it fetched CPython 3.13.18 at part b.
+- **The host:** 9.2G free in the home folder; NVIDIA L4, driver 620.70.06, 0 of 23,034 MiB used; no GPU process.
+- **`clock-q-20261218T0955Z.txt`** holds `nvidia-smi -q -d CLOCK` at 09:55:33. As at part b, it reads "Requested functionality has been deprecated" for the graphics and memory clocks under both "Applications Clocks" and "Default Applications Clocks".
+
+### The session
+
+- **Waiting for step 0:** `ssh gpu ls ~/work/filings-rag-mcp/data/runs/` about once a minute from 09:53:38Z. The first two tries, before the launch, found no host (exit 255); the third, at 09:56:08Z, found `clock-q-20261218T0955Z.txt`. The stop line, 12 minutes before the hard stop, is 2026-12-18T10:28:10Z.
+- **What earlier sessions left,** moved at 09:56:37Z (PLAN M5, SPEC 16): `mkdir data/runs/old-20261218T0956Z data/runs/old-20261218T0956Z/dev`, then one `mv` for each, to the same path under that folder, each with exit 0: the step0 and clock-q files of 2026-12-17T1909Z and 2026-12-18T0652Z, `clocks-before.csv`, `clocks-after.csv`, `server.log`, part b's `server.pid`, the folder `partb/` (part b's two scripts, their logs and two check files, 7 files), `dev/nemotron-off/` and `dev/nemotron-on/`. Left in `data/runs/`: this session's step0 and clock-q files, `dev/packet.json` and `dev/prompts.jsonl`. The `old-…` folder stays on the host.
+- **Copy to the host,** 09:56:47Z to 09:56:53Z: the 160 tracked files at 8a00172 (`git ls-files -z | rsync -a -0 --files-from=- ./ gpu:work/filings-rag-mcp/`, without `--delete`), then `data/runs/dev/packet.json` and `prompts.jsonl` (`rsync -a -R`). By `sha256sum` on the host and `shasum -a 256` on the Mac, these are the same on both: `scripts/host/start.sh` `2adf4bb512dd292b914cbdd9f66757a98ae545b70d8680ba000988979cdfe890`, `scripts/host/stop.sh` `8d8703ab795d188c5904ad5bc06827a3d600741337c5f71c0105ce060ded1dcd`, `packet.json` and `results/packets/dev.json` `2a8d24c8…`, and `prompts.jsonl` `93bbbf9b…`, the packet's `prompts_sha256`. The host had no `config/freeze.json`, no process of a session and no GPU process.
+- **`start.sh`,** started at 09:57:14Z; its log runs from 09:57:15Z to 10:03:24Z:
+  - **Step 1,** 09:57:15Z to 09:58:39Z: `sha256sum -c` of the pins file in the model folder, exit 0 with 16 lines that end `: OK`, one for each file of the pins, by 09:58:32Z (77 s; 78 s at part b's first try); then `hostrun --record-host`, 09:58:32Z to 09:58:39Z, exit 0, "wrote data/host/host-record.json".
+  - **Step 2,** at 09:58:39Z: `hostrun --clocks data/runs/clocks-before.csv`, exit 0, "no application-clock setting".
+  - **Step 3,** 09:58:39Z to 09:59:34Z: the server's PID 2900, in `server.pid`. "Application startup complete." was in `server.log` at the 12th check, at 09:59:34Z: 55 s from the start, against 06:55:47Z to 06:58:12Z at part b. vLLM loaded the compiled graph that part b had saved in its cache on the host, `~/.cache/vllm/torch_compile_cache/`: "torch.compile took 0.33 s in total", then "init engine (profile, create kv cache, warmup model) took 10.18 s (compilation: 0.33 s)", against 18.85 s and 100.32 s at part b; "Starting vLLM server on http://127.0.0.1:8000" at 09:59:29. The step's last line: "the server is up, with a maximum concurrency of 14.06x". Its start-up lines on the KV cache:
+    - "Available KV cache memory: 9.67 GiB" (part b: 8.95 GiB)
+    - "GPU KV cache size: 460,800 tokens, Maximum concurrency for 32,768 tokens per request: 14.06x" (part b: 442,368 tokens, 13.50x)
+    - "Extended KV cache to 450 blocks (9.23 GiB)." (part b: 432 blocks, 8.86 GiB)
+  - **Step 4,** with `--stop-at 2026-12-18T10:28:10Z`:
+    - `dev/nemotron-off` from 09:59:34Z to 10:00:32Z, exit 0: "preflight: 30 prompts fit, the longest 5645 tokens", then "30 rows: 30 answered, 0 error, 0 not_run";
+    - `dev/nemotron-on` from 10:00:32Z to 10:03:24Z, exit 0: the longest prompt 5643 tokens; 30 answered, 0 error, 0 not_run.
+  - "step 4 ends: no run is left, and the server is up for stop.sh", then "start.sh exits 0", at 10:03:24Z.
+- **`stop.sh`,** started at 10:03:47Z, once the start log's last line had been read; its log runs from 10:03:48Z to 10:05:11Z:
+  - T10.13 from 10:03:48Z, "1462 s before the deadline", to 10:05:07Z: "3 passed in 79.05s (0:01:19)", exit 0 (part b: "3 passed in 79.60s"). The log has no line of uv installing pytest; part b's had "Installed 5 packages".
+  - "the server, PID 2900, is stopped": "kill -TERM -- -2900: exit status 0" at 10:05:07Z, and "the server's process group 2900 has ended" at 10:05:11Z, so no `KILL`. vLLM's own shutdown force-killed its engine process (its log, 10:05:07), as at part b.
+  - "nvidia-smi lists no compute process, at check 1: exit status 0", at 10:05:11Z.
+  - `hostrun --clocks data/runs/clocks-after.csv`, exit 0, "no application-clock setting".
+  - "step 5 ends", then "stop.sh exits 0", at 10:05:11Z.
+- **The end:** at 10:05:48Z, `ps` listed no process of the session on the host, `nvidia-smi` no compute process and 0 MiB used, and the host's `data/runs/` held only this session's files besides the `old-…` folder. From 10:05:54Z to 10:06:04Z, `rsync` copied to the Mac's `data/runs/scripts-check/`: `start.log`, `stop.log`, `server.log`, `server.pid`, both clock files, this session's step0 and clock-q files, `dev/nemotron-off/` and `dev/nemotron-on/` (`rows.jsonl`, `meta.json` and `gpu.csv` each), and the host's `data/host/host-record.json` as `host-record.json`. Each of the 15 files has the SHA-256 that `sha256sum` gave for it on the host. Then `data/runs/host-done.txt`, holding 10:06:14Z, released the host. The hard stop was not reached: the session ended 34 minutes before it, and the runs ended 25 minutes before their stop line.
+- Nothing else changed on the Mac: `data/runs/dev/` and `data/host/` are as part b left them, but for the packet of [1].
+
+### The clocks
+
+- **Before** (`2026/12/18 09:58:39.886`): `clocks.current.sm` 210 MHz and `clocks.max.sm` 2040 MHz; the four application-clock fields `[Requested functionality has been deprecated]`; `clocks_event_reasons.active` `0x0000000000000001`; `clocks_event_reasons.applications_clocks_setting` `Not Active`.
+- **After** (`2026/12/18 10:05:11.785`): 315 MHz and 2040 MHz; the same four fields; `0x0000000000000001`; `Not Active`.
+- Both are part b's, value for value; only the times differ.
+
+### The runs, beside part b's
+
+A script read the rows and metas in `data/runs/scripts-check/dev/` and part b's in `data/runs/dev/` the same way: the wall time by `filings.collect.wall_seconds`, TTFA and total by nearest rank over the 30 rows (`filings.metrics.nearest_rank`), and tokens over the 30 rows. For part b's rows it gives the figures of part b's entry.
+
+| Run | Session | Rows | `answered` | Wall | Input mean | Input max | Output mean | Output max | TTFA p50 | TTFA p90 | Total p50 | Total p90 | Total max |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `nemotron-off` | part b | 30 | 30 | 58.4 s | 4,899.6 | 5,645 | 114.1 | 325 | 1.36 s | 5.85 s | 12.45 s | 21.99 s | 28.06 s |
+| `nemotron-off` | this check | 30 | 30 | 55.8 s | 4,899.6 | 5,645 | 108.8 | 280 | 1.47 s | 5.81 s | 12.34 s | 19.38 s | 30.84 s |
+| `nemotron-on` | part b | 30 | 30 | 161.3 s | 4,897.6 | 5,643 | 554.7 | 952 | 34.29 s | 55.88 s | 36.94 s | 56.36 s | 69.03 s |
+| `nemotron-on` | this check | 30 | 30 | 171.2 s | 4,897.6 | 5,643 | 611.4 | 1,299 | 32.60 s | 62.83 s | 35.60 s | 64.85 s | 81.35 s |
+
+- **The rows,** in each run: 30, with unique ids, in the order of `prompts.jsonl` and with its prompt SHA-256; 30 `answered`, with `reason` null, each in 1 attempt, all with `finish_reason` `stop`, and `models` `nemotron-fp8` in 30 of 30; no `error` and no `not_run`. Against part b's rows, the input tokens are equal in 30 of 30. The completion is the same in 12 of 30 for `nemotron-off`, at temperature 0, and in 1 of 30 for `nemotron-on`.
+- **The metas:** `packet_sha256` `2a8d24c8…`, the new packet's; `head` 613a4db, the packet's commit; `stop_at_utc` 2026-12-18T10:28:10Z, and `command` ends with `--stop-at 2026-12-18T10:28:10Z`; `stopped_at_line` false; `vllm_version` 0.35.0 and `vllm_pip_freeze_sha256` `d818f8e6…`, as at part b; `freeze_commit` and `freeze_sha256` null; no amendment. `nemotron-off` ran from 09:59:35Z to 10:00:32Z, and `nemotron-on` from 10:00:32Z to 10:03:24Z.
+- **`server_lines`,** as M2c keeps them (SPEC 16): 6 in each meta, the same start-up lines, from "Using LBNHC KV cache layout." to "Extended KV cache to 450 blocks (9.23 GiB)."; no "GPU KV cache usage" line. At part b, `nemotron-on`'s meta had 12, 6 of them from the serving of `nemotron-off`.
+- **`gpu.csv`:** 57 samples for `nemotron-off` and 172 for `nemotron-on` (part b: 59 and 162).
+
+### The host record
+
+Without `config/freeze.json`, step 1 ran `--record-host` again. `data/runs/scripts-check/host-record.json` and part b's `data/host/host-record.json` have the same four keys, and equal `pins_sha256` (`c1712e8e65e9ff681a817908892bd79eb1b53498c001491668b8054073ef1ecd`), `vllm_version` (0.35.0) and `pip_freeze_sha256` (`d818f8e6ab9644f4c32c43af4688938dcf95dee3bb36f24c7bdb3534b6c64287`). Only `recorded_utc` differs: 09:58:39Z against 06:55:47Z. The freeze reads part b's record (PLAN M6); the host's own copy is now this session's.
+
+### Checks
+
+- **PLAN's rule:** `start.sh` exited 0 after both runs, each with a `rows.jsonl` of 30 rows; `stop.sh` exited 0, and its log shows T10.13 run (exit 0), the server stopped (its process group ended after `TERM`) and the GPU free (no compute process). The scripts check passed.
+- **The exit statuses:** step 1, `sha256sum -c` 0 with 16 `: OK` lines, and `--record-host` 0; step 2, `--clocks` 0; step 3, the server up, with none of 13, 14 and 15; step 4, `nemotron-off` 0 and `nemotron-on` 0; `start.sh` 0. Step 5: T10.13 0, `kill -TERM` 0, the `nvidia-smi` check 0, `--clocks` 0, and `stop.sh` 0.
+- `pytest -q -p no:cacheprovider -m "not db and not gpu"`, with `TMPDIR` under `.pytest_cache/`, after [1]: 817 passed and 19 deselected.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 143 files read. No question text, no 6-word run of a question or of an answer, and no whole answer.
+- No commit of this session has a co-author line, and `git status` is clean but for git-ignored files.
+
+### What went differently from part b
+
+- The host steps ran from the committed scripts, not from scripts made for the session, and nothing of the session ran from `data/`. Nothing failed, and no step ran twice.
+- What earlier sessions left in the host's `data/runs/` was moved into `data/runs/old-20261218T0956Z/` first, the session step that the tenth fix pass added.
+- The server was up in 55 s: vLLM loaded part b's compiled graph from its cache on the host. Its profile then found 0.4 GiB of peak activation, against 1.13 GiB at part b, so the KV cache had 9.67 GiB, not 8.95 GiB: 450 blocks and 14.06x, not 432 and 13.50x.
+- The three Triton kernels for top-p sampling were compiled during inference again, at the start of `nemotron-on` (10:00:32 to 10:00:33, the server's log); the compile cache does not hold them.
+- `server_lines` holds the start-up lines only (M2c).
+- The output tokens differ (the table), and `nemotron-on` took 171.2 s, against 161.3 s.
+
+### Left open
+
+1. **The KV cache depends on vLLM's compile cache on the host.** A server that compiles its graph (part b) gets 432 blocks (13.50x); one that loads it from the cache in the host's home folder (this session) gets 450 (14.06x). Both pass T10.13's rule of at least 8. A session's `server_lines` record which it was.
+2. **Greedy runs differ between server starts.** `nemotron-off`, at temperature 0, gave part b's completion for 12 of the 30 prompts, with the same input tokens for all 30.
+3. **Output tokens against `max_tokens`:** the largest, 280 for `nemotron-off` and 1,299 for `nemotron-on`, are far below 2,048 and 16,384.
+
+### Commits
+
+In order:
+
+1. Write the development run packet again for the scripts check
+2. Add the log of the scripts check (this entry)
