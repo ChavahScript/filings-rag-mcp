@@ -2524,3 +2524,70 @@ In order:
 
 1. Write the development run packet again for the scripts check
 2. Add the log of the scripts check (this entry)
+
+## 2026-12-18: The eleventh fix pass
+
+The second development pass and the scripts check ran on 2026-12-18 ("Development runs, the second pass" and "Scripts check", above), and with them the development runs of PLAN M5 are done. This pass writes their results into PLAN, SPEC and AGENT-WORKFLOW; settles two points that the tenth fix pass left open, the wording of the host record and the session step in CLAUDE.md; records two facts that the scripts check found, the server's start with the host's caches and answers that differ between server starts, counted here again from the rows; and adds a step before the freeze: main pushed, with the owner's approval, and CI passing on it. No rule changed. `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `results/`, `pins/`, `uv.lock` and `pyproject.toml` are as at 321214d, and so are TESTING, DATA and README.
+
+**Not run:** no network, API, GPU, ssh or SEC call, no container, no database and no model. Every command ran offline (`uv run --offline`), and pytest with `-m "not db and not gpu"`. The files of the two GPU sessions in the git-ignored `data/runs/` were only read: the server logs with `grep` and `sed`, and the rows with `uv run --offline python -I -c`, which printed counts and ids, never an answer's text. No script was saved. Nothing was written outside the repository: pytest's temporary folders were under the git-ignored `.pytest_cache/`, and long output went to `data/logs/`.
+
+The numbers in brackets are those of the commit list below.
+
+### The changes
+
+1. **PLAN M5, done** [1]. Its heading says "done on 2026-12-18", and a "Done" bullet names the LOG entries of parts a, b and c, of the second pass and of the scripts check, and the fix passes that wrote what they caused. "The two passes" says that the second ran on 2026-12-18, changed no label in any of the four runs, and spent $0.8196336 against the estimate of $0.8185257, and that Nemotron did not run again, since no amendment changed the prompts, the Nemotron request or the reading of the answers. "Scripts check" has a "Done" line: it passed by its rule, with the host record equal to part b's. PLAN's note on when the GPU host is started says that both M5 sessions are done.
+2. **SPEC 15, "Budgets"** [2]: the second pass spent $0.8196336, where it was estimated at $0.82, for a ledger total of $1.6380927 (the second pass's entry). The estimate table keeps its estimates.
+3. **The host record** (SPEC 14 and SPEC 16's table of commands) [3]: before the freeze, each GPU session without `config/freeze.json` runs `--record-host` at its step 1; at M5, the first GPU session and the scripts check, where SPEC said "first session only". The freeze reads the first session's record, `data/host/host-record.json`; the scripts check's, in `data/runs/scripts-check/`, was equal to it in `pins_sha256`, `vllm_version` and `pip_freeze_sha256`. This was the first point that the tenth fix pass left open.
+4. **The server's start with the host's caches** (SPEC 10.1: a bullet after "Memory", the CHECK, and "Kernels compiled during a run") [4]. Each figure is a line of `data/runs/server.log` (part b) or of `data/runs/scripts-check/server.log`:
+
+   | Line of the server's log | Part b | Scripts check |
+   |---|---|---|
+   | the compiled graph | "Using cache directory" and "saved AOT compiled function to", under `~/.cache/vllm/torch_compile_cache/` | "Directly load AOT compilation from path", the same path |
+   | "torch.compile took …" | 18.85 s in total | 0.33 s in total |
+   | "Initial profiling/warmup run took …", after "Warming up Mamba2 SSD Triton kernels..." | 61.30 s | 1.14 s |
+   | "… for peak activation" | 1.13 GiB | 0.4 GiB |
+   | "Available KV cache memory" | 8.95 GiB | 9.67 GiB |
+   | "GPU KV cache size" and maximum concurrency | 442,368 tokens, 13.50x | 460,800 tokens, 14.06x |
+   | "Extended KV cache to …" | 432 blocks (8.86 GiB) | 450 blocks (9.23 GiB) |
+   | "init engine (profile, create kv cache, warmup model) took …" | 100.32 s (compilation: 18.85 s) | 10.18 s (compilation: 0.33 s) |
+   | "Triton kernel JIT compilation during inference" for the three top-p kernels | 06:59:12, 06:59:13 and 06:59:14 | 10:00:32, 10:00:33 and 10:00:33 |
+
+   450 blocks hold 450 / 32 = 14.0625 requests of 32,768 tokens, SPEC 10.1's accounting. No log line names a cache for the Mamba2 kernels; SPEC infers one from the warm-up's 1.14 s, and says so. The rule of at least 8 is unchanged, and M8's server starts with those caches unless the host's home folder loses them. The top-p kernels were flagged again with the graph loaded from the cache, so "once per server process" holds either way, and README's statement of them (PLAN M10, SPEC 12.4) is kept.
+5. **Answers between server starts** (SPEC 0, "What is not claimed", "Repeats") [5]. Counted from the two sessions' `rows.jsonl`, `data/runs/dev/<run>/` (part b) and `data/runs/scripts-check/dev/<run>/`, id by id, by `uv run --offline python -I -c` with `sys.path.insert(0, ".")`, which compared the `completion` that SPEC 16's rows hold, and the visible and final answers of `filings.answer.visible_answer` and `final_answer` (SPEC 10.1, 10.3):
+
+   | Run | Prompt SHA-256 and `prompt_tokens` equal | Same completion | Same visible answer | Same final answer | Same `completion_tokens` |
+   |---|---|---|---|---|---|
+   | `nemotron-off`, temperature 0 | 30 of 30 | 12 of 30 | 12 | 23 | 15 |
+   | `nemotron-on`, temperature 0.6 | 30 of 30 | 1 of 30 | 8 | 12 | 2 |
+
+   The same completions are those of `dev-04` to `dev-11`, `dev-22`, `dev-27`, `dev-29` and `dev-30` for `nemotron-off`, and of `dev-11` for `nemotron-on`: the counts of the scripts check's entry. Every row of both sessions is `answered`. SPEC 0 now says, as a fact and with no rule changed, that a run's answers are those of one server process and that the same request can be answered differently in another, with these counts; README states SPEC 0's list (PLAN M10), so it will say so too. SPEC does not say what the optional `nemotron-off-2` is for; SPEC 0 now notes that it runs in the same server process as `nemotron-off` (SPEC 15, step 7).
+6. **CLAUDE.md, "A session"** [6]: one line, the session step of the tenth fix pass: before `start.sh`, what earlier sessions left in the host's `data/runs/` goes into `data/runs/old-<YYYYMMDDTHHMMZ>/` there (PLAN M5). Nothing else in CLAUDE.md changed. This was the second point that the tenth fix pass left open.
+7. **PLAN M6, before the freeze** [7]: main is pushed, with the owner's approval, and CI passes on that commit (SPEC 22), on its `ubuntu-24.04` runner (`.github/workflows/ci.yml`), so that a failure on Linux is fixed before the paths are frozen. The tests of the session scripts have so far run only under the Mac's bash 3.2, and the scripts themselves on the host at the scripts check.
+8. **AGENT-WORKFLOW** [8]: the state line, development runs done, and next the freeze, after the push and CI of change 7. The rows of the specification and of the runs, which the state line would otherwise contradict, now count this pass, and the second pass and the scripts check.
+
+### Left open
+
+- SPEC 15's GPU paragraph still adds about 2 minutes 20 seconds for the server's start at M8, from part b. With the caches, the scripts check's server took 50 s from step 3's start, 09:58:39Z, to "Starting vLLM server", 09:59:29, so the estimate of the second session's length is on the safe side.
+- SPEC 13 compares `haiku-2` with `haiku-1`, flips included, but no comparison uses `nemotron-off-2`, and SPEC does not say what it measures. Run in the same server process, it could show differences within one process only.
+
+### Checks
+
+- `pytest -q -p no:cacheprovider -m "not db and not gpu"`, with `TMPDIR` under `.pytest_cache/`: 817 passed and 19 deselected. `tests/test_hygiene.py` again once this entry was written: 30 passed.
+- **The documents:** every table row has its header's number of cells, 109 tables with 945 body rows before this entry, and every relative link (37) and anchor (10) resolves, as at 321214d. Every Markdown file has as many code blocks as at 321214d.
+- `git diff 321214d --stat` names only `CLAUDE.md`, `docs/AGENT-WORKFLOW.md`, `docs/PLAN.md`, `docs/SPEC.md` and `LOG.md`.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 143 files read. No question text, no 6-word run of a question or of an answer, and no whole answer. Over every tracked file, 160 read: only the whole answer of `financebench_id_00563`, in `results/answers/dev/sonnet.jsonl`, as the second pass's entry found.
+- No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this pass has a co-author line.
+
+### Commits
+
+In order:
+
+1. Mark PLAN M5 done: the second pass and the scripts check, both of 2026-12-18
+2. Give the second development pass's spend in SPEC 15's budgets
+3. Run --record-host at each GPU session without config/freeze.json (SPEC 14, 16)
+4. Record the server's start with the host's caches, from the scripts check (SPEC 10.1)
+5. Say in SPEC 0 that a run's answers are those of one server process
+6. Add the session step for earlier sessions' files to CLAUDE.md's GPU session
+7. Push main and pass CI before the freeze (PLAN M6)
+8. Bring AGENT-WORKFLOW's state to the end of the development runs
+9. Add the log of the eleventh fix pass (this entry)
