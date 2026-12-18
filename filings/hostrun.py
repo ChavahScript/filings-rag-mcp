@@ -43,6 +43,7 @@ THINK_END = "</think>"
 DRIVER_QUERY = ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"]
 # SPEC 16: the start-up lines of the server that go into a run's meta.
 SERVER_LINE_MARKS = ("KV cache", "Maximum concurrency")
+STARTUP_COMPLETE = "Application startup complete."  # the line that ends the start-up
 REQUEST_TIMEOUT_S = 60.0  # /v1/models and /tokenize
 STREAM_TIMEOUT_S = 600.0  # the longest wait for one line of a completion
 
@@ -655,9 +656,18 @@ def _read_prompts(path: Path) -> list[tuple[str, str]]:
 
 
 def _server_lines(server_log: Path) -> list[str]:
-    """The lines of the server log that give the KV-cache size or the concurrency (16)."""
-    text = Path(server_log).read_text(encoding="utf-8", errors="replace")
-    return [line for line in text.splitlines() if any(m in line for m in SERVER_LINE_MARKS)]
+    """The server's start-up lines that give the KV-cache size or the concurrency (16).
+
+    Only the lines before the first that contains `Application startup complete.` are
+    read, or all of them if none does: the periodic `GPU KV cache usage` lines of the
+    running server come after it, and are left out.
+    """
+    lines = Path(server_log).read_text(encoding="utf-8", errors="replace").splitlines()
+    for number, line in enumerate(lines):
+        if STARTUP_COMPLETE in line:
+            lines = lines[:number]
+            break
+    return [line for line in lines if any(m in line for m in SERVER_LINE_MARKS)]
 
 
 def _clock_as_utc(value: float, *, clock, now) -> str:
