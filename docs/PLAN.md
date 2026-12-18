@@ -108,7 +108,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 ## M10. Results (SPEC 12, 13, 16, 17)
 
 - **Written:** `results/summary.json`, the README table and the verdict, and the LOG entries.
-- README states what is not claimed (SPEC 0) and what the grader check rests on (SPEC 11.3).
+- README states what is not claimed (SPEC 0) and what the grader check rests on (SPEC 11.3), and, in its text outside the results block, the known effect on the first requests of `nemotron-on`: vLLM compiles its top-p kernels during them (SPEC 12.4).
 
 ## M11. Review
 

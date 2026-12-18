@@ -521,6 +521,7 @@ data: [DONE]
 - **Recorded per request**, as the keys of `rows.jsonl` (section 16): the send time; the first token (the first streamed chunk with non-empty content); the first answer token (section 12.4); the end, the arrival of `data: [DONE]` (monotonic seconds); the completion; `finish_reason`; `prompt_tokens` and `completion_tokens` from the final usage chunk; and the attempts.
 - The server start-up lines that give the KV-cache size and the maximum concurrency, the driver version, and `uv pip freeze` of the vLLM environment go into the run's `meta.json` (section 16).
 - The server is stopped when the session's runs end.
+- **Kernels compiled during a run**, a known effect. vLLM compiles some kernels the first time a request needs them. At M5 it compiled its three Triton kernels for top-p sampling (`_topp_sb_stats_kernel`, `_topp_sb_step_kernel` and `_topp_sb_mask_kernel`) from 06:59:12 to 06:59:14, during the first requests of `nemotron-on`, the first run that samples with `top_p`, and logged each as a latency spike (LOG, 2026-12-18, "Development runs, part b"). Those requests carry that time, about 2 s, where the run's TTFA p50 was 34.29 s. It happens once per server process, in its first run with `top_p`: at M8, `single/nemotron-on`. No warm-up request is sent: the effect is kept, and reported with the times (section 12.4).
 
 **GPU clocks.** Stock clocks, at the first GPU session (PLAN M5) and every later one:
 
@@ -847,6 +848,8 @@ The first answer token:
 Reported: p50 and p90 by nearest rank (the value at position ⌈p · n / 100⌉ of the sorted list, counted from 1), over the requests that succeeded and have both times, with n. A request **succeeded** when its row's status is `answered`, `refused` or `no_answer` (section 10.3): it was sent and did not end in error.
 
 With 8 requests in flight, the times include waiting inside the server (vLLM) or at the API (Claude). Nemotron's times are taken on the GPU host over the loopback address, Claude's on the Mac over the internet (section 0): they are reported side by side, with where each was taken, and not compared by any test.
+
+The first requests of the first run with `top_p` in a server process, `single/nemotron-on` at M8, also carry the time vLLM takes to compile its top-p kernels, about 2 s at M5 (section 10.1). That is a known effect, kept in the times. README states it, without a figure, in its text outside the results block (section 17, PLAN M10).
 
 ### 12.5 Tokens
 
