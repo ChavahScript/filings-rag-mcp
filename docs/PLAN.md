@@ -33,7 +33,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 - **Needs:** the owner's to-do 3 (Docker Desktop running).
 - **Steps:**
   1. Check that the pgvector image is the one SPEC 1 pins: its `RepoDigests` lists the digest pulled on 2026-12-15 (DATA, "PostgreSQL image"). If the image is gone from the Mac, pull it by that digest, never by the tag alone.
-  2. Download and check the development PDFs and the embedding model.
+  2. Download and check the development PDFs and the embedding model, and write `dev/documents.json` (SPEC 21).
   3. Start the database and ingest the 84 + 6 documents.
   4. Repeat the evidence check on the clean text (188 of 189 expected).
   5. Write the counts (pages, chunks, tokens, time) into LOG.
