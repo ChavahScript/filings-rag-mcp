@@ -1751,7 +1751,7 @@ The source URL of each is its PDF's GitHub URL at the pinned commit (section 8).
   - metrics-generated: a figure or ratio from the statements;
   - domain-relevant: a question an analyst would ask about the business;
   - novel-generated: one that needs reading and a step of reasoning.
-- At least 10 have a single-number answer.
+- At least 10 have a single-number answer (`answer_kind` `number`), and so do at least 10 of the items that the check keeps (below), those of `dev/questions.jsonl`.
 
 **How they are written.** Separately from the code, from those 6 PDFs and this section only, without reading the 150 FinanceBench questions, so that no development question paraphrases a test question. Each item has:
 
