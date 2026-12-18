@@ -2071,3 +2071,126 @@ In order:
 23. Date the expected values that the ninth fix pass added (TESTING)
 24. Give the whole reason why only two of the draw's reasons can hold together (SPEC 11.3)
 25. Add the log of the ninth fix pass (this entry)
+
+## 2026-12-18: The ninth fix pass, part b
+
+The development runs of M5 ("Development runs", parts a, b and c, above) measured what SPEC had left as `[X]` or as planning assumptions, settled most of its CHECKs, and showed how a GPU session runs. Eighteen points of 2026-12-18 on them, three of them left by the ninth fix pass, are written here into SPEC, TESTING, DATA, PLAN and CLAUDE.md. On five of them (7, 9, 10, 12 and 15) the pass was to choose, and says below why it chose as it did. It ran on the branch of the ninth fix pass, once that branch had been rebased onto main at 71ee70b; LOG.md was the one conflict, resolved with main's entries first and the ninth fix pass's after them. Three points change what the code must do: the grader's `max_tokens` (point 3), the server lines that a run's meta keeps (point 9), and two scripts for the GPU host (point 15). TESTING gains T16.4 and T16.5 and cases of T10.19 and T14.10, and the values of T11.1, T11.3, T11.10 and T11.12 change with `max_tokens`. No point forces Nemotron to run again in the second development pass (point 6). `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `results/`, `pins/`, `uv.lock` and `pyproject.toml` are as at 71ee70b.
+
+**Not run:** no network, API, GPU, ssh or SEC call, no container, no database and no model. Every command ran offline (`uv run --offline`), and pytest with `-m "not db and not gpu"`. Nothing was written outside the repository: pytest ran with its temporary folders under the git-ignored `.pytest_cache/`, ruff with no cache, and long output went to `data/logs/`. No script was saved under `data/`. The checkout of main was only read: some of the files that part b copied back to its `data/runs/` (the server's log, the two clock files, the step 0 files, `host-done.txt`, and the two scripts in `data/runs/partb/`), and its FinanceBench file only through `committed_text.py`, which prints ids and paths.
+
+The numbers in brackets are those of the commit list below.
+
+### The points
+
+1. **The planning assumptions** (SPEC 10.1, 15). SPEC 15 now has a table of the tokens that the development runs measured, per engine and mode, each with its entry of this log: the Claude prompts 6,259.4 tokens on average, at most 7,241; output tokens 468.9 on average (at most 1,019) for `haiku-1` and 224.5 (562) for `sonnet`; Nemotron's prompts 4,899.6 (5,645) without reasoning and 4,897.6 (5,643) with it, and its output tokens 114.1 (325) and 554.7 (952), reasoning included; and a grade, 960.5 (1,461) in and 99.4 (457) out. They replace the assumptions, which SPEC still names, and SPEC says that the test prompts and grades can differ. In SPEC 10.1, the "about 5,000 tokens [X]" of the prompts is now the measured figure: 5,645 + 16,384 = 22,029 of the 32,768 tokens of `--max-model-len`. [3]
+2. **Memory** (SPEC 10.1), from the start-up log of M5: a block size of 1,344 tokens, KV-cache groups of 32,768 seven times and 1,344 once, 8.95 GiB for the KV cache, 432 blocks (8.86 GiB), 442,368 tokens, and a maximum concurrency of 13.50x at 32,768 tokens. The block arithmetic now uses 432, not 424: a request of 32,768 tokens takes 7 + ⌈32,768 / 1,344⌉ = 32 blocks, 432 / 32 = 13.5 is the concurrency the log reports, and 8 requests take 256 of the 432. The log of 2026-12-14, 424 blocks at its own flags, stays as a second fit of the same accounting. The CHECK on the concurrency is marked settled. [4]
+3. **The grader's `max_tokens`** (SPEC 11.1, 23.1, 23.3). By the rule fixed before M5, min(32,768, max(4,096, the smallest multiple of 1,024 that is at least twice the largest output)): the largest of the 120 grades is 457 tokens, twice that is 914, the multiple is 1,024, and the floor gives 4,096. It was 8,192. [1] TESTING's values that used 8,192 now use 4,096: T11.1's body; T11.3's bound, 0.042024 at 432 bytes; the b of T11.10 and T11.12, 0.041994 at 417 bytes, and T11.10's limit, 1.5 × 2b = 0.125982; and SPEC 15's example. Each case still holds at the new b: in T11.10 one batch of two fits and two in flight do not, and in T11.12 no batch of two fits and each single request does. [2, 22] T15.1's `("claude-opus-5-5", 6000, 8192, batch=True)` stays: it tests `request_bound_usd`, not the grader's setting. So does question 133 of T17.6's fixture, whose 16,384 output tokens are two attempts at the former 8,192; the summary reads no `max_tokens`, and T17.6 now says so. [2]
+4. **The budgets and the plan** (SPEC 15, 16, PLAN). At the mean tokens, live for the answers and at the batch price for the grades: a Haiku answer $0.00086039, a Sonnet answer $0.0147638, a grade $0.002915. The table: spent, the ledger total, $0.8184591, with no open reservation; the second development pass $0.8185257; Haiku's three runs $0.3871755; Sonnet $2.21457; the 1,260 grades $3.6729; in all $7.9116303. With the reserve for repeating both main runs, $1.0035585 (150 Haiku answers and 300 grades), the worst case is $8.9151888, far under $100, so no run is dropped. The grading budget is max(1.25 × $3.6729, $3.6729 + $4.9206) = $8.5935, rounded up to $9, where $4.9206 bounds one batch of 100 grades at `max_tokens` 4,096, each of 4,023 bytes, the largest development grade request. Haiku keeps $1 and Sonnet $8, each its estimate plus the bounds of 8 requests in flight ($0.08 and $1.64). The development runs keep $15 for both passes, of which $0.82 is spent and about $0.82 is the second pass; the rest covers the bounds in flight, such as the $5.56 of the second pass's 120 grade requests. `grade`'s line in SPEC 16 now has `--budget-usd 9`, and the owner's to-do 1 the worst case. [5]
+5. **GPU time** (SPEC 15, PLAN M8). At concurrency 8, `nemotron-off` took 58.4 s for 30 questions, 1.95 s a question, and `nemotron-on` 161.3 s, 5.38 s. For 150 questions that is 292.0 s and 806.5 s a run, and step 7's four runs, three without reasoning and one with it, take 3 × 292.0 + 806.5 = 1,682.5 s, about 28 minutes; the server's start adds about 2 minutes 20 seconds, 06:55:47 to 06:58:07 at M5. About 30 minutes in all, where 1 to 1.5 hours had been planned, so it fits the former stop line, 2 hours after the server's start, with about 90 minutes to spare. M8's session is shortened to at most 1 hour 30 minutes from the host's launch to its hard stop, with the stop line 12 minutes before the hard stop, as at M5. With the server up 6 minutes after the launch, as at M5, the runs have about 72 minutes for their 28. [6]
+6. **The second development pass** (SPEC 15, PLAN M5). It repeats `haiku-1` and `sonnet`, with the same request keys, then grades again every `answered` row of the four runs, the Nemotron rows of the first pass included. Nemotron runs again only if an amendment changes the prompts (retrieval or `prompts/answer.txt`), the Nemotron request (10.1) or the reading of the answers (10.1, 10.3), in another GPU session of at most 45 minutes, before the second pass's grading. [7] No point of this pass changes any of the three. The grader's `max_tokens` changes the grading, which the second pass repeats anyway. The server lines (point 9) and the session scripts (point 15) change what is recorded and how the host is driven, not the request or the reading. Points 10 and 13 send no extra request and change no prompt. So none forces that session.
+7. **uv on the GPU host** (SPEC 16, DATA, TESTING, CLAUDE.md 4). Chosen: every host command runs after `export PATH="$HOME/.local/bin:$PATH"`, as the session of M5 did; no code looks for uv anywhere else. The host commands call uv by name themselves (`uv run`), not only `hostrun`'s `uv pip freeze`, so a change in `hostrun` alone would not have been enough, and the `PATH` line covers both. DATA's host commands start with it, TESTING's GPU command has it, SPEC 16 says why, CLAUDE.md section 4 says to run it, and the session scripts run it themselves (point 15). [8]
+8. **Application clocks** (SPEC 10.1, T10.19). Driver 620.70.06 prints `[Requested functionality has been deprecated]` for the four application-clock values, so the two comparisons see equal strings whatever is set, and only `clocks_event_reasons.applications_clocks_setting` can show an `-ac` setting. SPEC says so, keeps the comparisons for a driver that prints the values, and marks the CHECK on the fields' form settled. T10.19 gains M5's line, which gives `[]`, and the same line with `Active`, which gives that field. [9]
+9. **`server_lines`** (SPEC 16, 23.1, T14.10). Chosen: the start-up lines only. Of the lines of `data/runs/server.log` before the first that contains `Application startup complete.`, or of all its lines if none does, those with `KV cache` or `Maximum concurrency`. vLLM writes its periodic `GPU KV cache usage` lines only once it is up, so they drop out, as do those of earlier runs of the same server, and the lines that size the cache and the concurrency stay. A log without a completed start-up keeps every such line, so nothing that could belong to the start-up is lost. T14.10 gets a four-line log, with and without its third line. [13]
+10. **Kernels compiled during a run** (SPEC 10.1, 12.4, PLAN M10). Chosen: a known effect, with no warm-up. It is one compile of three top-p kernels, about 2 s, once per server process, in its first run with `top_p`, `single/nemotron-on` at M8, against a TTFA p50 of 34.29 s in that run at M5. A warm-up would send each mode a request that no packet holds, and add code and tests, to remove a small effect that happens once. SPEC 10.1 records it, SPEC 12.4 keeps it in the times, and README states it, without a figure, outside the results block. [11]
+11. **The power cap** (SPEC 10.1). Every busy sample of both runs shows `0x0000000000000004`, at 71.6 W and 71.7 W on average, with SM clocks from 870 to 2,025 MHz. It is written where SPEC 10.1 describes the stock clocks, as a condition of that policy; the runs do not change. [10]
+12. **The stream CHECK** (SPEC 10.1). Chosen: settled on T10.13 against the pinned environment. T10.13 passed at M5 on vLLM 0.35.0, whose `uv pip freeze` output has the SHA-256 `d818f8e6ab9644f4c32c43af4688938dcf95dee3bb36f24c7bdb3534b6c64287`. The freeze records that hash and `--verify-host` checks it at every later session, so M8's server is the one whose streams T10.13 read. Reading vLLM's source on the host at the start of M8 would come after the freeze, when the client could change only by an amendment. One form was not seen: no completion of M5 ended with `finish_reason` `length`. [12]
+13. **The answers' form** (SPEC 11.2). An answer without a final-answer line has F `None`, so the numeric checker gives `unparsed`. The agreement leaves such a row out and counts it in `unparsed` (SPEC 17), never as a disagreement, and the sensitivity "numeric checker" keeps the grader's label for it. SPEC 11.2 now says so [14]. As recommended, no prompt change: the grader reads the visible answer, and graded all 7 such answers `correct`. Answers that cite no passage count against citation correctness, and in the share with no valid citation, which SPEC 12.3 already reports.
+14. **Step 0's first reset** (PLAN M5). The sentence that expected the first reset to change nothing now gives what M5 saw: right after boot, 2,040 MHz before `-rgc` and 405 to 420 MHz after it, and `-rac`'s answer. The fields cannot tell a boost right after boot from a lock, which is why the reset runs every time. [15]
+15. **The GPU session, as run** (SPEC 16, PLAN M5 and M8, CLAUDE.md 4, T16.4, T16.5). PLAN M5 now writes the session down as M5 ran it. The starter launches the host, trying again while AWS has no capacity, and stops it at the hard stop, the launch plus the session's limit. Step 0 writes `data/runs/step0-<UTC>.txt` on the host, then `clock-q-<UTC>.txt`, last, as the mark that step 0 is done. The session runs nothing on the host before that file is there, and creates `data/runs/host-done.txt` on the Mac when it has finished with the host, for any reason, which releases the host. SPEC 16's table of the session's files gains them. Chosen for the scripts: committed code, as recommended. `scripts/host/start.sh` does steps 1 to 4 and `scripts/host/stop.sh` step 5; SPEC 16 specifies them, and T16.4 and T16.5 test them with stub commands. They are under `scripts/`, so the freeze covers them. M8 runs them, and nothing of a session runs from `data/` again. `start.sh` runs `cd` first, as M5's scripts did, then starts the server as a command of its own and writes `$!` to `server.pid` in the next, so that the file holds vLLM's PID; SPEC 16 says why the one-line form after a `cd` would not, and T16.4 checks that `server.pid` holds the stub server's own PID. Beyond M5's steps, `start.sh` does SPEC 13's repeat of a failed `single/nemotron-off` in the same session: more than 5 lines of its `rows.jsonl` with the status `error` or `not_run`, and `single/nemotron-off-repeat` runs next, in place of `single/nemotron-off-2`. The exit statuses are those of M5's scripts: 2 for the arguments, and 10 to 16 for the steps. [16]
+16. **The raises and warnings that SPEC did not give** (SPEC 17, 23.1). Written as the code has them, with no code change [17]: `verdict_text`'s two `ValueError`s; `run_config`'s unknown engine; the three rows that `impute` and `failed_run` cannot place; `citation_correct`'s number outside the passages; `cohen_kappa`'s label outside its list; `numeric`'s two answer rows of one id; the summary's two WARNINGs; and step 1's words `more than one row for`. Each raise now says why no file that the commands write reaches it, and none does. `final_verdict` gives `no verdict` and `inconclusive (grader)` only in the cases that `verdict_text` needs, from the same counts and checks. No command writes `config/eval.toml`. Grade rows hold only the four labels, step 3 checks the statuses first, and the summary labels only `answered` rows. Section 10.3 keeps only the prompt's passages in `citations`. `filings.blind score` and the summary pass `cohen_kappa` only its labels. `run_claude` and `collect` write each answer file whole, one row per prompt. The two WARNINGs differ: ordinary use reaches them, in a summary written before the grading or before the numeric check, states whose `null` figures SPEC 17 already gave. They are not faults, so they are written down too, under **Warnings**.
+17. **How the second pass judges agreement** (SPEC 21), as M4's check ran: it saw only each item's `dev_id`, `doc_id`, question and kinds, and wrote down its own answer to every item, with its pages, before it read any item's answer. Then it judged agreement: numbers equal at the precision that the question asks for, or else at that of the item's answer; words stating the same facts, with detail that one answer lacks counting against the other only if it contradicts. [18]
+18. **Matches under `results/`** (SPEC 14, TESTING H4, DATA). By the ruling of 2026-12-18, `results/answers/dev/haiku-1.jsonl` stays as it is: it is model output, and H4 leaves `results/` out by design, since from the test runs on correct answers will match FinanceBench's reference answers as a matter of course. SPEC 14, H4's row and DATA now say that `committed_text.py` over every tracked file is expected to find matches under `results/` from M5 on, and that the check that must stay clean is H4's, outside `results/`. [19] The entries of this log that ran it over every tracked file and found nothing were right at their commits: the row came with part a of M5 (dd7c0ba).
+
+Beyond the points, the CHECKs that M3 and M5 settled are marked where SPEC, DATA and TESTING state them, each with its entry of this log: the ONNX names and CLS pooling at M3, the form of `model` and T6.1's query text at part a, and the batch's `output_config.format` at part c. `grade_live` stays, and no command calls it. Only the EDGAR CIKs are left, for M13. [20] TESTING's note on how its expected values were made gives the date of those that this part added or changed, each computed by exact fractions and by floating point where it has a figure. [21]
+
+### What SPEC now says, to confirm
+
+- Point 3: `max_tokens` 4,096, about 9 times the largest grade of M5.
+- Point 4: grading $9, Haiku $1, Sonnet $8, and the development runs' $15 kept; the worst case $8.92, and no run dropped.
+- Point 5: M8 at most 1 hour 30 minutes from launch to hard stop, its stop line 12 minutes before the hard stop.
+- Point 6: the second pass, and Nemotron again only for the three kinds of change.
+- Point 7: `PATH`, not code.
+- Point 9: the start-up lines, cut at `Application startup complete.`.
+- Point 10: a known effect, no warm-up.
+- Point 12: the stream CHECK settled on T10.13 and the pinned environment, with vLLM's source not read.
+- Point 13: no prompt change.
+- Point 15: the scripts in `scripts/host/`, frozen with `scripts/`; `start.sh` also does SPEC 13's repeat in the same session, and `stop.sh` runs T10.13 only when it is given a deadline.
+- Point 16: the two WARNINGs written down, although ordinary use reaches them.
+
+### Against today's code
+
+- With SPEC 23.3's `max_tokens = 4096`, three tests fail: T14.4, since `config/eval.toml` still has 8192, and T11.13 and T11.14, whose repository is made from SPEC 23.3, so that `main` sends 4,096 where their expected bodies, from `grader_request`'s default, still have 8,192. Each fails on that one value.
+- T11.1, T11.3, T11.10 and T11.12 still pass, since their tests and the code both hold 8,192. Once the tests take 4,096 (M1e), they fail until the code does (M2c).
+- T10.19's new lines, through `clock_lock`: `[]`, and `["clocks_event_reasons.applications_clocks_setting"]` with `Active`. Both pass today.
+- T14.10's four-line log, through `_server_lines`: 3 lines, the periodic one included, so the first case fails today; without the third line, the 3 lines expected.
+- T16.4 and T16.5 have no scripts to run yet.
+- `grader_request("G")` is 417 bytes and `grader_request("Grader prompt a.")` 432, as TESTING has them.
+
+### What the tests can be brought to (M1e)
+
+With those of the ninth fix pass (above):
+
+- T11.1: `max_tokens` 4096.
+- T11.3: the bound of `batch_bound` at 4,096, and 0.042024 in its "Also".
+- T11.10 and T11.12: b 0.041994, and T11.10's limit 0.125982.
+- T11.13 and T11.14: the docstring of `grader_params`, at 4,096; their bodies follow `grader_request`'s default.
+- T14.4: `[grader].max_tokens` 4096.
+- T10.19: M5's line, and the same with `Active`.
+- T14.10: the four-line log, with and without its third line.
+- T16.4 and T16.5, new.
+
+### What the code can be brought to (M2c)
+
+With point 4 of the ninth fix pass (above):
+
+- `config/eval.toml`: `[grader].max_tokens = 4096`, with SPEC 23.3's comment.
+- `filings/claude.py`: `grader_request`'s default `max_tokens` 4096.
+- `filings/hostrun.py`, `_server_lines`: only the lines before the first that contains `Application startup complete.`, or all of them if none does.
+- `scripts/host/start.sh` and `scripts/host/stop.sh`, new, as SPEC 16 gives them.
+
+### Left open
+
+- A change only to the reading of the answers (10.1, 10.3) could be applied by collecting the kept `rows.jsonl` again, without a GPU session; SPEC 15 runs Nemotron again for it all the same.
+- The session scripts first meet the host at M8, after the freeze. T16.4 and T16.5 stub util-linux's `setsid`, GNU `date`, `flock`, `timeout`, `nvidia-smi` and uv, so a fault that only the host shows would need an amendment then. Running them on the host before the freeze would need a GPU session that the plan does not have.
+- The run packet's seven files do not include `scripts/host/`. The freeze covers them, but no run's meta records which scripts drove it.
+- Test grade requests also carry FinanceBench's notes, so they can be longer than the development ones; $9 holds the estimate and one batch up to a mean of about 6,055 bytes a request.
+- `finish_reason` `length` was not seen at M5.
+- DATA's database volume is still `[X]`.
+- `docs/checks/committed_text.py` is unchanged: its docstring, that H4 runs the same check outside `results/`, still holds.
+- AGENT-WORKFLOW's state line and its Runs row still stop at part a of M5.
+
+### Checks
+
+- `ruff check --no-cache .`: "All checks passed!". `ruff format --check --no-cache .`: "84 files already formatted".
+- `pytest -q -p no:cacheprovider -m "not db and not gpu"`, with `TMPDIR` under `.pytest_cache/`: 3 failed, 757 passed, 20 skipped and 19 deselected. The three are T14.4, T11.13 and T11.14 (above). After the rebase, before this part, 760 passed.
+- `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `results/`, `pins/`, `uv.lock` and `pyproject.toml` are as at 71ee70b: `git diff` prints nothing for them.
+- **`committed_text.py`** over `git ls-files`, before this entry: 150 questions and 157 files read. No question text and no 6-word run of a question or of an answer; one whole answer, that of `financebench_id_00563`, in `results/answers/dev/haiku-1.jsonl` only, as the ninth fix pass found.
+- **The documents:** every table row has its header's number of cells, 104 tables with 925 body rows; every relative link (37) and anchor (10) resolves. Every Markdown file has as many code blocks as at 71ee70b. Of this part's changes to them, two are in SPEC, the `max_tokens` of 11.1's request and of 23.3's TOML, and one in DATA, the `PATH` line of the host commands. No tracked file holds a home path or an e-mail address, and no commit of this pass has a co-author line.
+
+### Commits
+
+In order:
+
+1. Set the grader's max_tokens to 4,096 from the development runs (SPEC 11.1)
+2. Give T11.3's and T11.12's bounds at the grader's max_tokens of 4,096
+3. Replace the planned token counts with those the development runs measured (SPEC 10.1, 15)
+4. Give the server's memory from the start-up log of M5 (SPEC 10.1)
+5. Set the budgets and the plan's worst case from the tokens of M5 (SPEC 15)
+6. Time step 7 from the development runs, and shorten the second GPU session (SPEC 15)
+7. Define the second development pass, and when Nemotron runs again (SPEC 15, PLAN M5)
+8. Put ~/.local/bin first on PATH for every host command (SPEC 16, DATA, TESTING, CLAUDE.md)
+9. Say that driver 620.70.06 leaves only the event reason to show an -ac setting (SPEC 10.1, T10.19)
+10. Record the software power cap as a condition of the stock clocks (SPEC 10.1)
+11. Keep the top-p kernel compile as a known effect on nemotron-on's first requests (SPEC 10.1, 12.4)
+12. Settle the stream CHECK on T10.13 and the pinned environment (SPEC 10.1)
+13. Keep only the server's start-up lines in a run's server_lines (SPEC 16, T14.10)
+14. Say what an answer without a final-answer line does in the numeric check (SPEC 11.2)
+15. Correct step 0's expectation of the first reset (PLAN M5)
+16. Run the host side of a GPU session from committed scripts, and write down its protocol (SPEC 16, PLAN M5, M8, CLAUDE.md)
+17. Write into SPEC the raises and warnings that the code has and SPEC did not give (SPEC 17, 23.1)
+18. Describe how the second pass judges that two answers agree, as M4 ran it (SPEC 21)
+19. Say that the committed-text check finds matches under results/ from M5 on, and that H4's must stay clean (SPEC 14, TESTING H4, DATA)
+20. Mark the CHECKs that M3 and M5 settled (SPEC 5, 10.2, 11.1, 23.1, DATA, TESTING T6.1, PLAN M5)
+21. Date the expected values that the ninth fix pass, part b, added or changed (TESTING)
+22. Give T11.10's bound at the grader's max_tokens of 4,096
+23. Add the log of the ninth fix pass, part b (this entry)
