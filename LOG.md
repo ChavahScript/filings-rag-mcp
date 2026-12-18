@@ -2641,3 +2641,44 @@ In order:
 4. Test the comparison of nemotron-off-2 with nemotron-off (TESTING T17.10)
 5. Drop the bash version from PLAN M6's CI runner
 6. Add the log of the twelfth fix pass (this entry)
+
+## 2026-12-18: The twelfth fix pass, part b
+
+The twelfth fix pass left `nemotron-off-2` − `nemotron-off` out of `summary.json`'s `other_comparisons` whenever SPEC 13 does not make it, and asked whether that was meant (its change 4, above). The ruling of 2026-12-18: SPEC's existing convention, not a new one. The pair is always in the list, right after `haiku-2` − `haiku-1`, so that the list has the same thirteen entries in every case and a reader, such as README's export or the website, can rely on the positions. When SPEC 13 does not make the comparison (`nemotron-off-2` not made, or `nemotron-off-repeat` standing in), its figures are `null`, `flips` included, and its `a` and `b` are the names of SPEC 13, `nemotron-off-2` and `nemotron-off`, even where a repeat stands in for `nemotron-off` elsewhere in the list. The twelfth fix pass's other choices stay: the pair uses the failed `nemotron-off` until a repeat stands in, and a `nemotron-off-2` stopped part-way is compared as made, as the other comparisons treat `not_run` rows. This part writes the ruling into SPEC and TESTING, and brings AGENT-WORKFLOW to the state after it, which settles what the twelfth fix pass left open. No figure changed. `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `results/`, `pins/`, `uv.lock` and `pyproject.toml` are as at c5a1b00, and so are PLAN, DATA, README and CLAUDE.md.
+
+**Not run:** no network, API, GPU, ssh or SEC call, no container, no database and no model. Every command ran offline (`uv run --offline`), and pytest with `-m "not db and not gpu"`. No file under `data/runs/` was read, and no figure was computed again (below). No script was saved. Nothing was written outside the repository: pytest's temporary folders were under the git-ignored `.pytest_cache/`, and long output went to `data/logs/`.
+
+The numbers in brackets are those of the commit list below.
+
+### The changes
+
+1. **SPEC 13** [1]. The bullet says that the pair is not made in the cases below. The paragraph says "is not made, and its figures are `null`" where it said "is left out", for the same cases and with the same reasons, and ends: in every case the pair keeps its place in SPEC 17's list, and its names.
+2. **SPEC 17, `other_comparisons`** [1]. The exception of the twelfth fix pass is gone. The list always holds all thirteen comparisons, so that each keeps its place, with `nemotron-off-2` − `nemotron-off` right after `haiku-2` − `haiku-1`. That pair always names `nemotron-off-2` and `nemotron-off`, even when a repeat stands in for `nemotron-off` elsewhere in the list, since SPEC 13 does not make it then, and its figures are `null` whenever SPEC 13 does not make it, as a comparison's are when one of its runs is not made or not graded in full.
+3. **TESTING** [2]. The pair is the fifth entry of every list, and the entries after the fourth move by one:
+   - T17.6: thirteen entries. Its table has a fifth row, `single`, `nemotron-off-2`, `nemotron-off`, with `null` figures, since its fixture has no `nemotron-off-2`. Its second copy keeps `null` figures in the six entries without a subset, where it said five.
+   - T17.7: `shared/nemotron-off` − `shared/haiku` is the sixth entry, where it was the fifth. Its fourth, `haiku-2` − `haiku-1-repeat`, keeps its place, and its fifth is T17.6's, with `null` figures.
+   - T17.10: the row "thirteen entries: T17.6's first four, then the new one, then T17.6's other eight" is gone, since T17.6 has the same thirteen; the row of the fifth entry says that its figures take the place of T17.6's `null` ones.
+   - T17.10's copy: T17.6's thirteen entries, the fifth with `a` `nemotron-off-2`, `b` `nemotron-off` and `null` figures, though `nemotron-off-2` was made, where it said twelve entries and none with `a` `nemotron-off-2`.
+   - "How the expected values were made" counts this part's changes.
+4. **AGENT-WORKFLOW** [3]. The state line says that the twelfth fix pass, in two parts, added the comparison (TESTING T17.10), and that next come its tests and its code (M1f and M2d), then the push of main, with the owner's approval, and CI passing on that commit, then the freeze (M6). The Specification row counts the twelfth fix pass.
+
+### What was checked again
+
+No figure changed, so none was computed again: the seven subsets of T17.6 and of its second copy, T17.7's fourth and sixth entries, and T17.10's fifth keep their values. What changed is where the entries are and which have `null` figures. The thirteen entries of each list, for T17.6, its second copy, T17.7, T17.10 and T17.10's copy, with their names and whether their figures are `null`, were listed again by `uv run --offline python -I -c` from the rules of SPEC 13 and 17, without `filings`, and agree with TESTING as now written: the pair fifth in each, with figures in T17.10 alone; `nemotron-off-repeat` as `b` of the third entry and `a` of the subsets in T17.10's copy; `haiku-1` as `b` in the second copy of T17.6.
+
+### Checks
+
+- `pytest -q -p no:cacheprovider -m "not db and not gpu"`, with `TMPDIR` under `.pytest_cache/`: 817 passed and 19 deselected, before this entry. `tests/test_hygiene.py` again once this entry was written: 30 passed.
+- **The documents:** every table row has its header's number of cells, 113 tables with 969 body rows, as at c5a1b00 (T17.6's table has one row more and T17.10's one fewer), and every relative link (37) and anchor (10) resolves. Every Markdown file has as many code blocks as at c5a1b00.
+- `git diff c5a1b00 --stat` names only `docs/AGENT-WORKFLOW.md`, `docs/SPEC.md`, `docs/TESTING.md` and `LOG.md`.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 143 files read. No question text, no 6-word run of a question or of an answer, and no whole answer. Over every tracked file, 160 read: only the whole answer of `financebench_id_00563`, in `results/answers/dev/sonnet.jsonl`, as the second pass's entry found.
+- No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this part has a co-author line.
+
+### Commits
+
+In order:
+
+1. Keep nemotron-off-2 - nemotron-off in the list with null figures (SPEC 13, 17)
+2. Give T17.6 to T17.10 the thirteen entries of other_comparisons
+3. Put the tests and code of T17.10 before the push and the freeze in AGENT-WORKFLOW
+4. Add the log of the twelfth fix pass, part b (this entry)
