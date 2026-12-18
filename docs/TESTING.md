@@ -8,7 +8,7 @@ Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the 
 - Seeds are fixed below and are never drawn again after a failure.
 - The tests are written separately, before the code is seen, and committed first, failing against stubs ([AGENT-WORKFLOW](AGENT-WORKFLOW.md)).
 
-**How the expected values were made.** Every expected value in this file was computed twice by two separate methods, and the two agreed in every case: on 2026-12-15, on 2026-12-16 for those that the eighth fix pass and its parts b, c, d and e added, and on 2026-12-18 for those that the ninth fix pass added, those that its part b added or changed, and those that the twelfth fix pass added (LOG). The methods:
+**How the expected values were made.** Every expected value in this file was computed twice by two separate methods, and the two agreed in every case: on 2026-12-15, on 2026-12-16 for those that the eighth fix pass and its parts b, c, d and e added, and on 2026-12-18 for those that the ninth fix pass added, those that its part b added or changed, and those that the twelfth fix pass and its part b added or changed (LOG). The methods:
 
 - exact fractions and floating point (RRF, Wilson, McNemar, costs, tolerances, kappa; in T17.6, T17.7 and T17.10 also the differences, means, rates and the ledger total);
 - 80-digit decimals and floating point (the Wilson, Tango and Newcombe intervals of T17.6 and T17.7);
@@ -878,7 +878,7 @@ The 150 pairs of the main comparison, a `nemotron-off` and b `haiku-1-repeat` in
 
 `Provisional: grader not validated on non-numeric questions. Inconclusive: for Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 against Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) on these 150 questions, the 95 % intervals of the difference lie below −10 when missing answers count against Nemotron ([-27.3, -11.3] and [-27.8, -11.1] points), but not when they count in its favour ([-22.7, -7.3] and [-22.7, -7.0] points) (from the repeat run haiku-1-repeat). The grader's agreement with the numeric checker differs by -15.0 points between the two configurations; its 95 % interval, [-38.0, 9.4] points, includes 0.`
 
-`other_comparisons`, twelve entries in this order, each with `flips` `null` (SPEC 13, 17); `nemotron-off-2` − `nemotron-off` is not among them, since the fixture has no `nemotron-off-2` (T17.10 adds one). The subsets pair the indicators of SPEC 12.1, with no imputation: 65 against 85 of 112, 8 against 11 of 15, 4 against 6 of 9, 9 against 10 of 14, then 26 against 40, 30 against 37 and 30 against 35 of 50. Their bootstrap is that of SPEC 13 for their n (tolerance 1e-12):
+`other_comparisons`, thirteen entries in this order, each with `flips` `null` (SPEC 13, 17); the fifth, `nemotron-off-2` − `nemotron-off`, has `null` figures, since the fixture has no `nemotron-off-2` (T17.10 adds one). The subsets pair the indicators of SPEC 12.1, with no imputation: 65 against 85 of 112, 8 against 11 of 15, 4 against 6 of 9, 9 against 10 of 14, then 26 against 40, 30 against 37 and 30 against 35 of 50. Their bootstrap is that of SPEC 13 for their n (tolerance 1e-12):
 
 | `setting` | `a` | `b` | `subset` | `difference_points` | `ci95_bootstrap_points` |
 |---|---|---|---|---|---|
@@ -886,6 +886,7 @@ The 150 pairs of the main comparison, a `nemotron-off` and b `haiku-1-repeat` in
 | `single` | `sonnet` | `haiku-1-repeat` | `null` | `null` | `[null, null]` |
 | `single` | `nemotron-on` | `nemotron-off` | `null` | `null` | `[null, null]` |
 | `single` | `haiku-2` | `haiku-1-repeat` | `null` | `null` | `[null, null]` |
+| `single` | `nemotron-off-2` | `nemotron-off` | `null` | `null` | `[null, null]` |
 | `shared` | `nemotron-off` | `haiku` | `null` | `null` | `[null, null]` |
 | `single` | `nemotron-off` | `haiku-1-repeat` | `10k` | −125/7 = −17.857142857142858 | [−26.785714285714285, −8.928571428571429] |
 | `single` | `nemotron-off` | `haiku-1-repeat` | `10q` | −20.0 | [−46.666666666666664, 6.666666666666667] |
@@ -935,7 +936,7 @@ The second copy changes only these values:
 | `main_comparison.mcnemar_p` | 1/17179869184 = 5.820766091346741e-11, from b = 0 and c = 35 of the primary pairing |
 | `main_comparison.imputed_rows` | for each of the three rules, `a` as above and `b` `{"error": 6}` |
 | `main_comparison.verdict_text` | `No verdict: haiku-1 has 6 rows that are errors, not run or ungraded, more than the 5 allowed.` |
-| `other_comparisons` | `b` is `haiku-1` wherever it was `haiku-1-repeat`; the five without a subset keep `null` figures, and the seven subsets have the values of the table below |
+| `other_comparisons` | `b` is `haiku-1` wherever it was `haiku-1-repeat`; the six without a subset keep `null` figures, and the seven subsets have the values of the table below |
 | `grader_checks.numeric_agreement` | `{"value": 0.875, "ci95": [0.738878801611489, 0.945404997490546], "agree": 35, "n": 40}`, the 40 rows of `nemotron-off` and `haiku-1` |
 | `grader_checks.numeric_agreement_by_run` | the entry of `haiku-1-repeat` is `{"setting": "single", "run": "haiku-1-repeat", "value": null, "ci95": [null, null], "agree": 0, "n": 0, "unparsed": 0, "ungraded": 0}`: its 20 rows are there, with no `agree`; the other two entries as above |
 | `grader_checks.numeric_kappa` | 579/779 = 0.7432605905006419: p_o = 35/40 and p_e = (28 × 23 + 11 × 16 + 1 × 1) / 1,600, the grader giving 28 `correct`, 11 `incorrect` and 1 `declined`, the checker 23, 16 and 1 |
@@ -1037,7 +1038,7 @@ The other values that change:
 | `main_comparison.verdict`, `provisional` | `inconclusive (grader)`, from the blind check, and false (SPEC 13); `from_repeat` stays true, and the numeric check stays disclosed |
 | `main_comparison.verdict_text` | the text below |
 | `other_comparisons`, the fourth entry | `haiku-2` − `haiku-1-repeat`: 115 against 112 correct, `difference_points` 2.0, `ci95_bootstrap_points` [−2.0, 6.666666666666667], and `flips` 11: questions 12, 33, 54, 77, 98, 119 and 132, `correct` in `haiku-2` and `incorrect` in the repeat, and 141, 142, 143 and 146, `error` in `haiku-2` and `correct` in the repeat |
-| `other_comparisons`, the fifth entry | `shared/nemotron-off` − `shared/haiku`: 110 against 135 correct, `difference_points` −50/3 = −16.666666666666668 and `ci95_bootstrap_points` [−24.666666666666668, −9.333333333333334] |
+| `other_comparisons`, the sixth entry | `shared/nemotron-off` − `shared/haiku`: 110 against 135 correct, `difference_points` −50/3 = −16.666666666666668 and `ci95_bootstrap_points` [−24.666666666666668, −9.333333333333334] |
 | `grader_checks.numeric_agreement` | `{"value": 0.9224137931034483, "ci95": [0.8591003375006443, 0.9586467173531092], "agree": 107, "n": 116}`: 107/116, from the 120 rows less the four whose `agree` is `null` |
 | `grader_checks.numeric_agreement_by_run` | six entries, in the order of `runs`: T17.6's three; `single/haiku-2` 20 of 20 (`value` 1.0); `shared/nemotron-off` 15 of 16 (0.9375), with `unparsed` 3 (questions 23, 30 and 37) and `ungraded` 2 (37 and 44); `shared/haiku` 19 of 20 (0.95). Each has the `ci95` of its k / n, and the others have `unparsed` and `ungraded` 0 |
 | `grader_checks.numeric_kappa` | 3881/4925 = 0.7880203045685279: p_o = 107/116 and p_e = (90 × 87 + 25 × 28 + 1 × 1) / 13,456, the grader giving 90 `correct`, 25 `incorrect` and 1 `declined`, the checker 87, 28 and 1 |
@@ -1098,8 +1099,7 @@ T17.10, the expected values: those of T17.6, except these:
 | Key | Value |
 |---|---|
 | `runs` | four entries: `nemotron-off`, `nemotron-off-2`, `haiku-1` and `haiku-1-repeat`, in that order. `nemotron-off-2` has the `label` of `[runs.nemotron-off-2]`, which is that of `nemotron-off`, and every value of `nemotron-off`, its cost included, from its own meta |
-| `other_comparisons` | thirteen entries: T17.6's first four, then the new one, then T17.6's other eight |
-| `other_comparisons`, the fifth entry | `setting` `single`, `a` `nemotron-off-2`, `b` `nemotron-off`, `subset` `null`: 86 against 86 correct, `difference_points` 0.0, `ci95_bootstrap_points` [−3.3333333333333335, 3.3333333333333335] (tolerance 1e-12), and `flips` 6: questions 7, 10 and 26, `correct` in `nemotron-off-2` alone, and 4, 13 and 29, `correct` in `nemotron-off` alone. Questions 1 and 16 change their label but not their correct or not-correct status, so they are not flips |
+| `other_comparisons`, the fifth entry | `nemotron-off-2` − `nemotron-off`, with `setting` `single` and `subset` `null` as in T17.6, and these figures in place of its `null` ones: 86 against 86 correct, `difference_points` 0.0, `ci95_bootstrap_points` [−3.3333333333333335, 3.3333333333333335] (tolerance 1e-12), and `flips` 6: questions 7, 10 and 26, `correct` in `nemotron-off-2` alone, and 4, 13 and 29, `correct` in `nemotron-off` alone. Questions 1 and 16 change their label but not their correct or not-correct status, so they are not flips |
 | `grader` | `grades` 585, `ungraded` 2, `max_tokens_ungraded` 2, `usd` 583 × 0.003 + 2 × 0.16784 = 2.08468 and `usd_per_grade` 2.08468 / 585 = 0.0035635555555555555 |
 
 `numeric_agreement_by_run` keeps T17.6's three entries, since `nemotron-off-2` has no row in `numeric.jsonl` (SPEC 17), and `prices` names the GPU once.
@@ -1109,7 +1109,7 @@ The copy, in which `nemotron-off-repeat` stands in for `nemotron-off`: T17.10's 
 - In `grader.jsonl`, the rows of `nemotron-off` for questions 3, 8 and 18 are `ungraded` as its row of question 133 is. The run then has 6 rows `error` or `ungraded`, more than 5, so it fails at grading; only its 2 `error` rows were known when it was collected, so `nemotron-off-2` was still made (SPEC 13, 16).
 - `results/answers/single/nemotron-off-repeat.jsonl`, `nemotron-off-repeat-meta.json` and 147 grade rows of `nemotron-off-repeat` (`custom_id` `single__nemotron-off-repeat__<id>`) are added: the rows, the meta and the grades of T17.6's `nemotron-off`. `grader.jsonl` has 732 rows (585 + 147).
 
-The repeat is graded in full and did not fail (3 such rows), so it stands in. `other_comparisons` has twelve entries: T17.6's, in its order and with its figures, except that `nemotron-off-repeat` replaces `nemotron-off` as `b` of the third entry and as `a` of the seven subsets, whose figures stay those of T17.6, since the repeat has the labels of T17.6's `nemotron-off`. No entry has `a` `nemotron-off-2`: the repeat ran in another server process (SPEC 13).
+The repeat is graded in full and did not fail (3 such rows), so it stands in. `other_comparisons` has T17.6's thirteen entries, in its order and with its figures, except that `nemotron-off-repeat` replaces `nemotron-off` as `b` of the third entry and as `a` of the seven subsets, whose figures stay those of T17.6, since the repeat has the labels of T17.6's `nemotron-off`. The fifth keeps `a` `nemotron-off-2` and `b` `nemotron-off`, with `null` figures, as in T17.6, though `nemotron-off-2` was made: the repeat ran in another server process, so the pair is not made (SPEC 13, 17).
 
 ## 18. Website export (SPEC 18)
 
