@@ -825,6 +825,8 @@ Retrieval is reported per setting; the engines do not change it.
 - **Page recall@k** of a question: the number of evidence items whose page is among the first k retrieved chunks, divided by the number of evidence items. It is reported as the mean over the 150 questions, for k = 1, 3, 5 and 10, for the fused list and for the vector and full-text lists alone.
 - **MRR@10:** the mean over questions of 1 / (rank of the first of the first 10 chunks that lies on a gold page), or 0 if none does.
 
+**Known limitation: facts on more than one page.** A gold page is a page that the evidence names, not every page that holds the fact. Filings print some figures more than once, so a chunk that holds the fact on a page the evidence does not name counts as a miss, and page recall and MRR can count as missed a fact that was found. Citation correctness (12.3) counts a citation of such a passage as not correct in the same way. The development set shows it: some of its quoted rows and facts are printed again, with the same figures, on pages that their items do not list, such as the $5.9 billion that Cerner contributed to Oracle's revenues, on pages 45 and 82 of `ORACLE_2023_10K`, and Intel's revenue outlook of $11.5 to 12.5 billion, on pages 1 and 3 of `INTEL_2023Q1_EARNINGS`. The test set's gold pages come from FinanceBench's evidence in the same way, and the same can happen there; it is not measured. Neither set's evidence is extended to such pages (section 21).
+
 ### 12.3 Citation correctness
 
 An answer's citation is correct if at least one cited passage lies on a gold page (same document and page).
@@ -1756,6 +1758,8 @@ The source URL of each is its PDF's GitHub URL at the pinned commit (section 8).
 - `dev_id` (`dev-01` … `dev-30`), `doc_id`, `question`, `answer`;
 - `evidence`, a list of {`page` (counted from 1, as the parser counts them; never shifted), `quote` (verbatim from the page)};
 - `question_type`, and `answer_kind` (`number` or `words`).
+
+An item lists the pages that it needs, each once. A fact that the document prints again on another page does not add that page: page recall and citation correctness count only the pages listed (section 12.2, known limitation).
 
 **`dev/questions.jsonl`** holds one JSON object per line, in `dev_id` order, each with exactly these keys: `dev_id` (string), `doc_id` (string, one of the 6), `question` and `answer` (strings), `evidence` (a list of at least one object with exactly `page`, an integer of at least 1, and `quote`, a string), `question_type` (one of the three types of section 1) and `answer_kind` (`number` or `words`). A synthetic line:
 
