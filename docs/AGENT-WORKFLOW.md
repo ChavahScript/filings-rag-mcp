@@ -12,18 +12,19 @@ The problem this workflow addresses: an agent can produce a pipeline, its tests 
 - a separate review session recomputes every number;
 - every number rests on a command.
 
-**State on 2026-12-15: specification only.** This document is a skeleton until the project ends ([PLAN](PLAN.md), M14). Run log: [LOG.md](../LOG.md).
+**State on 2026-12-17: development runs begun.** The specification, the tests, the code, the data and the development set are done (PLAN M0 to M4), and part a of the development runs has run: the Claude answers of the first pass, not graded yet (M5). This document is a skeleton until the project ends ([PLAN](PLAN.md), M14). Run log: [LOG.md](../LOG.md).
 
 ## 1. Roles
 
 | Role | Reads | Writes | What happened |
 |---|---|---|---|
-| Specification | the brief, the data, the documentation of the SDKs and models used | `docs/`, `docs/checks/`, `pins/`, README, CLAUDE.md, LOG, `pyproject.toml`, `uv.lock` | done on 2026-12-15, with no code and no model run. Commits in LOG |
-| Test writer | SPEC, TESTING, the interface of SPEC 23; not the code | `tests/`, stubs | done on 2026-12-15 (M1), with no code: 232 test functions for TESTING 1 to 17, 19 to 21 and H, against stubs that raise `NotImplementedError`. The sections were split among seven sub-agents of the test writer, each with the same rules, and the test writer checked and committed their files. Gaps and commits in LOG |
-| Implementer | SPEC, TESTING, the tests | `filings/`, `scripts/`, `prompts/`, `config/`, CI | planned (M2) |
-| Development-set writer | the 6 development PDFs and SPEC 21; not the 150 test questions | `dev/questions.jsonl` | planned (M4) |
-| Development-set checker | the PDFs and the items; not the writer's notes | the list of dropped items | planned (M4) |
-| Runs | SPEC 14 to 16 | `results/`, LOG | planned (M5 to M9); the GPU host only through `ssh gpu` |
+| Specification | the brief, the data, the documentation of the SDKs and models used | `docs/`, `docs/checks/`, `pins/`, README, CLAUDE.md, LOG, `pyproject.toml`, `uv.lock` | done on 2026-12-15, with no code and no model run. Then three reviews and eight fix passes to 2026-12-16, the sixth in three parts and the eighth in five, on the points that the reviews, the tests and the code left open. Commits in LOG |
+| Test writer | SPEC, TESTING, the interface of SPEC 23; not the code | `tests/`, stubs | done on 2026-12-15 (M1), with no code: 232 test functions for TESTING 1 to 17, 19 to 21 and H, against stubs that raise `NotImplementedError`. The sections were split among seven sub-agents of the test writer, each with the same rules, and the test writer checked and committed their files. Gaps and commits in LOG. The tests were then brought to the fix passes, each time before the code: M1b and M1c on 2026-12-15, and M1d on 2026-12-16. M1c and M1d have no LOG entry of their own |
+| Implementer | SPEC, TESTING, the tests | `filings/`, `scripts/`, `prompts/`, `config/`, CI | done on 2026-12-16 (M2): the code, then the 33 planted bugs. Brought to the eighth fix pass on 2026-12-17 (M2b). M2 and M2b have no LOG entry of their own; the eighth fix pass records the state M2 left. Then data prep (below) |
+| Data prep (the implementer) | DATA, PLAN M3, SPEC 1, 5 and 21 | `data/dev/pdfs/`, `models/bge-base-en-v1.5/` and `data/logs/`, all git-ignored; `pins/dev.sha256` and `pins/bge-base-en-v1.5.sha256`; `dev/documents.json`; `results/planted.txt`; LOG | done on 2026-12-17 (M3): the downloads checked against DATA and pinned, both corpora ingested, the evidence check repeated (188 of 189), and the planted run, 33 of 33 caught |
+| Development-set writer | the 6 development PDFs and SPEC 21; not the 150 test questions | `dev/questions.jsonl` | done on 2026-12-17 (M4) by a fresh agent: 30 items, 18 with a number answer. `dev-29` was replaced before the check, after H4 found a FinanceBench answer's text in it |
+| Development-set checker | the PDFs and the items; not the writer's notes | the list of dropped items | done on 2026-12-17 (M4) by a second fresh agent, after the writer: each answer worked out again without the items' answers, then compared. None dropped |
+| Runs | SPEC 14 to 16 | `results/`, LOG | part a of M5 on 2026-12-17: the retrieval and run packet of the development set, and the `haiku-1` and `sonnet` answers of its first pass, not graded yet. M5 to M9 go on from there; the GPU host only through `ssh gpu` |
 | Reviewer | everything | review fixes, LOG, this file | planned (M11) |
 
 ## 2. Rules that make a result mean something
