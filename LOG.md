@@ -2800,3 +2800,67 @@ In order:
 
 1. Freeze: add config/freeze.json and an empty docs/amendments.json (SPEC 14)
 2. Add the log of the freeze (this entry)
+
+## 2026-12-18: Test runs, step 1: the retrieval (PLAN M7)
+
+The 150 test questions were searched in both settings, `single` and `shared`, with the frozen code (SPEC 15, step 5; PLAN M7, step 1): F, 0ee967a, with no amendment. Each command wrote its retrieval rows, meta and summary under `results/retrieval/` and its prompts under `data/runs/<setting>/`, and at its end the run packet (SPEC 14). No Claude run, grading or GPU step was made.
+
+**Not run:** no network, API, GPU, ssh or SEC call. The embedding model ran on the Mac, from `models/`. The container `filings-rag-pg`, up since the freeze's checks, served both commands, and `scripts/db.sh stop` at 23:43:40Z left it exited. Each command ran as `caffeinate -i /usr/bin/time -p uv run --offline python -m filings.retrieve --setting <setting>`, with its output in `data/logs/`. The prompts, which hold the questions' text, are only in the git-ignored `data/runs/`; nothing printed or committed holds a question's text.
+
+The numbers in brackets are those of the commit list below.
+
+### The commands
+
+| Setting | UTC, by its meta | `time -p`: real, user, sys | Printed |
+|---|---|---|---|
+| `single` | 23:10:46 to 23:10:57 | 11.32 s, 18.22 s, 1.31 s | "single: 150 questions, page recall@10 0.613, MRR@10 0.367" |
+| `shared` | 23:11:03 to 23:43:07 | 1926.22 s, 101.03 s, 47.73 s | "shared: 150 questions, page recall@10 0.436, MRR@10 0.248" |
+
+Each also printed its progress every 25 questions, and at its end "wrote data/runs/<setting>/packet.json and results/packets/<setting>.json: 150 prompts, commit 714d62689d0104838ef0a1089126a40732ee9e39". `retrieve` returns 0 right after that line, and neither log has an error. Both metas have `head` 714d626, the commit of the freeze's LOG entry, `freeze_commit` F, F's `freeze_sha256` and no amendment.
+
+### What they wrote
+
+- **`results/retrieval/single.jsonl` and `shared.jsonl`** [1, 2]: 150 rows each, with unique ids, in the same order. Each row has `id`, `gold_pages`, `vector`, `fulltext`, `fused` and `prompt_sha256`. In `shared`, every row has 50 vector entries, 50 full-text entries and 10 fused. In `single`, 136 rows have 50 vector entries, 134 have 50 full-text entries and 148 have 10 fused. The other two have fewer fused passages, both on 8-K documents: `financebench_id_00822` 7, with 7 vector and 4 full-text entries, and `financebench_id_01482` 6, with 6 and 6.
+- **`results/retrieval/<setting>-meta.json` and `<setting>-summary.json`** [1, 2], for both settings.
+- **`data/runs/single/prompts.jsonl` and `data/runs/shared/prompts.jsonl`**, git-ignored: 150 lines each.
+- **The packets** [1, 2]: `results/packets/single.json` (SHA-256 `adb76b6809f5164cd685ffdaf983dacd7af9ec1221dc1689512143bc31ee8319`) and `shared.json` (`26b283e7f51394469a8f40e65411fb3310e26bcfb3d663bba83089e42ee45fae`), each the same file as `data/runs/<setting>/packet.json`. Both have `commit` 714d62689d0104838ef0a1089126a40732ee9e39, the HEAD when they were written, and `freeze_commit` F. They also share `freeze_sha256` `1efd1589…`, `amendments` `[]`, `n_prompts` 150 and the same seven `files`, `config/freeze.json` among them. They differ only in `setting` and `prompts_sha256`, the SHA-256 of their `prompts.jsonl`: `f57e35fc174eadb6a887a900839711fd8a61808edfc3f6f16860e0c6e5e86861` for `single` and `fc6bae77aa61907a6521655dc023e3bb79cd2b301bfa02b23c4b3048b0d590d1` for `shared`.
+
+### The retrieval figures
+
+From each summary, to three decimals: the page recall and the MRR at 10 of the fused list, and the recall at 10 of each list alone.
+
+| Setting | Recall@10 | MRR@10 | Vector recall@10 | Full-text recall@10 | n |
+|---|---|---|---|---|---|
+| `single` | 0.613 | 0.367 | 0.693 | 0.417 | 150 |
+| `shared` | 0.436 | 0.248 | 0.510 | 0.226 | 150 |
+
+By document type and question type, recall@10 and MRR@10 of the fused list:
+
+| Subset | n | `single` | `shared` |
+|---|---|---|---|
+| `10k` | 112 | 0.500, 0.284 | 0.360, 0.186 |
+| `10q` | 15 | 0.867, 0.493 | 0.533, 0.365 |
+| `8k` | 9 | 1.000, 0.775 | 0.889, 0.553 |
+| `Earnings` | 14 | 1.000, 0.635 | 0.643, 0.414 |
+| `domain-relevant` | 50 | 0.400, 0.232 | 0.277, 0.171 |
+| `metrics-generated` | 50 | 0.610, 0.307 | 0.400, 0.173 |
+| `novel-generated` | 50 | 0.830, 0.562 | 0.630, 0.398 |
+
+### What went unexpectedly
+
+- **`shared` took 1,926 s, against 11 s for `single`.** The Mac was under heavy load from other work then: `uptime` gave load averages of about 360 to 640 during the run (13.59 at 23:09Z, just before `single`), and `sysctl vm.swapusage` 21334.94M used of 22528.00M. Midway, `ps` showed the `retrieve` process with 2,512 KB resident, and the database's one session idle in a transaction, waiting on the client.
+- **`shared`'s log has five lines of macOS's**, "python(<pid>) MallocStackLogging: can't turn off malloc stack logging because it was not enabled.", for five processes with PIDs 25092 to 25096, just before the packet's line. `single`'s log has none.
+
+### Checks
+
+- `filings.freeze.gate` on the repository at 1eabfd0, after the commits of the results: `GateInfo(freeze_commit='0ee967ada4d1391aa79b6ca58abc2e71c88670fa', head='1eabfd080245e0844b44e9a5cfd87a4bdd312967', freeze_sha256='1efd1589e9b8a47d4545d6a2a2833765d80466e72988037682bab948291274c2', amendments=())`.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 145 files read, the freeze's two files among them. No question text, no 6-word run of a question or of an answer, and no whole answer.
+- No commit of this step has a co-author line, and `git status` is clean but for git-ignored files.
+
+### Commits
+
+In order:
+
+1. Add the retrieval and the run packet of the single setting
+2. Add the retrieval and the run packet of the shared setting
+3. Add the log of the retrieval (this entry)
