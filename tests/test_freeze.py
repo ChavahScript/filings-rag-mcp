@@ -1126,6 +1126,37 @@ def test_t14_10_the_stop_line_rebuilt_from_the_clocks(tmp_path, monkeypatch, sto
     ]
 
 
+# T14.10's server log of four lines: two start-up lines on the KV cache, the line that ends
+# the start-up, then a periodic line of the running server (SPEC 16).
+FOUR_LINE_LOG = (
+    "(EngineCore pid=1) INFO Available KV cache memory: 8.95 GiB",
+    "(EngineCore pid=1) INFO GPU KV cache size: 442,368 tokens, Maximum concurrency for 32,768 "
+    "tokens per request: 13.50x",
+    "INFO:     Application startup complete.",
+    "(APIServer pid=2) INFO Engine 000: Running: 8 reqs, Waiting: 0 reqs, "
+    "GPU KV cache usage: 21.3%",
+)
+
+
+@pytest.mark.parametrize(
+    ("lines", "expected"),
+    [
+        (FOUR_LINE_LOG, FOUR_LINE_LOG[:2]),
+        (FOUR_LINE_LOG[:2] + FOUR_LINE_LOG[3:], FOUR_LINE_LOG[:2] + FOUR_LINE_LOG[3:]),
+    ],
+    ids=["four-lines", "without-the-third"],
+)
+def test_t14_10_server_lines_are_the_start_up_lines(tmp_path, monkeypatch, lines, expected):
+    """T14.10 (SPEC 16): of the lines before the first with `Application startup complete.`,
+    or of all of them if none has it, those with `KV cache` or `Maximum concurrency`, each
+    without its line end. The periodic line of `GPU KV cache usage` comes after the start-up
+    and is left out; without the third line it is kept, in order."""
+    gpu = gpu_repo(tmp_path, monkeypatch)
+    write(gpu.server_log, "".join(line + "\n" for line in lines))
+    meta = run_gpu_repo(gpu, clock=Clock())
+    assert meta["server_lines"] == list(expected)
+
+
 def test_t14_10_verify_packet_returns_the_packet_and_its_sha256(tmp_path, monkeypatch):
     """T14.10 (SPEC 23.1): verify_packet with matching hashes returns the packet, parsed, and
     the SHA-256 of its bytes."""
