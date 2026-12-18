@@ -1,0 +1,38 @@
+{
+  "command": [
+    "filings.grade",
+    "--setting",
+    "dev",
+    "--budget-usd",
+    "14.531286"
+  ],
+  "freeze_commit": null,
+  "head": "1aa71a1834e03098fc036924610381308ca81d0d",
+  "freeze_sha256": null,
+  "amendments": [],
+  "started_utc": "2026-12-18T07:10:22Z",
+  "ended_utc": "2026-12-18T07:12:27Z",
+  "python": "3.13.18",
+  "packages": {
+    "anthropic": "2.21.0",
+    "mcp": "2.3.0",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "pandas": "3.1.2",
+    "pgvector": "0.5.1",
+    "psycopg": "3.3.10",
+    "psycopg-binary": "3.3.10",
+    "pydantic": "2.14.4",
+    "pypdfium2": "5.15.2",
+    "tokenizers": "0.23.3"
+  },
+  "machine": {
+    "system": "Darwin",
+    "release": "27.2.0",
+    "machine": "arm64",
+    "cpus": 10
+  },
+  "budget_usd": 14.531286,
+  "ledger_total_start": 0.46871310000000005,
+  "budget_stopped": false
+}
