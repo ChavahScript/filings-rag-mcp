@@ -165,7 +165,7 @@ def request_bytes(params: dict) -> int:
 
 def batch_bound(params: dict) -> float:
     """The bound of a grade at the batch price, as T11.3 writes it (SPEC 15)."""
-    return request_bound_usd(GRADER_MODEL, request_bytes(params), 8192, batch=True)
+    return request_bound_usd(GRADER_MODEL, request_bytes(params), 4096, batch=True)
 
 
 def grade_message(
@@ -280,7 +280,7 @@ def test_t11_1_grade_schema_is_the_block_of_spec_11_1():
 def test_t11_1_grader_request():
     assert grader_request("G") == {
         "model": "claude-opus-5-5",
-        "max_tokens": 8192,
+        "max_tokens": 4096,  # set from the development runs (SPEC 11.1)
         "thinking": {"type": "adaptive"},
         "output_config": {
             "effort": "high",
@@ -419,7 +419,8 @@ def test_t11_3_grading_through_the_fake_batch_client(tmp_path, monkeypatch):
             assert request["params"] == grader_request(prompts[q])
 
     # Before each create: a reservation for each request, #1 in a first batch and #2 in the
-    # retry batch, of exactly the bound at the batch price (tolerance 1e-12), 0.082984.
+    # retry batch, of exactly the bound at the batch price (tolerance 1e-12), 0.042024:
+    # (432 + 100) x $2 + 4,096 x $10 per million.
     for event, attempt in ((first, 1), (retry, 2), (group2, 1)):
         snapshot = event[3]
         for custom_id in event[2]:
@@ -427,7 +428,7 @@ def test_t11_3_grading_through_the_fake_batch_client(tmp_path, monkeypatch):
             assert len(reserved) == 1, (custom_id, attempt)
             params = requests[keys[by_id[custom_id]]]
             assert abs(reserved[0]["usd"] - batch_bound(params)) <= 1e-12, custom_id
-            assert abs(reserved[0]["usd"] - 0.082984) <= 1e-12, custom_id
+            assert abs(reserved[0]["usd"] - 0.042024) <= 1e-12, custom_id
 
     # Each attempt is reserved once and settled once from its result: at 0.003 for every
     # succeeded result, f's first included (SPEC 12.6), and at 0 for errored and expired.
@@ -560,11 +561,15 @@ def four_requests() -> dict:
 
 
 def g_bound() -> float:
-    """b of T11.10 and T11.12: grader_request("G") is 417 bytes, its bound 0.082954."""
+    """b of T11.10 and T11.12: grader_request("G") is 417 bytes, its bound 0.041994.
+
+    (417 + 100) x $2 + 4,096 x $10 per million, at the batch price (SPEC 15).
+    """
     params = grader_request("G")
     assert request_bytes(params) == 417
+    assert params["max_tokens"] == 4096  # T11.1
     bound = batch_bound(params)
-    assert abs(bound - 0.082954) <= 1e-12
+    assert abs(bound - 0.041994) <= 1e-12
     return bound
 
 
@@ -572,7 +577,7 @@ def test_t11_10_a_batch_waits_for_the_one_in_flight(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     ledger = tmp_path / "spend.jsonl"
     limit = 1.5 * (2 * g_bound())
-    assert abs(limit - 0.248862) <= 1e-12
+    assert abs(limit - 0.125982) <= 1e-12
     events: list = []
     client = fake_batch_client(events, ledger)
     budget = Budget(limit_usd=limit, ledger=ledger, now=fixed_now())
@@ -929,7 +934,7 @@ def assert_graded_row(row: dict, key: tuple[str, str, str]) -> None:
 
 
 def grader_params(question: str, answer: str, justification: str, visible: str) -> dict:
-    """SPEC 11.1: the params of a grade, with [grader].max_tokens 8192."""
+    """SPEC 11.1: the params of a grade, with [grader].max_tokens 4096, grader_request's default."""
     return grader_request(render_grader_prompt(question, answer, justification, visible))
 
 
