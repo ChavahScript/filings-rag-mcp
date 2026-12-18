@@ -1206,13 +1206,16 @@ NOT_GRADED_SUBSETS = (
 
 
 def other_comparisons(b: str, subsets: tuple) -> list[dict]:
-    """The twelve entries, with b the run that stands for haiku-1, and the five entries
-    without a subset null (T17.6)."""
+    """The thirteen entries, in SPEC 13's order, with b the run that stands for haiku-1, and
+    the six entries without a subset null (T17.6). The fifth, nemotron-off-2 against
+    nemotron-off, comes right after haiku-2's, with null figures when nemotron-off-2 is not
+    made, as in T17.6's fixture (SPEC 17)."""
     return [
         comparison("single", "nemotron-on", b),
         comparison("single", "sonnet", b),
         comparison("single", "nemotron-on", "nemotron-off"),
         comparison("single", "haiku-2", b),
+        comparison("single", "nemotron-off-2", "nemotron-off"),
         comparison("shared", "nemotron-off", "haiku"),
         *(comparison("single", "nemotron-off", b, *subset) for subset in subsets),
     ]
@@ -1399,11 +1402,13 @@ def expected_t17_7() -> dict:
         "provisional": False,
         "verdict_text": VERDICT_TEXT_T17_7,
     }
+    # The fourth entry and the sixth; the fifth, nemotron-off-2 against nemotron-off, keeps
+    # T17.6's null figures, since T17.7's fixture has no nemotron-off-2 either.
     others = expected["other_comparisons"]
     others[3] = comparison(
         "single", "haiku-2", "haiku-1-repeat", None, 2.0, (-2.0, 6.666666666666667), flips=11
     )
-    others[4] = comparison(
+    others[5] = comparison(
         "shared",
         "nemotron-off",
         "haiku",
@@ -1575,8 +1580,9 @@ def test_t17_6_verdict_text(t17_6):
 
 
 def test_t17_6_other_comparisons(t17_6):
-    """T17.6 and its copies (SPEC 13, 17): the twelve other comparisons, in order; null
-    figures for a run not made, and the bootstrap of each subset."""
+    """T17.6 and its copies (SPEC 13, 17): the thirteen other comparisons, in order; null
+    figures for a run not made, nemotron-off-2 against nemotron-off fifth among them, and the
+    bootstrap of each subset."""
     summary = summary_of(t17_6)
     assert_values(
         summary.get("other_comparisons"),
@@ -1693,8 +1699,9 @@ def test_t17_7_verdict_text(t17_7):
 
 
 def test_t17_7_other_comparisons(t17_7):
-    """T17.7 (SPEC 13, 17): the other comparisons, with haiku-2 against the repeat and its
-    flips, and the shared runs."""
+    """T17.7 (SPEC 13, 17): the thirteen other comparisons, with haiku-2 against the repeat
+    and its flips fourth, nemotron-off-2 against nemotron-off fifth with null figures, and the
+    shared runs sixth."""
     assert_values(
         summary_of(t17_7).get("other_comparisons"),
         t17_7.expected["other_comparisons"],
