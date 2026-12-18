@@ -57,6 +57,7 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
 - **uv.** It is `~/.local/bin/uv` on the host, and a non-interactive `ssh` shell does not have `~/.local/bin` on `PATH`. Run `export PATH="$HOME/.local/bin:$PATH"` in the host shell before any command that needs uv, `hostrun` included, which calls `uv pip freeze` by name (SPEC 16). The session scripts do this themselves.
 - **A session** (PLAN M5, "A GPU session"):
   - Whoever starts the host does step 0 of PLAN M5 there, outside this repository. Run nothing on the host until its `data/runs/clock-q-<YYYYMMDDTHHMMZ>.txt` is there: that file marks step 0 done.
+  - Before `start.sh`, move what earlier sessions left in the host's `data/runs/` into `data/runs/old-<YYYYMMDDTHHMMZ>/` there (PLAN M5).
   - Run the host steps only from the committed `scripts/host/start.sh` and `scripts/host/stop.sh` (SPEC 16), started detached as SPEC 16 says. Never write a script for the host under `data/`, and never run one from there.
   - The host is stopped at its hard stop, the launch plus the session's limit, whatever is running. Your stop line is 12 minutes before it (SPEC 15).
   - When you have finished with the host, for any reason, copy back what you can, then create `data/runs/host-done.txt` on the Mac, holding the UTC time. That releases the host.
