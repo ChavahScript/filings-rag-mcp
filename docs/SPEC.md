@@ -1756,7 +1756,7 @@ The source URL of each is its PDF's GitHub URL at the pinned commit (section 8).
 **How they are written.** Separately from the code, from those 6 PDFs and this section only, without reading the 150 FinanceBench questions, so that no development question paraphrases a test question. Each item has:
 
 - `dev_id` (`dev-01` … `dev-30`), `doc_id`, `question`, `answer`;
-- `evidence`, a list of {`page` (counted from 1, as the parser counts them; never shifted), `quote` (verbatim from the page)};
+- `evidence`, a list of {`page` (counted from 1, as the parser counts them; never shifted), `quote` (verbatim from the page up to line breaks and spacing, which the check below ignores: a quote may join two lines of the page with a space)};
 - `question_type`, and `answer_kind` (`number` or `words`).
 
 An item lists the pages that it needs, each once. A fact that the document prints again on another page does not add that page: page recall and citation correctness count only the pages listed (section 12.2, known limitation).
