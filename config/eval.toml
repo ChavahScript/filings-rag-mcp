@@ -115,7 +115,7 @@ max_tokens = 16384
 [grader]
 model = "claude-opus-5-5"
 effort = "high"
-max_tokens = 8192  # until the amendment of section 11.1
+max_tokens = 4096  # section 11.1, set from the development runs
 batch_size = 100
 poll_seconds = 60
 

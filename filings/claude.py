@@ -57,7 +57,7 @@ def answer_request(model: str, effort: str, prompt: str, max_tokens: int = 16384
     }
 
 
-def grader_request(grader_prompt: str, max_tokens: int = 8192) -> dict:
+def grader_request(grader_prompt: str, max_tokens: int = 4096) -> dict:
     """The `params` of a grade, which a live grade also sends (SPEC 11.1)."""
     return {
         "model": GRADER_MODEL,
