@@ -1167,7 +1167,10 @@ The development runs (section 21) are the only runs before the freeze.
    - repeat the evidence check on the clean text (expected: 188 of 189 found, as in DATA.md);
    - record the counts.
 2. **Development set** (section 21).
-3. **Development runs.** All engines on the development set; Nemotron in a first GPU session of at most 45 minutes. These check the answer reading, citations, times and costs.
+3. **Development runs**, in two passes (PLAN M5). They check the answer reading, citations, times and costs.
+   - **The first pass:** all engines on the development set, `haiku-1` and `sonnet` on the Mac and `nemotron-off` and `nemotron-on` in a first GPU session of at most 45 minutes; then one grading of every `answered` row of the four runs. What it measures leads to the amendments made before the freeze.
+   - **The second pass**, after those amendments: `haiku-1` and `sonnet` again, with the same request keys, then the grading again of every `answered` row of the four runs (section 11.1). The Nemotron rows of the first pass stay, and are graded again.
+   - **Nemotron again** only if an amendment changes the prompts (retrieval or `prompts/answer.txt`), the Nemotron request (section 10.1) or the reading of the answers (sections 10.1 and 10.3). Both modes then run again, in another GPU session of at most 45 minutes, before the grading of the second pass.
 4. **Freeze commit** (section 14).
 5. **Retrieval** of the 150 questions in both settings, which writes the prompts.
 6. **Claude, on the Mac:** `single/haiku-1`, `single/sonnet`, `single/haiku-2`, then `shared/haiku`.
