@@ -54,6 +54,7 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
 - **Access.** Reached only as `ssh gpu`. Never start, stop, reboot or reconfigure it (firewall, SSH, idle timer, drivers, GPU clocks or power limit), and run no cloud-provider command.
 - **GPU clocks.** Stock, never locked or reset. Record them before and after each session (SPEC 10.1); if a lock is found, stop and report it.
 - **Where to work.** In `~/work/filings-rag-mcp`, copied with rsync. The Mac repository is the source of truth; commit on the Mac.
+- **uv.** It is `~/.local/bin/uv` on the host, and a non-interactive `ssh` shell does not have `~/.local/bin` on `PATH`. Run `export PATH="$HOME/.local/bin:$PATH"` in the host shell before any command that needs uv, `hostrun` included, which calls `uv pip freeze` by name (SPEC 16).
 - **Shared files.** `~/work/models/nemotron-nano-9b-v2-fp8` and `~/work/llm-envs/vllm-0.35.0` are only read: never modify or delete them. Check the free disk before writing anything large.
 - **The server.** vLLM listens on the host's `127.0.0.1:8000` only, and the client runs on the host (SPEC 10.1). No port forwarding.
 - **Timing.** Every timed run: `flock /tmp/gpu-timing.lock <command>`.

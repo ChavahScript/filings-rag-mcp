@@ -1364,6 +1364,8 @@ Commands, run from the repository root:
 | blind labels | `uv run python -m filings.blind packet`, later `score` |
 | EDGAR demo | `uv run --env-file .env python -m filings.edgar fetch` |
 
+**uv on the GPU host.** uv is `~/.local/bin/uv` there, and a non-interactive `ssh` shell does not have `~/.local/bin` on `PATH` (LOG, 2026-12-18, "Development runs, part b"). Every host command above therefore runs in a shell that has first run `export PATH="$HOME/.local/bin:$PATH"`. Then `uv run` is found, and so is the `uv` that `hostrun` calls by that name for `uv pip freeze`, at `--record-host`, `--verify-host` and every run (sections 14 and 16). No code looks for uv anywhere else.
+
 Files:
 
 | Path | Content | Committed |

@@ -278,11 +278,12 @@ The same 16 lines are in `pins/nemotron-nano-9b-v2-fp8.sha256`, in the format `s
 At the first GPU session (PLAN M5), before the server starts:
 
 ```sh
+export PATH="$HOME/.local/bin:$PATH"
 cd ~/work/models/nemotron-nano-9b-v2-fp8 && sha256sum -c ~/work/filings-rag-mcp/pins/nemotron-nano-9b-v2-fp8.sha256
 cd ~/work/filings-rag-mcp && uv run --no-project --python 3.13 python -m filings.hostrun --record-host
 ```
 
-The first command must report 16 files OK. The second checks the same files and records the SHA-256 of the vLLM environment's `uv pip freeze` output in `data/host/host-record.json` (SPEC 14). If anything differs, nothing runs. The freeze pins the pins file and that record in `config/freeze.json`. From then on, every GPU session starts with `uv run --no-project --python 3.13 python -m filings.hostrun --verify-host`, which checks the model files and the vLLM environment against it.
+The first line puts uv on `PATH`: it is `~/.local/bin/uv`, which a non-interactive `ssh` shell does not have there, and `hostrun` calls it by name for `uv pip freeze` (SPEC 16, "uv on the GPU host"). Without it, the first `--record-host` of M5 stopped with `FileNotFoundError` for `uv` (LOG, 2026-12-18, "Development runs, part b"). The second command must report 16 files OK. The third checks the same files and records the SHA-256 of the vLLM environment's `uv pip freeze` output in `data/host/host-record.json` (SPEC 14). If anything differs, nothing runs. The freeze pins the pins file and that record in `config/freeze.json`. From then on, every GPU session starts with `uv run --no-project --python 3.13 python -m filings.hostrun --verify-host`, with uv on `PATH` in the same way. It checks the model files and the vLLM environment against the freeze.
 
 ## PostgreSQL image (SPEC 2)
 

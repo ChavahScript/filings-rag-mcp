@@ -55,7 +55,7 @@ The guard is never lifted, whatever the marks of a test or the `-m` of a run. `t
 Run:
 
 - on the Mac and in CI: `uv run pytest -q` (everything but `gpu`);
-- the GPU tests, on the host with the server up: `cd ~/work/filings-rag-mcp && flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 --with pytest==9.2.0 python -m pytest -q -m gpu tests/test_gpu.py`. pytest still reads `pyproject.toml` from the repository root. `tests/test_gpu.py` imports only the standard library, pytest and `filings.hostrun`, like `hostrun` itself (SPEC 10.1).
+- the GPU tests, on the host with the server up: `cd ~/work/filings-rag-mcp && export PATH="$HOME/.local/bin:$PATH" && flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 --with pytest==9.2.0 python -m pytest -q -m gpu tests/test_gpu.py`. uv is `~/.local/bin/uv` on the host, which a non-interactive `ssh` shell does not have on `PATH` (SPEC 16). pytest still reads `pyproject.toml` from the repository root. `tests/test_gpu.py` imports only the standard library, pytest and `filings.hostrun`, like `hostrun` itself (SPEC 10.1).
 
 ## 1. Pins and data (SPEC 1, 3.1)
 
