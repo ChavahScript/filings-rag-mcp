@@ -96,7 +96,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 ## M6. Freeze (SPEC 14)
 
-- **Before it:** main is pushed, with the owner's approval, and CI passes on that commit (SPEC 22), so that a failure on Linux, on CI's `ubuntu-24.04` runner with bash 5 (`.github/workflows/ci.yml`), is fixed before the paths are frozen. The tests of the session scripts (T16.4, T16.5) have so far run only under the Mac's bash 3.2, while the scripts themselves ran on the host at the scripts check (M5).
+- **Before it:** main is pushed, with the owner's approval, and CI passes on that commit (SPEC 22), so that a failure on Linux, on CI's `ubuntu-24.04` runner (`.github/workflows/ci.yml`), is fixed before the paths are frozen. The tests of the session scripts (T16.4, T16.5) have so far run only under the Mac's bash 3.2, while the scripts themselves ran on the host at the scripts check (M5).
 - `uv run python -m filings.freeze --write --host-record data/host/host-record.json` writes `config/freeze.json` (SPEC 14). One commit adds it and `docs/amendments.json` (an empty list). The LOG entry records its hash as the freeze commit.
 - From here on, a change to a frozen path needs an amendment (SPEC 14), and the gate checks it.
 
