@@ -33,7 +33,7 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
   - `ssh` and `rsync` to the host `gpu` only (section 4), with no tunnels and no port forwarding.
 
   Nothing else: no scanning, no tunnels, no port published except on 127.0.0.1.
-- **Downloads are untrusted.** They stay in `data/` or `models/`, and nothing is run from there. Python that reads them runs from the repository root.
+- **Downloads are untrusted.** They stay in `data/` or `models/`, and nothing is run from there: save no script under `data/`. Python that reads them runs from the repository root, as `python -I` (DATA). `-I` leaves the root off `sys.path`, so `import filings` fails unless the program puts the root there first: an inline `-c` program run from the root starts with `import sys; sys.path.insert(0, ".")`.
 - **Tests** reach nothing but the loopback address. A guard in `tests/conftest.py` fails them if they try, whatever their marks and the `-m` of the run (TESTING). No test calls the Anthropic API: the Claude client is tested with fakes, and EDGAR with fixtures.
 
 ## 3. Services on the Mac
