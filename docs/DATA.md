@@ -320,7 +320,7 @@ The URLs, sizes and SHA-256 go to `results/edgar-demo.json`. The documents stay 
 | 84 PDFs | Mac, `data/financebench/pdfs/` | 165,527,662 bytes |
 | 6 development PDFs | Mac, `data/dev/pdfs/` | 7,272,517 bytes (downloaded on 2026-12-17; LOG, "2026-12-17: Data prep (PLAN M3)") |
 | Embedding model | Mac, `models/bge-base-en-v1.5/` | 436,524,393 bytes for the six files (downloaded on 2026-12-17; LOG, "2026-12-17: Data prep (PLAN M3)") |
-| Database volume and image | Mac, Docker | [X] |
+| Database volume and image | Mac, Docker | the volume `filings-rag-pgdata` 365.9MB and the image `pgvector/pgvector:pg17` 711MB, as `docker system df -v` printed them on 2026-12-18; `docker image ls` printed the image's disk usage as 711MB and its content size as 171MB (LOG, "2026-12-18: The tenth fix pass") |
 | Nemotron FP8 | GPU host | 10,302,627,942 bytes (already there) |
 
 On 2026-12-15 the Mac had 56 GiB free (`df -h /System/Volumes/Data`).
