@@ -1823,7 +1823,7 @@ An item lists the pages that it needs, each once. A fact that the document print
 **How they are checked.** An independent second pass reads the PDF pages and the items, not the first pass's notes:
 
 - every quote's `alnum_stream` (section 3.3) must not be empty, since the empty string is in every page, and must be found within the `alnum_stream` of its page;
-- every answer is worked out again;
+- every answer is worked out again, from the pages, before the item's answer and evidence are read: the second pass first sees only each item's `dev_id`, `doc_id`, `question`, `question_type` and `answer_kind`, and writes down its own answer to every item, with the pages it used, before it reads any item's answer. It then judges whether the two answers agree. Numbers agree when they are equal at the precision that the question asks for, or else at that of the item's answer. Words agree when they state the same facts; detail that one answer has and the other lacks counts against it only if it contradicts the other. This is how the check of M4 ran (LOG, 2026-12-17, "Development set, checked");
 - the evidence pages alone must be enough to answer the question, and each of them must hold part of what is needed;
 - the question must have one correct answer in the document, and name what it needs (company, period, unit).
 
