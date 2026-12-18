@@ -1797,3 +1797,106 @@ In order:
 4. Add the sonnet answers of the first development pass
 5. Add the API spend ledger, with the two Claude runs of the first development pass
 6. Add the log of part a of the development runs (this entry)
+
+## 2026-12-18: Development runs, part b: the first GPU session (PLAN M5)
+
+The first GPU session ran PLAN M5's steps 1 to 5 on the GPU host: the host checks, the clocks, the server, `nemotron-off` and `nemotron-on` on the development set, and T10.13. Both runs were collected on the Mac. Nothing was graded: part c grades the whole first pass. `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `docs/`, `uv.lock` and `pyproject.toml` are as at c05e122.
+
+**Not run:** no Anthropic API call, no grading, no AWS command and no SEC call. From the Mac, the network carried only `ssh` and `rsync` to the host `gpu`; on the host, uv downloaded CPython 3.13.18 and pytest 9.2.0 (below). The host was started, stopped and given step 0 from outside this repository; nothing here touched its clocks, idle timer or set-up. Every timed command ran under `flock /tmp/gpu-timing.lock`. On the Mac, the only command of this repository that ran was `filings.collect`, once for each run.
+
+**How the host steps ran:** two shell scripts, made for this session in the git-ignored `data/runs/partb/` (`steps1-4.sh` and `step5.sh`), were copied to the host with the run files and started there detached (`setsid nohup`), each with its log in that folder. They are not downloads. Each prints a UTC time before and after each command; the times below are theirs, unless a file's own time is named.
+
+The numbers in brackets are those of the commit list below.
+
+### The start that was lost, 2026-12-17
+
+The host was launched at 2026-12-17T19:08:42Z, with its hard stop at 19:53:42Z, and booted at 19:08:48. Its step 0 file, `step0-20261217T1909Z.txt`, and `clock-q-20261217T1909Z.txt` came to the Mac's `data/runs/` with this session's files. Step 0's lines:
+
+- `-rgc`: before, `2026/12/17 19:09:07.660, 2040 MHz, 6251 MHz, 0x0000000000000001`; exit 0, "All done."; after, `2026/12/17 19:09:07.735, 405 MHz, 6251 MHz, 0x0000000000000001`.
+- `-rmc`: before, `19:09:07.765, 405 MHz, 6251 MHz, 0x0000000000000001`; exit 0, "All done."; after, `19:09:07.858`, the same values.
+- `-rac`: before, `19:09:07.888`, the same values; exit 0, "The requested functionality has been deprecated." then "All done."; after, `19:09:07.959`, the same values.
+- uv was not on `PATH`; `~/.local/bin/uv` was uv 0.13.12, and it found no Python 3.13. The home folder had 9.4G free. NVIDIA L4, driver 620.70.06, 0 of 23,034 MiB used, and no GPU process.
+
+The sign-in of the session that drives the Mac side expired at 19:11:57Z, right after its first command and before any `ssh` call. Nothing of this repository ran on the host, and nothing came back. The host was stopped at its hard stop, at 19:53:53Z.
+
+### Step 0 of this session
+
+From `data/runs/step0-20261218T0652Z.txt`:
+
+- **Launch** 2026-12-18T06:52:03Z; **hard stop** (launch + 45 min) 07:37:03Z; boot 06:52:09 (the host's clock is UTC).
+- **`-rgc`:** before, `2026/12/18 06:52:35.151, 2040 MHz, 6251 MHz, 0x0000000000000001`; exit 0, "All done."; after, `06:52:35.217, 420 MHz, 6251 MHz, 0x0000000000000001`.
+- **`-rmc`:** before, `06:52:35.244, 420 MHz, 6251 MHz, 0x0000000000000001`; exit 0, "All done."; after, `06:52:35.332, 405 MHz, 6251 MHz, 0x0000000000000001`.
+- **`-rac`:** before, `06:52:35.360`, and after, `06:52:35.422`, both `405 MHz, 6251 MHz, 0x0000000000000001`; exit 0, "The requested functionality has been deprecated." then "All done.". It was not refused.
+- **uv:** not on `PATH` in a non-interactive `ssh` shell; `~/.local/bin/uv` is uv 0.13.12. uv found no Python 3.13.
+- **The host:** 9.4G free in the home folder; NVIDIA L4, driver 620.70.06, 0 of 23,034 MiB used; no GPU process.
+- **`clock-q-20261218T0652Z.txt`** holds `nvidia-smi -q -d CLOCK` at 06:52:35. It reads "Requested functionality has been deprecated" for the graphics and memory clocks under both "Applications Clocks" and "Default Applications Clocks".
+
+### The session
+
+- **Copy to the host,** 06:53:04Z to 06:53:07Z: the 150 tracked files at 765f8df (`git ls-files -z | rsync -a -0 --files-from=-`), then `data/runs/dev/prompts.jsonl`, `packet.json` and the two scripts (`rsync -a -R`).
+- **Step 1, first try,** from 06:53:08Z. `sha256sum -c` of the pins file in the model folder: 16 OK, by 06:54:26Z (78 s). `hostrun --record-host` from 06:54:26Z: uv first fetched CPython 3.13.18 (34.0 MiB), then hostrun stopped at 06:54:34Z with `FileNotFoundError: [Errno 2] No such file or directory: 'uv'`, exit 1, and wrote nothing. It runs `uv pip freeze` for the vLLM environment by the name `uv`, which was not on `PATH`. From then on the scripts put the folder of `~/.local/bin/uv` first on `PATH`. No code changed.
+- **Step 1, second try,** from 06:55:33Z: 16 OK by 06:55:40Z; `hostrun --record-host` from 06:55:40Z to 06:55:47Z, exit 0. `data/host/host-record.json` (git-ignored, for the freeze of PLAN M6): `pins_sha256` `c1712e8e65e9ff681a817908892bd79eb1b53498c001491668b8054073ef1ecd`, the hash of the pins file in the run packet; `vllm_version` 0.35.0; `pip_freeze_sha256` `d818f8e6ab9644f4c32c43af4688938dcf95dee3bb36f24c7bdb3534b6c64287`.
+- **Step 2,** at 06:55:47Z: `hostrun --clocks data/runs/clocks-before.csv`, exit 0, "no application-clock setting" (The clocks, below).
+- **Step 3,** from 06:55:47Z: the server, with SPEC 10.1's command as `[vllm].serve` gives it, started detached (`setsid nohup <command> > data/runs/server.log 2>&1 < /dev/null &`, its PID in `data/runs/server.pid`). Its log says "init engine (profile, create kv cache, warmup model) took 100.32 s (compilation: 18.85 s)", then "Starting vLLM server" at 06:58:07, and "Application startup complete." was seen at 06:58:12Z: about 2 min 20 s from the start. Its lines on the KV cache:
+  - "Setting attention block size to 1344 tokens to ensure that attention page size is >= mamba page size."
+  - "Available KV cache memory: 8.95 GiB"
+  - "GPU KV cache size: 442,368 tokens, Maximum concurrency for 32,768 tokens per request: 13.50x"
+  - "Extended KV cache to 432 blocks (8.86 GiB)."
+- **Step 4,** with the stop line at the hard stop minus 12 minutes, `--stop-at 2026-12-18T07:25:03Z`, for both runs:
+  - `nemotron-off` from 06:58:12Z to 06:59:12Z, exit 0; its preflight: "30 prompts fit, the longest 5645 tokens";
+  - `nemotron-on` from 06:59:12Z to 07:01:54Z, exit 0; the longest prompt 5643 tokens;
+  - `data/host/` and `data/runs/` were copied to the Mac at 07:02:07Z to 07:02:09Z, before T10.13.
+- **Step 5:**
+  - T10.13 from 07:02:10Z to 07:03:30Z: `flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 --with pytest==9.2.0 python -m pytest -q -m gpu tests/test_gpu.py` gave "3 passed in 79.60s", exit 0. uv installed pytest 9.2.0 and its dependencies, 5 packages, for it.
+  - The server was stopped at 07:03:30Z with `kill -TERM` to its process group, which had ended by 07:03:34Z. vLLM's own shutdown force-killed its engine process (its log, 07:03:30). At 07:03:34Z, `nvidia-smi --query-compute-apps` listed no process.
+  - `hostrun --clocks data/runs/clocks-after.csv` at 07:03:34Z, exit 0, "no application-clock setting".
+- **The end:** a check that no process of the session was left on the host, and the last copy of `data/host/` and `data/runs/` to the Mac, from 07:03:39Z to 07:03:52Z; then `data/runs/host-done.txt`, at 07:03:58Z, released the host. The hard stop was not reached: the session ended 33 minutes before it, and the runs ended 23 minutes before their stop line.
+
+### The clocks
+
+- **Before** (`2026/12/18 06:55:47.602`): `clocks.current.sm` 210 MHz and `clocks.max.sm` 2040 MHz; the four application-clock fields `[Requested functionality has been deprecated]`; `clocks_event_reasons.active` `0x0000000000000001`; `clocks_event_reasons.applications_clocks_setting` `Not Active`.
+- **After** (`2026/12/18 07:03:34.632`): 315 MHz and 2040 MHz; the same four fields; `0x0000000000000001`; `Not Active`.
+- **While busy** (`gpu_samples` of each collected meta): `nemotron-off` has 58 busy lines and 1 idle, with SM clocks of 990 to 1,710 MHz, utilization 100% and 71.6 W on average, and at most 20,148 MiB; `nemotron-on` has 158 busy lines and 4 idle, with 870 to 2,025 MHz, 99.5% and 71.7 W, and at most 20,150 MiB. Every busy line has the reasons `0x0000000000000004`, the software power cap.
+
+### Collected and measured
+
+- `caffeinate -i uv run --offline python -m filings.collect --setting dev --run nemotron-off`, then with `--run nemotron-on`: exit 0 each, "30 rows (answered 30)" [1, 2]. So the packet, the prompts and every row's prompt hash agree with `results/packets/dev.json`, `prompts.jsonl` and the two Claude runs (collect's checks).
+- A script read the answer rows and metas, as in part a; TTFA and total are by nearest rank over the 30 rows.
+- **`nemotron-off`**, from 06:58:13Z to 06:59:12Z by its meta; `wall_seconds` 58.4; `stopped_at_line` false:
+  - 30 `answered`, each in 1 attempt, all with `finish_reason` `stop`; no `error`, `not_run` or `no_answer`, and no flag; `model` `nemotron-fp8` in 30 of 30;
+  - input tokens: mean 4,899.6, max 5,645; output tokens: mean 114.1, max 325;
+  - TTFA p50 1.36 s and p90 5.85 s; total p50 12.45 s, p90 21.99 s and max 28.06 s;
+  - 2 declined, `dev-02` and `dev-07`; `final_answer` is null for 5, `dev-03`, `dev-08`, `dev-12`, `dev-23` and `dev-27`;
+  - no bad citation; of the 28 answers not declined, 17 cite a passage, and 14 a passage on a gold page.
+- **`nemotron-on`**, from 06:59:12Z to 07:01:54Z by its meta; `wall_seconds` 161.3; `stopped_at_line` false:
+  - 30 `answered`, each in 1 attempt, all `stop`; no `error`, `not_run` or `no_answer`, and no flag; `model` `nemotron-fp8` in 30 of 30;
+  - input tokens: mean 4,897.6, max 5,643; output tokens, reasoning included: mean 554.7, max 952;
+  - TTFA p50 34.29 s and p90 55.88 s; total p50 36.94 s, p90 56.36 s and max 69.03 s;
+  - 3 declined, `dev-02`, `dev-07` and `dev-13`, the three that both Claude runs declined; `final_answer` is null for 2, `dev-08` and `dev-24`;
+  - no bad citation; of the 27 answers not declined, 19 cite a passage, and 17 a passage on a gold page.
+
+### CHECKs settled
+
+- **The maximum concurrency at 32,768 tokens (SPEC 10.1):** 13.50x, at least 8, and T10.13 passed. The server committed 432 blocks, not the 424 of the 2026-12-14 log; by SPEC 10.1's accounting, 432 / 32 = 13.5.
+- **The stream forms (SPEC 10.1), against the server:** T10.13 passed. `/tokenize` answered in the form of SPEC 10.1 for all 4 requests; each stream had content chunks, then one usage chunk with empty `choices`, then `data: [DONE]`; both modes parsed, and reasoning on held `</think>`. The CHECK's other half, against vLLM's source, is left open (below).
+- **The clock fields (SPEC 10.1):** the header of both clock files is T10.19's H exactly, the clock values end in ` MHz`, and the names are `clocks_event_reasons.*`. The application-clock values are new (below).
+- **`gpu.csv` (SPEC 10.1):** its header is that of T16.2's fixture exactly, `timestamp, utilization.gpu [%], memory.used [MiB], power.draw [W], clocks.current.sm [MHz], clocks_event_reasons.active`, with the values in ` %`, ` MiB`, ` W` and ` MHz`.
+
+### Left open
+
+1. **uv on the host** is not on `PATH` in a non-interactive `ssh` shell, while DATA's and TESTING's host commands, and hostrun's `uv pip freeze`, call it by name. This session put `~/.local/bin` first on `PATH`. An amendment can say so, or the host's owner can set its `PATH`.
+2. **Application clocks:** driver 620.70.06 reports them as deprecated, in the clock files, in `nvidia-smi -q` and in the answer to `-rac`. SPEC 10.1's secondary check therefore compares equal strings, and cannot see an `-ac` setting by the clock values; only `clocks_event_reasons.applications_clocks_setting` is left. SPEC 10.1 and T10.19's line need an amendment.
+3. **`server_lines` (SPEC 16)** keeps every line with "KV cache", and vLLM's periodic lines "… GPU KV cache usage: …" have it too. So a run's meta holds those of the runs before it: `nemotron-on`'s has 6 such lines from `nemotron-off`, besides the 6 start-up lines.
+4. **Kernels compiled during a run:** from 06:59:12 to 06:59:14, at the start of `nemotron-on`, vLLM logged three Triton kernels compiled during inference (`_topp_sb_stats_kernel`, `_topp_sb_step_kernel` and `_topp_sb_mask_kernel`), for top-p sampling, which no request had used before. The first requests of `nemotron-on` carry that time. The log also says that FlashInfer is disabled, so sampling falls back, and that the default Mamba SSU config is used.
+5. **The power cap:** every busy sample of both runs shows the software power cap, at about 72 W on average. This is with the clocks reset as step 0 gives it.
+6. **The vLLM source half of the stream CHECK** (`protocol.py`, `serving.py` and `stream_processor.py` of the installed vLLM 0.35.0) was not read in this session.
+7. **The answers' form:** Nemotron left out the final-answer line in 5 answers without reasoning and 2 with it, and cited no passage in 11 and 8 of the answers it did not decline. Neither happened in the Claude runs. Part c's grading tells how these answers score.
+8. **Tokens against the planning assumptions:** Nemotron's prompts are 4,899.6 tokens on average (max 5,645), near the 5,000 or so of SPEC 10.1. Its output tokens average 114.1 (max 325) without reasoning and 554.7 (max 952) with it, far below `max_tokens` 2,048 and 16,384. They go into the amendment after M5, with the figures of parts a and c.
+
+### Commits
+
+In order:
+
+1. Add the nemotron-off answers of the first development pass
+2. Add the nemotron-on answers of the first development pass
+3. Add the log of part b of the development runs (this entry)
