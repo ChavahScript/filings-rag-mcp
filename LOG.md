@@ -2194,3 +2194,72 @@ In order:
 21. Date the expected values that the ninth fix pass, part b, added or changed (TESTING)
 22. Give T11.10's bound at the grader's max_tokens of 4,096
 23. Add the log of the ninth fix pass, part b (this entry)
+
+## 2026-12-18: Code brought to the ninth fix pass (PLAN M2c)
+
+The ninth fix pass changed what the code must do in four places: the summary's check of `grader-repeat.jsonl` (its point 4), and, in its part b, the grader's `max_tokens` (point 3), the server lines of a run's meta (point 9) and two scripts for the GPU host (point 15). M1e brought the tests to them (c0f37e3..ff590e2), and at ff590e2 `pytest -m "not db and not gpu"` gave 26 failed, 791 passed and 19 deselected. This stage brings the code, the configuration and the scripts to those points, as the two entries' "What the code can be brought to (M2c)" list them, and the 26 pass. No test, document or prompt changed.
+
+**Not run:** no network, API, GPU, ssh or SEC call, and no model. Every command ran offline (`uv run --offline`). The container `filings-rag-pg` was started with `scripts/db.sh start` for one run of the whole suite, and stopped with `scripts/db.sh stop` after it. Nothing was written outside the repository: pytest ran with `TMPDIR` under `.pytest_cache/`, ruff with no cache, and long output went to `data/logs/`. The scripts ran only on the tests' temporary hosts, under T16.4's stubs.
+
+The numbers in brackets are those of the commit list below.
+
+### The changes
+
+1. **The grader's `max_tokens`** (SPEC 11.1, 23.1, 23.3). `config/eval.toml` has `[grader].max_tokens = 4096`, with SPEC 23.3's comment, and `grader_request` in `filings/claude.py` defaults to 4096. T14.4, T11.1, T11.3, both tests of T11.10, T11.12, T11.13 and T11.14 pass. [1]
+2. **`server_lines`** (SPEC 16, 23.1). `_server_lines` in `filings/hostrun.py` cuts the log at the first line that contains `Application startup complete.` (the constant `STARTUP_COMPLETE`), or keeps all of it if none does, then keeps the lines with `KV cache` or `Maximum concurrency`. T14.10's four-line case passes, and its other cases still do. [2]
+3. **A key twice in `grader-repeat.jsonl`** (SPEC 17, step 4). `filings.summary.grader_checks` first goes over all the file's rows and raises `ValueError` at the first whose key an earlier row has: `results/grades/grader-repeat.jsonl: more than one row for <setting>/<run>/<id>`, in the words of step 1's message for `grader.jsonl`. The check for first grades follows, unchanged. T17.8's new fault and its fourth case of order pass. [3]
+4. **`scripts/host/start.sh`** (SPEC 16, T16.4), mode 755 like the other scripts. [4]
+   - First `export PATH="$HOME/.local/bin:$PATH"`, then `cd "$HOME/work/filings-rag-mcp" || exit`, each a command of its own.
+   - The arguments, before any step (2): the stop line must have SPEC's form, and `date -u -d` must read it; each run must be `single`, `shared` or `dev`, a slash, and a name with a table `[runs.<name>]` in `config/eval.toml`, or the `-repeat` of one (below).
+   - Step 1: with `config/freeze.json`, `hostrun --verify-host` (11). Without it, `sha256sum -c` of the pins file, in a subshell that changes to the model folder, which must exit 0 with 16 lines that end `: OK` (10), then `hostrun --record-host` (11). Step 2: `hostrun --clocks data/runs/clocks-before.csv` (12).
+   - Step 3: 13 if the stop line is less than 300 seconds away. The server's command is the array `SERVE`, `[vllm].serve` with `$HOME` for each `~`. `setsid nohup "${SERVE[@]}" > data/runs/server.log 2>&1 < /dev/null &` is a command of its own, and `echo $! > data/runs/server.pid` the next. Then `server.log` is read every 5 seconds until it has `Application startup complete.`, and the script gives up with 14 on `Traceback`, on the server's process ended (`kill -0`), or on the stop line less than 60 seconds away. The concurrency is matched with bash's `=~` and SPEC's pattern. Its number is digits, a point and digits, so it is at least 8 exactly when its whole part is, and no floating-point comparison is needed (15 if no line has one). On 14 and 15, `stop_server`, the same function as in `stop.sh`, stops the server's process group before the exit.
+   - Step 4: the runs in order, each through `flock /tmp/gpu-timing.lock uv run --no-project --python 3.13 python -m filings.hostrun --setting … --run … --stop-at …`. A run is not started once the time is at or past the stop line, and the log says so. Any status but 0 stops the script with 16, the server left up. After `single/nemotron-off`, `grep -c -F` counts the lines of its `rows.jsonl` with `"status": "error"` or `"status": "not_run"`; above 5, `single/nemotron-off-repeat` is put next and `single/nemotron-off-2` taken out of the runs left.
+5. **`scripts/host/stop.sh`** (SPEC 16, T16.5), mode 755. [5]
+   - The same first two commands. At most one argument, a deadline in the stop line's form that `date` reads, else 2.
+   - T10.13 with TESTING's command, as `timeout --kill-after=15 <s> flock /tmp/gpu-timing.lock uv run … tests/test_gpu.py`, only with a deadline more than 60 seconds away and `server.pid` naming a live process; else the log says why not.
+   - Then, if `server.pid` names a live process: `kill -TERM -- -<pid>`, up to 90 checks a second apart for its group to end, then `kill -KILL -- -<pid>` and up to 30 more. Then `nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,noheader`, up to 60 times a second apart, until it prints nothing, and `hostrun --clocks data/runs/clocks-after.csv`. It exits 0, with every status in its log.
+6. **Both scripts.** Every line that says a step starts or ends, and every command's exit status, comes after `date -u +%Y-%m-%dT%H:%M:%SZ`. `date` is called only in SPEC's three forms, every command but the server by name, and this repository's code only through `uv run --no-project --python 3.13 python -m filings.hostrun …`, beside T10.13's command. Each wait with a length is bounded by its number of checks, with `sleep 1` between them. Nothing of bash 4 or later is used: no associative arrays, `mapfile`, `${var,,}` or `wait -n`, and only indexed arrays, which bash 3.2 has.
+
+### What the tests ask that SPEC does not say
+
+Nothing. Each check of T16.4 and T16.5 is in SPEC 16, and no test stopped the work.
+
+### Choices where SPEC is silent
+
+No test reaches these. Each is written as the scripts do it, for SPEC to confirm or change.
+
+- **The runs that `start.sh` accepts.** SPEC 16 says "a run of `config/eval.toml`". The script also accepts the `<run>-repeat` of one, as `run_config` does (SPEC 23.1), since a run that fails only at its grading is repeated later (PLAN M9), maybe in a session of its own. It accepts a Claude run too, as SPEC words it; `hostrun` then refuses it, and the script stops at step 4 with 16, after the server has started.
+- **A failed `cd`** exits with `cd`'s status, 1. SPEC gives no status for it.
+- **`server.log` emptied first.** `start.sh` runs `: > data/runs/server.log` just before the server's line, so that no line of an earlier server can be read in the moment before the server's own redirection empties the file.
+- **The repeat's edges.** A `rows.jsonl` missing after `single/nemotron-off` exits 0 counts as no line, and the log says so. A `single/nemotron-off-repeat` already among the runs left runs once, next.
+- **A damaged `server.pid`.** `stop.sh` reads its first line, and acts on it only if it is a whole number above 1, so that `kill -- -0` or `kill -- -1` can never reach the script's own group or every process of the user.
+- **"Prints nothing"** is read on nvidia-smi's standard output. Its standard error goes to the log, and its exit status is logged.
+- **The start-up wait has no count.** SPEC gives it no length: it ends on the log, on the server's process or on the stop line. With a clock that does not move, as under the stubs, only the first two can end it.
+
+### Left open
+
+- **A `server.pid` left on the host by an earlier session.** `start.sh` writes `server.pid` only at step 3. Part b of M5 left `data/runs/server.pid` on the host, and its copy on the Mac, with a PID from before the host was stopped. If M8's `start.sh` stops at step 1 or 2 while that file is still there, `stop.sh` reads it. Were that number a live process of the same user by then, `stop.sh` would run T10.13 against no server (with a deadline) and send `TERM`, then `KILL`, to the process group of that number. SPEC does not say whether `data/runs/` on the host is emptied before a session.
+- **The development packet.** `results/packets/dev.json` pins `config/eval.toml` and `filings/hostrun.py` at their hashes of c05e122. Both changed here, so `hostrun --setting dev` would now stop with `PacketError` on that packet, and a Nemotron run of the development set needs its packet written again, as an amendment that calls for one (SPEC 15) would anyway. `collect` and the Claude runs do not check those hashes.
+- As the ninth fix pass, part b, says, the scripts meet the host's bash 5, GNU `date`, util-linux `setsid` and `flock`, and coreutils `timeout` and `nohup` only at M8.
+
+### Checks
+
+- Before this stage, `pytest -q -p no:cacheprovider -m "not db and not gpu"`, with `TMPDIR` under `.pytest_cache/`: 26 failed, 791 passed and 19 deselected, the 26 being those named above. After it: 817 passed and 19 deselected.
+- With the database up (`scripts/db.sh start`), `pytest -q -p no:cacheprovider`, which deselects `gpu` by default: 833 passed and 3 deselected. `scripts/db.sh stop` then left `filings-rag-pg` exited.
+- `tests/test_host_scripts.py` alone: 18 passed, T16.4's two checks of its own stubs included.
+- Eight bad argument lists, run by hand on one of T16.4's temporary hosts (for `start.sh`: no run, a run without a slash, an unknown setting, an unknown run, a name that cannot be a run's; for `stop.sh`: two arguments, `soon`, and hour 25): each exits 2, and no stub but `date` is called.
+- `bash -n` under `/bin/bash` 3.2.57, and `shellcheck`, on both scripts: nothing found.
+- `ruff check --no-cache .`: "All checks passed!". `ruff format --check --no-cache .`: "85 files already formatted".
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 143 files read. No question text, no 6-word run of a question or of an answer, and no whole answer.
+- No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this stage has a co-author line (H1, H2).
+
+### Commits
+
+In order:
+
+1. Set the grader's max_tokens to 4096, in config/eval.toml and as grader_request's default (SPEC 11.1, 23.1)
+2. Keep only the server's start-up lines in a run's server_lines (SPEC 16)
+3. Raise for a key twice in grader-repeat.jsonl before the check for first grades (SPEC 17)
+4. Add scripts/host/start.sh, steps 1 to 4 of a GPU session (SPEC 16, T16.4)
+5. Add scripts/host/stop.sh, step 5 of a GPU session (SPEC 16, T16.5)
+6. Add the log of M2c (this entry)
