@@ -1,4 +1,4 @@
-"""TESTING 17, T17.6 to T17.8: results/summary.json, written by `filings.summary.main`
+"""TESTING 17, T17.6 to T17.9: results/summary.json, written by `filings.summary.main`
 (SPEC 11, 12, 13, 15, 16, 17, 18, 23.1).
 
 Each test runs `filings.summary.main([])` end to end, from a temporary git repository made
@@ -9,8 +9,9 @@ config/freeze.json pins 150 questions. The results files are then written outsid
 frozen paths and not committed, so that HEAD is F. Every question, answer, grade and figure
 in them is made up for the test, by the rules of TESTING 17, in the formats of SPEC 1 and 16.
 
-T17.6, its two copies and T17.7 are each built and run once, and their checks are split
-into groups, so that a wrong value fails its own group only. The expected values are those
+T17.6, its two copies, T17.7 and the three copies of T17.9 are each built and run once,
+with the records that the logger `filings.summary` handles meanwhile kept, and their checks
+are split into groups, so that a wrong value fails its own group only. The expected values are those
 of TESTING 17, with its tolerances; the verdict texts are read from TESTING 17, where they
 are given.
 """
@@ -20,6 +21,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import logging
 import re
 import shutil
 import tomllib
@@ -732,26 +734,56 @@ def enter(mp: pytest.MonkeyPatch, repo: Path) -> None:
 
 @dataclass(frozen=True)
 class Ran:
-    """A repository of T17.6 or T17.7 after one run of filings.summary.main([])."""
+    """A repository of T17.6, T17.7 or T17.9 after one run of filings.summary.main([])."""
 
     repo: Path
     freeze_commit: str
     returned: object  # the value that main returned, or the exception that it raised
     summary: dict | None  # results/summary.json, if main wrote it
     expected: dict  # TESTING's values, all but meta
+    logged: tuple[tuple[str, int, str], ...]  # (logger, level, message) of each record
+
+
+class Kept(logging.Handler):
+    """Keeps every record that it handles."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.NOTSET)
+        self.records: list[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.records.append(record)
 
 
 def run_once(repo: Path, files: dict[str, list | dict], expected: dict) -> Ran:
     freeze_commit = make_repo(repo, files)
-    with pytest.MonkeyPatch.context() as mp:
-        enter(mp, repo)
-        try:
-            returned: object = filings.summary.main([])
-        except Exception as exc:  # reported by every test that reads the summary
-            returned = exc
+    logger = logging.getLogger("filings.summary")
+    kept, level = Kept(), logger.level
+    logger.addHandler(kept)
+    logger.setLevel(logging.DEBUG)  # whatever the logging configuration around the test
+    try:
+        with pytest.MonkeyPatch.context() as mp:
+            enter(mp, repo)
+            try:
+                returned: object = filings.summary.main([])
+            except Exception as exc:  # reported by every test that reads the summary
+                returned = exc
+    finally:
+        logger.removeHandler(kept)
+        logger.setLevel(level)
+    logged = tuple((r.name, r.levelno, r.getMessage()) for r in kept.records)
     written = repo / SUMMARY
     summary = json.loads(written.read_text(encoding="utf-8")) if written.exists() else None
-    return Ran(repo, freeze_commit, returned, summary, expected)
+    return Ran(repo, freeze_commit, returned, summary, expected, logged)
+
+
+def warnings_of(ran: Ran) -> list[str]:
+    """The messages of the WARNING records of the logger filings.summary, in order."""
+    return [
+        message
+        for name, level, message in ran.logged
+        if name == "filings.summary" and level == logging.WARNING
+    ]
 
 
 def summary_of(ran: Ran) -> dict:
@@ -1987,3 +2019,77 @@ def test_t17_8_order_statuses_then_keys_twice_then_first_grades(
         assert (rows[29]["run"], rows[29]["id"]) == ("nemotron-off", qid(3))  # item 35's
         assert rows[30] == rows[29]  # the copy
     check_message(fault_message(tmp_path, monkeypatch, files), expected)
+
+
+# --- T17.9: a GPU run's meta without wall_seconds ----------------------------------------------
+
+NEMOTRON_OFF_META = "results/answers/single/nemotron-off-meta.json"
+T17_9_VARIANTS = ("no-meta-file", "empty-object", "wall-seconds-null")
+T17_9_WARNING = f"{NEMOTRON_OFF_META} gives no wall_seconds: the GPU cost of the run is null"
+
+
+def t17_9_files(variant: str) -> dict[str, list | dict]:
+    """T17.6's files, with the meta of single/nemotron-off taken out, holding {}, or holding
+    {"wall_seconds": null}."""
+    files = t17_6_files()
+    assert files[NEMOTRON_OFF_META] == {"wall_seconds": 2700.0}
+    if variant == "no-meta-file":
+        del files[NEMOTRON_OFF_META]
+    elif variant == "empty-object":
+        files[NEMOTRON_OFF_META] = {}
+    else:
+        assert variant == "wall-seconds-null", variant
+        files[NEMOTRON_OFF_META] = {"wall_seconds": None}
+    return files
+
+
+def expected_t17_9() -> dict:
+    """The values of T17.6, but the cost of nemotron-off: list and batch null, its basis as in
+    T17.6 (SPEC 12.6, 17)."""
+    expected = expected_t17_6("fixture")
+    cost = run_entries(expected["runs"], ("single", "nemotron-off"))["cost_per_1000_usd"]
+    assert cost["basis"] == GPU_BASIS
+    cost |= {"list": None, "batch": None}
+    return expected
+
+
+@pytest.fixture(scope="module", params=T17_9_VARIANTS)
+def t17_9(request, tmp_path_factory) -> Ran:
+    """A copy of T17.6's fixture of T17.9 after one run of main."""
+    variant = request.param
+    return run_once(
+        tmp_path_factory.mktemp(f"t17_9_{variant}") / "repo",
+        t17_9_files(variant),
+        expected_t17_9(),
+    )
+
+
+def test_t17_9_returns_0_and_writes_the_values_of_t17_6(t17_9):
+    """T17.9 (SPEC 12.6, 17): main returns 0 and writes results/summary.json with the keys of
+    SPEC 17, meta as in T17.6, and every other value of T17.6 but the cost of nemotron-off,
+    which is null."""
+    check_returns_0_and_keys(t17_9, ("schema", "questions", "retrieval", "spend_usd"))
+    check_meta(t17_9)
+    check_runs_in_order(t17_9)
+    check_by_run(t17_9)
+    summary = summary_of(t17_9)
+    assert_values({k: v for k, v in summary.items() if k != "meta"}, t17_9.expected, "summary")
+
+
+def test_t17_9_a_null_gpu_cost(t17_9):
+    """T17.9 (SPEC 12.6, 17): cost_per_1000_usd of nemotron-off is {"list": null, "batch":
+    null, "basis": …}, its basis as in T17.6."""
+    assert_run(t17_9, ("single", "nemotron-off"), only=("cost_per_1000_usd",))
+
+
+def test_t17_9_logs_one_warning(t17_9):
+    """T17.9 (SPEC 12.6, 17): exactly one WARNING record of filings.summary, with SPEC's
+    text."""
+    assert warnings_of(t17_9) == [T17_9_WARNING]
+
+
+@pytest.mark.parametrize("t17_6", ["fixture"], indirect=True)
+def test_t17_9_t17_6s_own_run_logs_no_warning(t17_6):
+    """T17.9: T17.6's own run, whose meta gives wall_seconds 2700.0, logs no WARNING record
+    of filings.summary."""
+    assert warnings_of(t17_6) == []
