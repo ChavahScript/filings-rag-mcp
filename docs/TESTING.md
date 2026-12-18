@@ -8,14 +8,14 @@ Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the 
 - Seeds are fixed below and are never drawn again after a failure.
 - The tests are written separately, before the code is seen, and committed first, failing against stubs ([AGENT-WORKFLOW](AGENT-WORKFLOW.md)).
 
-**How the expected values were made.** Every expected value in this file was computed twice by two separate methods, and the two agreed in every case: on 2026-12-15, and on 2026-12-16 for those that the eighth fix pass and its parts b, c, d and e added (LOG). The methods:
+**How the expected values were made.** Every expected value in this file was computed twice by two separate methods, and the two agreed in every case: on 2026-12-15, on 2026-12-16 for those that the eighth fix pass and its parts b, c, d and e added, and on 2026-12-18 for those that the ninth fix pass added (LOG). The methods:
 
 - exact fractions and floating point (RRF, Wilson, McNemar, costs, tolerances, kappa; in T17.6 and T17.7 also the differences, means, rates and the ledger total);
 - 80-digit decimals and floating point (the Wilson, Tango and Newcombe intervals of T17.6 and T17.7);
 - two implementations of the same rule written apart from each other (text cleaning, normalisation, the numeric checker's word rule, prompt rendering, the bootstrap);
 - a regular expression and a hand parser (the 52 single-number answers);
 - a library call and a reimplementation of its algorithm (`random.shuffle`, `random.sample`, `random.random`);
-- the rules of a fixture and its files as written (the counts of T17.6, its copies and T17.7, the citations and flips of T17.7 also counted by hand, and the rows that the faults of T17.8 change), and a text filled in from SPEC's wording by a program and one written out by hand (their verdict texts and those of T13.13).
+- the rules of a fixture and its files as written (the counts of T17.6, its copies, those of T17.9 and T17.7, the citations and flips of T17.7 also counted by hand, the rows that the faults of T17.8 change, and the rows of T11.17's eighth case), and a text filled in from SPEC's wording by a program and one written out by hand (their verdict texts and those of T13.13).
 
 Those scripts are not part of the repository, so no reference implementation sits next to the code. The data facts come from `docs/checks/evidence_pages.json` and DATA.md.
 
