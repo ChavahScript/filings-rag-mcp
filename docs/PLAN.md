@@ -95,7 +95,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 
 - Step 0 of M5 first. Then `hostrun --verify-host`, which checks the model files and the vLLM environment against `config/freeze.json` (SPEC 14), and the GPU clocks recorded, as at M5. If `hostrun --clocks` finds an application-clock setting, the session stops and reports it.
 - The runs: `nemotron-off`, `nemotron-on`, `shared/nemotron-off`, then the optional `nemotron-off-2`.
-- The stop line is 2 hours after the server starts. The clocks are recorded again after the server stops.
+- The session has at most 1 hour 30 minutes from the host's launch to its hard stop, and the stop line is 12 minutes before the hard stop (SPEC 15). By the times of M5, the four runs take about 28 minutes, and about 30 with the server's start. The clocks are recorded again after the server stops.
 - Each run is collected and checked for identical prompt hashes.
 
 ## M9. Grading (SPEC 11)
@@ -160,7 +160,7 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 
 7. **The verdict rule** (SPEC 13). Done on 2026-12-15: you approved the verdict rule as written, the "inferior" rule included.
 
-Outside this repository, the GPU host is started for M5 (at most 45 minutes) and for M8 (at most 2 hours), and stopped after each. A third session of at most 1 hour is needed only if `nemotron-off` fails in a way the M8 session cannot repeat (SPEC 13). Every session starts with step 0 of M5.
+Outside this repository, the GPU host is started for M5 (at most 45 minutes) and for M8 (at most 1 hour 30 minutes, SPEC 15), and stopped after each. A third session of at most 1 hour is needed only if `nemotron-off` fails in a way the M8 session cannot repeat (SPEC 13). Every session starts with step 0 of M5.
 
 ## Not done
 
