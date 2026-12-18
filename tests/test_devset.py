@@ -73,6 +73,8 @@ def test_t21_1_questions_and_dropped(repo_root, dev_items):
     assert {item["doc_id"] for item in dev_items} == DEV_DOC_IDS
     per_document = Counter(item["doc_id"] for item in dev_items)
     assert max(per_document.values()) <= 5, dict(per_document)
+    numbers = sum(item["answer_kind"] == "number" for item in dev_items)
+    assert numbers >= 10, f"{numbers} items have answer_kind number, fewer than 10 (SPEC 21)"
 
     dropped_file = json.loads((repo_root / "dev" / "dropped.json").read_text(encoding="utf-8"))
     assert isinstance(dropped_file, dict)
@@ -87,11 +89,12 @@ def test_t21_1_questions_and_dropped(repo_root, dev_items):
 
 @pytest.mark.data
 def test_t21_2_quotes_on_their_pages(dev_items, dev_pdfs):
-    """T21.2: each quote within its page, by alnum_stream (SPEC 21, 3.3)."""
+    """T21.2: each quote's alnum_stream not empty, and within its page (SPEC 21, 3.3)."""
     from filings.parse import parse_pdf
     from filings.textnorm import alnum_stream
 
     pages: dict[str, list[str]] = {}
+    empty = []
     missing = []
     for item in dev_items:
         doc_id = item["doc_id"]
@@ -99,13 +102,14 @@ def test_t21_2_quotes_on_their_pages(dev_items, dev_pdfs):
             pages[doc_id] = parse_pdf(dev_pdfs / f"{doc_id}.pdf")
         for entry in item["evidence"]:
             page = entry["page"]
+            quote = alnum_stream(entry["quote"])
+            if not quote:  # the empty string is in every page (SPEC 21)
+                empty.append((item["dev_id"], doc_id, page))
             doc_pages = pages[doc_id]
-            on_page = 1 <= page <= len(doc_pages) and alnum_stream(entry["quote"]) in alnum_stream(
-                doc_pages[page - 1]
-            )
+            on_page = 1 <= page <= len(doc_pages) and quote in alnum_stream(doc_pages[page - 1])
             if not on_page:
                 missing.append((item["dev_id"], doc_id, page))
-    assert missing == []
+    assert (empty, missing) == ([], [])
 
 
 @pytest.mark.data
