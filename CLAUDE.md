@@ -41,6 +41,11 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
 - **PostgreSQL** runs only in the container `filings-rag-pg` on `127.0.0.1:5435`, through `scripts/db.sh`. Never touch port 5432 or any other port, container, image or volume. No `docker system prune`, and no removal of anything that is not this project's.
 - **Docker Desktop** is started by the owner. If it is not running, say so and stop.
 - **Stop what you start**: servers, containers, background jobs.
+- **Files.** On the Mac, the commands a session runs write files only inside the repository. The exceptions are uv's package cache, the Docker volume of `filings-rag-pg` and the agent tool's own files.
+  - Long command output goes to `data/logs/`, and scratch files go under `data/`; both are git-ignored.
+  - Files are written with the editor tools, never with shell here-documents.
+  - pytest's temporary folders are allowed inside the repository: pytest runs as `mkdir -p .pytest_cache/tmp && TMPDIR="$PWD/.pytest_cache/tmp" uv run pytest …`, under the git-ignored `.pytest_cache/`. The folder must exist first, since Python's `tempfile` falls back to `/tmp` when `TMPDIR` names no folder.
+  - The GPU host's `/tmp/gpu-timing.lock` (section 4) is on the host, so this rule does not cover it.
 - **One heavy step at a time.** ONNX Runtime uses 4 threads.
 - **Python.** Use `uv run` (the project's environment) or `uv run --no-project --python 3.13`, never the Homebrew `python3`. This holds for this repository's code everywhere, the GPU host included, where it runs as `uv run --no-project --python 3.13 …` (SPEC 16). The vLLM server is the one exception: it runs from the host's own pinned environment (SPEC 10.1), which `config/freeze.json` records.
 
@@ -59,7 +64,7 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
 ```sh
 uv sync
 uv run ruff check && uv run ruff format --check
-uv run pytest -q                      # from M1 on (PLAN); skips, with the reason, what needs the database, models or data
+mkdir -p .pytest_cache/tmp && TMPDIR="$PWD/.pytest_cache/tmp" uv run pytest -q   # section 3, Files; skips, with the reason, what needs the database, models or data
 scripts/db.sh start                   # also: status, stop
 uv run python -m filings.readme --check README.md
 ```
