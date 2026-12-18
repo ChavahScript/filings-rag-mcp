@@ -348,7 +348,7 @@ Every recorded `/tokenize` body is exactly `{"model": "nemotron-fp8", "messages"
 
 | # | Check | Pass |
 |---|---|---|
-| T11.1 | `grader_request("G")` | exactly `{"model": "claude-opus-5-5", "max_tokens": 8192, "thinking": {"type": "adaptive"}, "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": GRADE_SCHEMA}}, "messages": [{"role": "user", "content": "G"}]}`, with `GRADE_SCHEMA` as SPEC 11.1. 8192 is SPEC 11.1's value until its amendment after the development runs; this row changes in the same commit |
+| T11.1 | `grader_request("G")` | exactly `{"model": "claude-opus-5-5", "max_tokens": 4096, "thinking": {"type": "adaptive"}, "output_config": {"effort": "high", "format": {"type": "json_schema", "schema": GRADE_SCHEMA}}, "messages": [{"role": "user", "content": "G"}]}`, with `GRADE_SCHEMA` as SPEC 11.1. 4096 is the value that SPEC 11.1 set from the development runs, in the same commit as this row; it was 8192 until then |
 | T11.2 | `parse_grade` | `{"label": "correct", "reason": "ok"}` parses; `{"label": "maybe", "reason": ""}`, `{"label": "correct"}`, an extra key and the text `not json` each raise `pydantic.ValidationError` |
 | T11.3 | grading through the fake batch client below | see below |
 | T11.4 | `grading_order` on 10 keys `("s", "r", "q0")` … `("s", "r", "q9")` | `random.Random(20261215).shuffle` of the sorted list gives the items at positions `[8, 0, 3, 6, 9, 4, 2, 7, 1, 5]`: q8, q0, q3, q6, q9, q4, q2, q7, q1, q5 |

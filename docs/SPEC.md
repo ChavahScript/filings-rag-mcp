@@ -623,7 +623,7 @@ client.messages.batches.create(
             "custom_id": "single__nemotron-off__financebench_id_03029",
             "params": {
                 "model": "claude-opus-5-5",
-                "max_tokens": 8192,
+                "max_tokens": 4096,
                 "thinking": {"type": "adaptive"},
                 "output_config": {
                     "effort": "high",
@@ -639,7 +639,7 @@ client.messages.batches.create(
 
 The `custom_id` is `<setting>__<run>__<id>`, with the prefix `r__` for the grader repeat (11.4): letters, digits, `_` and `-` only, at most 64 characters.
 
-**`max_tokens`** is 8,192 until the development runs (PLAN M5) measure the grader's output tokens (`usage.output_tokens`, thinking included) on the development answers. Before the freeze, an amendment then sets it to min(32,768, max(4,096, the smallest multiple of 1,024 that is at least twice the largest output measured)), and sets the grading budget of section 15 from the same measurement.
+**`max_tokens`** is 4,096, set by the rule fixed before the development runs (PLAN M5) from the grader's output tokens (`usage.output_tokens`, thinking included) on the development answers: min(32,768, max(4,096, the smallest multiple of 1,024 that is at least twice the largest output measured)). The largest of the 120 development grades is 457 tokens, a grade of a `nemotron-off` answer (LOG, 2026-12-18, "Development runs, part c"). Twice that is 914, and the smallest multiple of 1,024 that is at least 914 is 1,024, so the floor decides: min(32,768, max(4,096, 1,024)) = 4,096. It was 8,192 until that measurement. The grading budget of section 15 comes from the same measurement.
 
 CHECK: a batch request accepts `output_config.format`; the development grading at M5 shows it. If it does not, the grader runs live with the same body (`grade_live`, section 23.1), and the estimate of section 15 is redone before the freeze. A live grade is streamed, `async with client.messages.stream(**params) as stream: message = await stream.get_final_message()`, because anthropic 2.21.0 refuses a call that is not streamed when its `max_tokens` is above about 21,333 (`_calculate_nonstreaming_timeout` in its `_base_client.py` allows 10 minutes and expects an hour per 128,000 tokens), and the amendment allows up to 32,768. Live grades run at most 8 at a time, in the order of step 2, each through `acall_with_backoff` (section 20). Each attempt is reserved and settled as section 15 says, and the message is judged as in step 4, with one more try for a failed grade after the group's first pass.
 
@@ -1936,7 +1936,7 @@ The package `filings/` sits at the repository root and runs as `python -m filing
 
 **`filings.claude`:**
 
-- `answer_request(model: str, effort: str, prompt: str, max_tokens: int = 16384) -> dict` and `grader_request(grader_prompt: str, max_tokens: int = 8192) -> dict`: the bodies of sections 10.2 and 11.1. `GRADE_SCHEMA`.
+- `answer_request(model: str, effort: str, prompt: str, max_tokens: int = 16384) -> dict` and `grader_request(grader_prompt: str, max_tokens: int = 4096) -> dict`: the bodies of sections 10.2 and 11.1. `GRADE_SCHEMA`.
 - `Usage`: `input_tokens`, `output_tokens`, `cache_write_5m`, `cache_write_1h`, `cache_read`.
 - `ClaudeResult`: `status` (`answered`, `refused`, `no_answer`, `error` or `not_run`); `reason` (`None`, `model_mismatch`, `budget`, or the error's class name and HTTP status, section 16); `visible_answer: str | None`; `stop_reason`; `refusal_category`; `response_id`; `model`; `usage: Usage`, the last attempt's; `attempt_usage: list[Usage]`, one per attempt sent, in order; `cost_usd: float`, the sum of their costs (section 12.6); `sent`, `t_first_answer` and `t_end` (clock seconds); `ttfa` and `total` (seconds after `sent`, `None` if not reached); `truncated: bool`; `cache: bool`; `attempts: int`.
 - `consume_stream(events: list[tuple[float, object]], sent: float, model: str) -> ClaudeResult` applies section 10.2 to one finished stream, with `attempts` 1. Each event comes with its arrival time. An event is any object with the attributes that section 10.2 reads (`type`, `message`, `index`, `content_block`, `delta`, `usage`): one of the SDK's raw stream events, or a `types.SimpleNamespace` with the same names (T10.2).
@@ -2194,7 +2194,7 @@ max_tokens = 16384
 [grader]
 model = "claude-opus-5-5"
 effort = "high"
-max_tokens = 8192  # until the amendment of section 11.1
+max_tokens = 4096  # section 11.1, set from the development runs
 batch_size = 100
 poll_seconds = 60
 
