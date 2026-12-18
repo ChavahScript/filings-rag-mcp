@@ -8,7 +8,7 @@ Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the 
 - Seeds are fixed below and are never drawn again after a failure.
 - The tests are written separately, before the code is seen, and committed first, failing against stubs ([AGENT-WORKFLOW](AGENT-WORKFLOW.md)).
 
-**How the expected values were made.** Every expected value in this file was computed twice by two separate methods, and the two agreed in every case: on 2026-12-15, on 2026-12-16 for those that the eighth fix pass and its parts b, c, d and e added, and on 2026-12-18 for those that the ninth fix pass added, those that its part b added or changed, and those that the twelfth fix pass and its part b added or changed (LOG). The methods:
+**How the expected values were made.** Every expected value in this file was computed twice by two separate methods, and the two agreed in every case: on 2026-12-15, on 2026-12-16 for those that the eighth fix pass and its parts b, c, d and e added, and on 2026-12-18 for those that the ninth fix pass added, those that its part b added or changed, and those that the twelfth fix pass and its parts b and c added or changed (LOG). The methods:
 
 - exact fractions and floating point (RRF, Wilson, McNemar, costs, tolerances, kappa; in T17.6, T17.7 and T17.10 also the differences, means, rates and the ledger total);
 - 80-digit decimals and floating point (the Wilson, Tango and Newcombe intervals of T17.6 and T17.7);
@@ -1077,7 +1077,7 @@ The order of the checks (SPEC 17), with several of the faults above at once; eac
 T17.10, the fixture: T17.6's, with the files below added; question i is that of T17.6.
 
 - `results/answers/single/nemotron-off-2.jsonl`: the rows of T17.6's `nemotron-off.jsonl`, except at the eight questions of the table below, whose rows take the values of T17.6's table by kind.
-- `results/answers/single/nemotron-off-2-meta.json`: `wall_seconds` 2700.0, as for `nemotron-off`.
+- `results/answers/single/nemotron-off-2-meta.json`: `wall_seconds` 3600.0, one hour. It is neither the 2700.0 of `nemotron-off`'s meta nor the 1,800 s span of T17.6's decoy, so the run's cost can come only from its own meta.
 - `results/grades/grader.jsonl`: T17.6's 438 rows and one per `answered` row of `nemotron-off-2`, 585 rows (438 + 147), sorted as in T17.6, with `custom_id` `single__nemotron-off-2__<id>`. Each is written as T17.6's rows are, with the grade of the table below at its eight questions and that of `nemotron-off` elsewhere, so question 133 is `ungraded` here too.
 - `results/grades/numeric.jsonl` stays as in T17.6, with no row of `nemotron-off-2`.
 
@@ -1098,11 +1098,11 @@ T17.10, the expected values: those of T17.6, except these:
 
 | Key | Value |
 |---|---|
-| `runs` | four entries: `nemotron-off`, `nemotron-off-2`, `haiku-1` and `haiku-1-repeat`, in that order. `nemotron-off-2` has the `label` of `[runs.nemotron-off-2]`, which is that of `nemotron-off`, and every value of `nemotron-off`, its cost included, from its own meta |
+| `runs` | four entries: `nemotron-off`, `nemotron-off-2`, `haiku-1` and `haiku-1-repeat`, in that order. `nemotron-off-2` has the `label` of `[runs.nemotron-off-2]`, which is that of `nemotron-off`, and every value of `nemotron-off` but one: in `cost_per_1000_usd`, `list` is `gpu_per_1000(3600, 150)` = 2012/375 = 5.365333333333333 (tolerance 1e-12), from its own meta, where `nemotron-off` has 4.024; `batch` is `null` and `basis` is `nemotron-off`'s |
 | `other_comparisons`, the fifth entry | `nemotron-off-2` − `nemotron-off`, with `setting` `single` and `subset` `null` as in T17.6, and these figures in place of its `null` ones: 86 against 86 correct, `difference_points` 0.0, `ci95_bootstrap_points` [−3.3333333333333335, 3.3333333333333335] (tolerance 1e-12), and `flips` 6: questions 7, 10 and 26, `correct` in `nemotron-off-2` alone, and 4, 13 and 29, `correct` in `nemotron-off` alone. Questions 1 and 16 change their label but not their correct or not-correct status, so they are not flips |
 | `grader` | `grades` 585, `ungraded` 2, `max_tokens_ungraded` 2, `usd` 583 × 0.003 + 2 × 0.16784 = 2.08468 and `usd_per_grade` 2.08468 / 585 = 0.0035635555555555555 |
 
-`numeric_agreement_by_run` keeps T17.6's three entries, since `nemotron-off-2` has no row in `numeric.jsonl` (SPEC 17), and `prices` names the GPU once.
+`numeric_agreement_by_run` keeps T17.6's three entries, since `nemotron-off-2` has no row in `numeric.jsonl` (SPEC 17), and `prices` names the GPU once. Only a run's GPU cost reads its meta's `wall_seconds` (SPEC 12.6), so `nemotron-off` keeps its 4.024, from its own 2700.0, and `spend_usd` (0, the ledger total), `prices` (the GPU's price per hour, not its hours) and `grader` are T17.6's.
 
 The copy, in which `nemotron-off-repeat` stands in for `nemotron-off`: T17.10's fixture, with two changes.
 
