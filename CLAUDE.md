@@ -54,11 +54,16 @@ Read this file first. Then read the parts of [docs/SPEC.md](docs/SPEC.md) and [d
 - **Access.** Reached only as `ssh gpu`. Never start, stop, reboot or reconfigure it (firewall, SSH, idle timer, drivers, GPU clocks or power limit), and run no cloud-provider command.
 - **GPU clocks.** Stock, never locked or reset. Record them before and after each session (SPEC 10.1); if a lock is found, stop and report it.
 - **Where to work.** In `~/work/filings-rag-mcp`, copied with rsync. The Mac repository is the source of truth; commit on the Mac.
-- **uv.** It is `~/.local/bin/uv` on the host, and a non-interactive `ssh` shell does not have `~/.local/bin` on `PATH`. Run `export PATH="$HOME/.local/bin:$PATH"` in the host shell before any command that needs uv, `hostrun` included, which calls `uv pip freeze` by name (SPEC 16).
+- **uv.** It is `~/.local/bin/uv` on the host, and a non-interactive `ssh` shell does not have `~/.local/bin` on `PATH`. Run `export PATH="$HOME/.local/bin:$PATH"` in the host shell before any command that needs uv, `hostrun` included, which calls `uv pip freeze` by name (SPEC 16). The session scripts do this themselves.
+- **A session** (PLAN M5, "A GPU session"):
+  - Whoever starts the host does step 0 of PLAN M5 there, outside this repository. Run nothing on the host until its `data/runs/clock-q-<YYYYMMDDTHHMMZ>.txt` is there: that file marks step 0 done.
+  - Run the host steps only from the committed `scripts/host/start.sh` and `scripts/host/stop.sh` (SPEC 16), started detached as SPEC 16 says. Never write a script for the host under `data/`, and never run one from there.
+  - The host is stopped at its hard stop, the launch plus the session's limit, whatever is running. Your stop line is 12 minutes before it (SPEC 15).
+  - When you have finished with the host, for any reason, copy back what you can, then create `data/runs/host-done.txt` on the Mac, holding the UTC time. That releases the host.
 - **Shared files.** `~/work/models/nemotron-nano-9b-v2-fp8` and `~/work/llm-envs/vllm-0.35.0` are only read: never modify or delete them. Check the free disk before writing anything large.
 - **The server.** vLLM listens on the host's `127.0.0.1:8000` only, and the client runs on the host (SPEC 10.1). No port forwarding.
 - **Timing.** Every timed run: `flock /tmp/gpu-timing.lock <command>`.
-- **Stopping.** Stop the vLLM server you started before the session ends.
+- **Stopping.** Stop the vLLM server you started, with `scripts/host/stop.sh`, before you finish with the host.
 
 ## 5. Commands
 
