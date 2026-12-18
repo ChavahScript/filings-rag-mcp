@@ -2591,3 +2591,53 @@ In order:
 7. Push main and pass CI before the freeze (PLAN M6)
 8. Bring AGENT-WORKFLOW's state to the end of the development runs
 9. Add the log of the eleventh fix pass (this entry)
+
+## 2026-12-18: The twelfth fix pass
+
+The eleventh fix pass left open that no comparison uses `nemotron-off-2` (its "Left open", above). The ruling of 2026-12-18 on that point: `nemotron-off-2` gets a comparison with `nemotron-off`, with its flips, as `haiku-2` has with `haiku-1`. Its reason, as given: SPEC already runs, grades and budgets the run (150 of SPEC 15's 1,260 grades) and lists it in the summary's `runs`, but compared it with nothing, so it measured nothing; the scripts check has shown that Nemotron's answers vary, and the reader of the main comparison needs both engines' run-to-run flips. `nemotron-off-2` runs in the same server process as `nemotron-off`, so its flips measure differences within one server process, under batching, not between server starts, as SPEC 0 already says. It adds no API spend. This pass writes the ruling into SPEC and TESTING, settles how the pair meets a repeat of `nemotron-off`, and takes out of PLAN M6 a bash version that no command here showed. No figure of the spec changed. `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `results/`, `pins/`, `uv.lock` and `pyproject.toml` are as at 7d9166b, and so are DATA, README, AGENT-WORKFLOW and CLAUDE.md. The test writer, then the implementer, bring the tests and the code to it before the freeze.
+
+**Not run:** no network, API, GPU, ssh or SEC call, no container, no database and no model. Every command ran offline (`uv run --offline`), and pytest with `-m "not db and not gpu"`. No file under `data/runs/` was read. T17.10's expected values were computed by `uv run --offline python -I -c` from the fixture's rules, without importing `filings`; `filings/summary.py` was read, and not changed, to see how it builds the list. No script was saved. Nothing was written outside the repository: pytest's temporary folders were under the git-ignored `.pytest_cache/`, and long output went to `data/logs/`.
+
+The numbers in brackets are those of the commit list below.
+
+### The changes
+
+1. **SPEC 13, "Other comparisons"** [1]. A bullet after `haiku-2` − `haiku-1`: `nemotron-off-2` − `nemotron-off`, with its flips, as for Haiku, only when `nemotron-off-2` was made. A paragraph after the one on the bootstrap says what its flips count, the changes within one server process and not those between server starts (SPEC 0), and when it is left out: when `nemotron-off-2` was not made, that is when it was dropped for a repeat of `nemotron-off` in the same session (SPEC 13; `start.sh` leaves it out, SPEC 16), not started before the stop line, or dropped under SPEC 15; and once `nemotron-off-repeat` stands in for `nemotron-off` (change 2).
+2. **A repeat of `nemotron-off`** [1]. A repeat in the second session leaves `nemotron-off-2` out, so there is no pair. The rules allow one other case: `nemotron-off` fails only at grading (more than 5 rows `error`, `not_run` or `ungraded`, with at most 5 `error` or `not_run` when it was collected), after `nemotron-off-2` was made, and its repeat runs in a third GPU session (SPEC 13). Until the repeat stands in, the failed run is the run in use, and the pair uses it, as every other comparison does ("When the repeat stands in"). Once it stands in, the pair is left out, where "Which labels" would otherwise pair `nemotron-off-2` with `nemotron-off-repeat`. Why: the repeat comes from another server process, so the flips of that pair would add the differences between server starts to those within one process, and would no longer be what SPEC 0 and the ruling say they are. Keeping the failed `nemotron-off` instead would pair a run that the main comparison no longer uses, whose failed rows, all not correct (SPEC 12.1), would count as flips wherever `nemotron-off-2` is correct. Haiku is unchanged: `haiku-2` − `haiku-1-repeat` still takes the place of `haiku-2` − `haiku-1` once the repeat stands in, since `haiku-1`, `haiku-2` and the repeat are each a separate set of API requests, and a repeat is to `haiku-2` what `haiku-1` was.
+3. **A `nemotron-off-2` stopped by the stop line** [1]. Its unfinished rows are `not_run` (SPEC 15, "GPU"), and it was made, so it is compared, with those rows not correct, as every other comparison counts them (SPEC 13: no imputation); its `status_counts` in `runs` show how many there are. No rule of its own was added: it would add a case to the code and the tests for a run that SPEC 15's times make unlikely to stop, about 28 minutes of runs in about 72 before the stop line.
+4. **SPEC 17, `summary.json`** [2]. The table of `summary.json` is in SPEC 17, "README numbers". `other_comparisons`' `flips` is an int for `haiku-2` − `haiku-1` and for `nemotron-off-2` − `nemotron-off`, else `null`. The list keeps SPEC 13's order, so the new pair comes right after Haiku's. Every other comparison stays in the list when one of its runs is not made, with `null` figures; this pair alone is left out of the list when SPEC 13 leaves it out, as the ruling has it: it is there only when `runs` has `single/nemotron-off-2` and no repeat stands in for `nemotron-off`. `nemotron-off-2` is the one run that SPEC calls optional (SPEC 0, 15), so a summary without the pair has nothing missing. Section 17's README block shows no other comparison, SPEC 23.1 has no function for them besides `flips(x, y)`, which takes any two lists, and the example of `summary.json` shows only the first entry, so none of them changed.
+5. **SPEC 0, "Repeats"** [3]: one clause, that `nemotron-off-2`'s flips against `nemotron-off` are reported as `haiku-2`'s against `haiku-1` are (SPEC 13).
+6. **TESTING** [4]. No fixture had `nemotron-off-2` rows. T17.10 is a new case: T17.6's fixture with `nemotron-off-2` added, whose rows and grades are `nemotron-off`'s except at eight questions, which a table lists: six flips, 7, 10 and 26 `correct` in `nemotron-off-2` alone and 4, 13 and 29 in `nemotron-off` alone, among them an `error` row and a `declined` one each way; and two label changes that are not flips, 1 and 16. Each change has its opposite in the same document type and question type, so the run has every count of `nemotron-off`, and the case changes only `runs`, `other_comparisons` and `grader`: thirteen entries, the new one fifth, with 86 against 86 correct, `difference_points` 0.0, `ci95_bootstrap_points` [−3.3333333333333335, 3.3333333333333335] and `flips` 6; and 585 grades, 2 `ungraded`, `usd` 2.08468. A copy of it, in which `nemotron-off` fails at grading (questions 3, 8 and 18 also `ungraded`, 6 rows) and `nemotron-off-repeat`, with T17.6's rows and grades of `nemotron-off`, stands in, checks `other_comparisons` alone: T17.6's twelve entries, with the repeat's name in place of `nemotron-off`, and none for `nemotron-off-2`. The case without the run is T17.6, which now says that its twelve entries have no such pair; T17.7, whose fixture has no `nemotron-off-2` either, keeps its "fourth" and "fifth" entries. "How the expected values were made" counts this pass's values.
+7. **PLAN M6** [5]: "with bash 5" is gone. No command here showed the bash version of CI's `ubuntu-24.04` runner, so the line names the runner alone. The Mac's bash 3.2, in the next sentence, is what `bash --version` printed here: 3.2.57.
+
+### How T17.10's values were made
+
+Each twice, by two methods (TESTING, "How the expected values were made"), and none from `filings`:
+
+- the counts and the flips from the fixture's rules by a program, and by hand from the table;
+- `difference_points` as an exact fraction, 0, and in floating point, 0.0;
+- the bootstrap by two implementations of SPEC 13's rule, written apart: one as SPEC 13's code has it, the other counting each flip question's draws in each resample and taking the two quantiles by hand. Before use, both gave T17.7's figures for `haiku-2` − `haiku-1-repeat`: [−2.0, 6.666666666666667], a difference of 2.0 and 11 flips. For the new pair both gave [−3.3333333333333335, 3.3333333333333335], −10/3 and 10/3;
+- `usd` and `usd_per_grade` as exact fractions, 52117/25000 and 4009/1125000, and in floating point.
+
+### Left open
+
+- AGENT-WORKFLOW was not changed: its state line still names the freeze (M6) as the next step, and its Specification row ends at the eleventh fix pass. The tests and the code of T17.10 now come first; the state line can say so once they are done.
+
+### Checks
+
+- `pytest -q -p no:cacheprovider -m "not db and not gpu"`, with `TMPDIR` under `.pytest_cache/`: 817 passed and 19 deselected, before this entry. `tests/test_hygiene.py` again once this entry was written: 30 passed.
+- **The documents:** every table row has its header's number of cells, 113 tables with 969 body rows (111 with 956 at 7d9166b; the new ones are T17.10's row and its two tables), and every relative link (37) and anchor (10) resolves. Every Markdown file has as many code blocks as at 7d9166b.
+- `git diff 7d9166b --stat` names only `docs/PLAN.md`, `docs/SPEC.md`, `docs/TESTING.md` and `LOG.md`.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 143 files read. No question text, no 6-word run of a question or of an answer, and no whole answer. Over every tracked file, 160 read: only the whole answer of `financebench_id_00563`, in `results/answers/dev/sonnet.jsonl`, as the second pass's entry found.
+- No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this pass has a co-author line.
+
+### Commits
+
+In order:
+
+1. Compare nemotron-off-2 with nemotron-off, with its flips (SPEC 13)
+2. Give nemotron-off-2's flips in summary.json's other comparisons (SPEC 17)
+3. Say in SPEC 0 that nemotron-off-2's flips are reported as haiku-2's
+4. Test the comparison of nemotron-off-2 with nemotron-off (TESTING T17.10)
+5. Drop the bash version from PLAN M6's CI runner
+6. Add the log of the twelfth fix pass (this entry)
