@@ -244,7 +244,7 @@ After the download:
    shasum -a 256 -c pins/bge-base-en-v1.5.sha256    # six OK
    ```
 
-3. CHECK: the ONNX input and output names, and CLS pooling in `1_Pooling/config.json` (SPEC 5).
+3. CHECK: the ONNX input and output names, and CLS pooling in `1_Pooling/config.json` (SPEC 5). Settled at M3 (LOG, 2026-12-17, "Data prep").
 
 ## Nemotron on the GPU host (SPEC 10.1)
 

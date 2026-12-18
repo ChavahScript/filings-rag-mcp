@@ -192,7 +192,7 @@ T4.1, `window_bounds(n)` with size 384 and stride 320:
 
 | # | Check | Pass |
 |---|---|---|
-| T6.1 (db) | the query of `"What was the revenue growth in 2022?"` as text | `'revenu' \| 'growth' \| '2022'`. "what", "was", "the" and "in" are English stop words, and Snowball stems "revenue" to "revenu". CHECK on PostgreSQL 17.12; if it differs, find out which side is wrong before changing anything |
+| T6.1 (db) | the query of `"What was the revenue growth in 2022?"` as text | `'revenu' \| 'growth' \| '2022'`. "what", "was", "the" and "in" are English stop words, and Snowball stems "revenue" to "revenu". CHECK on PostgreSQL 17.12; if it differs, find out which side is wrong before changing anything. Settled at M5: it passed on the corpus database, PostgreSQL 17.12 (LOG, 2026-12-17, "Development runs, part a") |
 | T6.2 (db) | `"what is the"` | an empty list, no error |
 | T6.3 (db) | toy chunks A `"Revenue was flat."`, B `"Revenue growth was strong."`, C `"The weather was mild."`, query `"revenue growth"` | order `[B, A]`; C absent |
 | T6.4 (db) | two chunks with the same text in `PFIZER_x` and `Pfizer_x` | `PFIZER_x` first (`COLLATE "C"`) |

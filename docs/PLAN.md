@@ -84,6 +84,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
   - that a batch request accepts the grader's `output_config.format` (SPEC 11.1);
   - the form of the `model` field in responses (SPEC 10.2);
   - the EDGAR CIKs, which are settled at M13 (SPEC conventions).
+- **Settled:** every one of them but the EDGAR CIKs, the ONNX names and pooling at M3 and the rest at M5, the stream lines on T10.13 and the pinned environment (SPEC 10.1). Each CHECK in SPEC, and T6.1's in TESTING, names its LOG entry.
 - **Exit:** every change these runs cause is an amendment to SPEC, made before the freeze.
 
 ## M6. Freeze (SPEC 14)
