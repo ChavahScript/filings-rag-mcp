@@ -1,0 +1,44 @@
+{
+  "schema": "filings-rag-mcp/freeze/1",
+  "frozen_utc": "2026-12-18T23:06:07Z",
+  "dataset": {
+    "repo": "PatronusAI/financebench",
+    "revision": "e04404e3a97f69f79c14d42f24981a1c9c3bcd18",
+    "file": "data/financebench/financebench_merged.jsonl",
+    "sha256": "7a1c81789e0fd2f1c37057a7ec0097756d726b05e7228e68e57db8e18c54fd0b",
+    "question_list_sha256": "9c71ec1c9d45ac47ad626fc65c01cfe69ef995d44de380b252be72c389c17693"
+  },
+  "pdfs": {
+    "repo": "patronus-ai/financebench",
+    "commit": "cc39aeb4afdf33909ee1412188bf89035950c2eb"
+  },
+  "embedding": {
+    "repo": "BAAI/bge-base-en-v1.5",
+    "revision": "a5beb1e3e68b9ab74eb54cfd186867f64f240e1a"
+  },
+  "mac_files": {
+    "config/eval.toml": "7510826108db64b34324e3dd2e30dd5f59ba3de575ee01683742054d21481b54",
+    "dev/questions.jsonl": "3dd324975f7209399a430ed913de264a227c027577a403975e6c96f6bd919702",
+    "pins/bge-base-en-v1.5.sha256": "608414a772a395f560fb01029ecd6268d320b5622992c2b29292e2eba988aeee",
+    "pins/dev.sha256": "c106aa02535e4950907b99ee3be8fae15581f2f0e5278e607f0a282b3e9cf679",
+    "pins/financebench.sha256": "a95830b7c7227e451db116d7812b4e6bbf09beedce667dfc4fa87a4a91304850",
+    "pins/nemotron-nano-9b-v2-fp8.sha256": "c1712e8e65e9ff681a817908892bd79eb1b53498c001491668b8054073ef1ecd",
+    "prompts/answer.txt": "adf8ea06fbffb137bc7ab0d25222bb4f627f74d01c7bc27014de7d655cd8314f",
+    "prompts/grader.txt": "a106cb4d6b2ac6dc1b54e0f2e527e74b3f8690ef07d0d4d0666b1f4b5c31660c",
+    "pyproject.toml": "d25bfbcbdfd9319a16d228f2ac488306b54996c108367bcab152332d0718d374",
+    "uv.lock": "9d41359ccaee589dffa9a292728c9a6ea2b6994d1db00ccfc33edc5a99dd5890"
+  },
+  "host": {
+    "model": {
+      "repo": "nvidia/NVIDIA-Nemotron-Nano-9B-v2-FP8",
+      "revision": "8bc5eece2eb5514c4bca7f2ec655b91eb554f4c0",
+      "dir": "~/work/models/nemotron-nano-9b-v2-fp8",
+      "pins": "pins/nemotron-nano-9b-v2-fp8.sha256"
+    },
+    "vllm": {
+      "version": "0.35.0",
+      "env": "~/work/llm-envs/vllm-0.35.0",
+      "pip_freeze_sha256": "d818f8e6ab9644f4c32c43af4688938dcf95dee3bb36f24c7bdb3534b6c64287"
+    }
+  }
+}
