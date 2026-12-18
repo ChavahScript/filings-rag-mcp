@@ -1773,9 +1773,11 @@ An item lists the pages that it needs, each once. A fact that the document print
 **How they are checked.** An independent second pass reads the PDF pages and the items, not the first pass's notes:
 
 - every quote must be found on its page (`alnum_stream` match, section 3.3);
-- every answer is worked out again.
+- every answer is worked out again;
+- the evidence pages alone must be enough to answer the question, and each of them must hold part of what is needed;
+- the question must have one correct answer in the document, and name what it needs (company, period, unit).
 
-An item the two passes disagree on is dropped, not edited until they agree, and its `dev_id` is not reused. The dropped items are recorded in `dev/dropped.json`, committed with `dev/questions.jsonl`: `{"dropped": ["dev-07", …]}`, the `dev_id` of each dropped item in order (an empty list if none is dropped). The number dropped is the length of that list.
+An item is dropped if it fails one of these checks, the two passes disagreeing on its answer among them, or if the second pass is unsure of it. It is not edited until it passes, and its `dev_id` is not reused. The dropped items are recorded in `dev/dropped.json`, committed with `dev/questions.jsonl`: `{"dropped": ["dev-07", …]}`, the `dev_id` of each dropped item in order (an empty list if none is dropped). The number dropped is the length of that list.
 
 **Use.**
 
