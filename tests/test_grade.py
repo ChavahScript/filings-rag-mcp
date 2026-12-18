@@ -1384,12 +1384,14 @@ def add_error_rows(repo: Path, run: str) -> None:
 
 def t11_17_copy(base: Path, dest: Path, case: int | None) -> Path:
     """A copy of the repository of T11.14 as its first call leaves it, with the change of
-    T11.17's case, 1 to 7 in TESTING's order; None: no change."""
+    T11.17's case, 1 to 8 in TESTING's order; None: no change."""
     shutil.copytree(base, dest, symlinks=True)
     grader = dest / "results/grades/grader.jsonl"
     if case == 1:  # haiku-1.jsonl taken out
         (dest / "results/answers/single/haiku-1.jsonl").unlink()
-    elif case == 2:  # grader.jsonl without its two rows of haiku-1
+    elif case in (2, 8):  # grader.jsonl without its two rows of haiku-1
+        if case == 8:  # in the third copy
+            add_error_rows(dest, "haiku-1")
         write_grade_rows(dest, [row for row in read_jsonl(grader) if row["run"] != "haiku-1"])
     elif case == 5:  # grader.jsonl taken out
         grader.unlink()
@@ -1484,6 +1486,37 @@ def test_t11_17_the_draw_waits_until_both_main_runs_are_final(
         assert names_run(message, run), (run, message)
     assert created(client) == []
     assert watched(repo) == before
+
+
+@pytest.mark.parametrize("command", T11_17_COMMANDS)
+def test_t11_17_of_two_reasons_the_one_listed_first_is_given(
+    command, t11_14_first_call_repo, tmp_path, monkeypatch, isolated_git
+):
+    """T11.17's eighth case (SPEC 11.3): haiku-1 has two reasons at once, answered rows
+    without a grade and 6 rows error. Each command raises the RuntimeError that it raises in
+    the second case, with the same message, which does not name haiku-1-repeat and does not
+    have the words `not graded in full yet`; the fake's create is never called, and no file
+    under private/ or results/grades/ is written or changed."""
+    raised = {}
+    for case in (2, 8):
+        repo = t11_17_copy(t11_14_first_call_repo, tmp_path / f"repo-{case}", case)
+        monkeypatch.chdir(repo)
+        events: list = []
+        client = fake_batch_client(events, repo / "results/spend.jsonl")
+        before = watched(repo)
+
+        with pytest.raises(RuntimeError) as excinfo:
+            t11_17_command(command, client, events)
+
+        raised[case] = (type(excinfo.value), str(excinfo.value))
+        assert created(client) == [], case
+        assert watched(repo) == before, case
+
+    assert raised[8] == raised[2]
+    message = raised[8][1]
+    assert names_run(message, "haiku-1"), message
+    assert not names_run(message, "haiku-1-repeat"), message
+    assert "not graded in full yet" not in message, message
 
 
 @pytest.mark.parametrize("command", T11_17_COMMANDS)
