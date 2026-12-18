@@ -1,4 +1,4 @@
-"""TESTING 17, T17.6 to T17.9: results/summary.json, written by `filings.summary.main`
+"""TESTING 17, T17.6 to T17.10: results/summary.json, written by `filings.summary.main`
 (SPEC 11, 12, 13, 15, 16, 17, 18, 23.1).
 
 Each test runs `filings.summary.main([])` end to end, from a temporary git repository made
@@ -9,11 +9,11 @@ config/freeze.json pins 150 questions. The results files are then written outsid
 frozen paths and not committed, so that HEAD is F. Every question, answer, grade and figure
 in them is made up for the test, by the rules of TESTING 17, in the formats of SPEC 1 and 16.
 
-T17.6, its two copies, T17.7 and the three copies of T17.9 are each built and run once,
-with the records that the logger `filings.summary` handles meanwhile kept, and their checks
-are split into groups, so that a wrong value fails its own group only. The expected values are those
-of TESTING 17, with its tolerances; the verdict texts are read from TESTING 17, where they
-are given.
+T17.6, its two copies, T17.7, the three copies of T17.9, and T17.10 and its copy are each
+built and run once, with the records that the logger `filings.summary` handles meanwhile
+kept, and their checks are split into groups, so that a wrong value fails its own group
+only. The expected values are those of TESTING 17, with its tolerances; the verdict texts
+are read from TESTING 17, where they are given.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ import logging
 import re
 import shutil
 import tomllib
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -178,6 +179,27 @@ def shared_haiku(i: int) -> tuple[str, str | None]:
     return "answered", "correct" if i % 10 else "incorrect"
 
 
+# T17.10's table: question i -> (its status and grade in nemotron-off, those in nemotron-off-2,
+# whether it is a flip).
+T17_10_TABLE: dict[int, tuple[tuple[str, str | None], tuple[str, str | None], bool]] = {
+    1: (("answered", "declined"), ("answered", "incorrect"), False),
+    4: (("answered", "correct"), ("answered", "incorrect"), True),
+    7: (("error", None), ("answered", "correct"), True),
+    10: (("answered", "incorrect"), ("answered", "correct"), True),
+    13: (("answered", "correct"), ("error", None), True),
+    16: (("answered", "incorrect"), ("answered", "declined"), False),
+    26: (("answered", "declined"), ("answered", "correct"), True),
+    29: (("answered", "correct"), ("answered", "declined"), True),
+}
+
+
+def single_nemotron_off_2(i: int) -> tuple[str, str | None]:
+    """T17.10: nemotron-off's status and grade, except at the eight questions of its table."""
+    if i in T17_10_TABLE:
+        return T17_10_TABLE[i][1]
+    return single_nemotron_off(i)
+
+
 # (setting, run) -> (whether the engine is Claude, the run's statuses and grades)
 PLANS: dict[tuple[str, str], tuple[bool, Callable[[int], tuple[str, str | None]]]] = {
     ("single", "nemotron-off"): (False, single_nemotron_off),
@@ -186,6 +208,8 @@ PLANS: dict[tuple[str, str], tuple[bool, Callable[[int], tuple[str, str | None]]
     ("single", "haiku-2"): (True, single_haiku_1),  # as haiku-1.jsonl
     ("shared", "nemotron-off"): (False, shared_nemotron_off),
     ("shared", "haiku"): (True, shared_haiku),
+    ("single", "nemotron-off-2"): (False, single_nemotron_off_2),  # T17.10
+    ("single", "nemotron-off-repeat"): (False, single_nemotron_off),  # T17.10's copy
 }
 
 
@@ -734,7 +758,7 @@ def enter(mp: pytest.MonkeyPatch, repo: Path) -> None:
 
 @dataclass(frozen=True)
 class Ran:
-    """A repository of T17.6, T17.7 or T17.9 after one run of filings.summary.main([])."""
+    """A repository of T17.6, T17.7, T17.9 or T17.10 after one run of filings.summary.main([])."""
 
     repo: Path
     freeze_commit: str
@@ -1078,6 +1102,8 @@ RUN_FIGURES = {
     },
 }
 RUN_FIGURES[("single", "haiku-2")] = RUN_FIGURES[("single", "haiku-1")]  # its rows repeat them
+# T17.10: nemotron-off-2 has every value of nemotron-off, its cost from its own meta.
+RUN_FIGURES[("single", "nemotron-off-2")] = RUN_FIGURES[("single", "nemotron-off")]
 
 # T17.7: citation_correct and citation_correct_among_correct, each (value, n).
 T17_7_CITATIONS = {
@@ -1205,19 +1231,21 @@ NOT_GRADED_SUBSETS = (
 )
 
 
-def other_comparisons(b: str, subsets: tuple) -> list[dict]:
-    """The thirteen entries, in SPEC 13's order, with b the run that stands for haiku-1, and
-    the six entries without a subset null (T17.6). The fifth, nemotron-off-2 against
-    nemotron-off, comes right after haiku-2's, with null figures when nemotron-off-2 is not
-    made, as in T17.6's fixture (SPEC 17)."""
+def other_comparisons(b: str, subsets: tuple, nemotron: str = "nemotron-off") -> list[dict]:
+    """The thirteen entries, in SPEC 13's order, with b the run that stands for haiku-1 and
+    nemotron the one that stands for single/nemotron-off, and the six entries without a
+    subset null (T17.6). The fifth, nemotron-off-2 against nemotron-off, comes right after
+    haiku-2's and always names those two runs, with null figures whenever SPEC 13 does not
+    make it: in T17.6's fixture, which has no nemotron-off-2, and in T17.10's copy, in which
+    nemotron-off-repeat stands in (SPEC 17)."""
     return [
         comparison("single", "nemotron-on", b),
         comparison("single", "sonnet", b),
-        comparison("single", "nemotron-on", "nemotron-off"),
+        comparison("single", "nemotron-on", nemotron),
         comparison("single", "haiku-2", b),
         comparison("single", "nemotron-off-2", "nemotron-off"),
         comparison("shared", "nemotron-off", "haiku"),
-        *(comparison("single", "nemotron-off", b, *subset) for subset in subsets),
+        *(comparison("single", nemotron, b, *subset) for subset in subsets),
     ]
 
 
@@ -2100,3 +2128,195 @@ def test_t17_9_t17_6s_own_run_logs_no_warning(t17_6):
     """T17.9: T17.6's own run, whose meta gives wall_seconds 2700.0, logs no WARNING record
     of filings.summary."""
     assert warnings_of(t17_6) == []
+
+
+# --- T17.10: nemotron-off-2 made, and compared with nemotron-off -------------------------------
+
+NEMOTRON_OFF_2 = ("single", "nemotron-off-2")
+NEMOTRON_OFF_REPEAT = ("single", "nemotron-off-repeat")
+T17_10_RUNS = ("nemotron-off", "nemotron-off-2", "haiku-1", "haiku-1-repeat")
+# The copy: nemotron-off's grades of these questions are ungraded too.
+T17_10_COPY_UNGRADED = (3, 8, 18)
+# The fifth entry of other_comparisons in T17.10: 86 against 86 correct (tolerance 1e-12).
+T17_10_PAIR = comparison(
+    "single",
+    "nemotron-off-2",
+    "nemotron-off",
+    None,
+    0.0,
+    (-3.3333333333333335, 3.3333333333333335),
+    flips=6,
+)
+
+
+def cells_of(setting: str, run: str) -> Counter:
+    """The (doc_type, question_type, status, grade) of each question of <setting>/<run>,
+    counted."""
+    return Counter(
+        (document_of(i)[0], question_type_of(i), *status_and_grade(setting, run, i))
+        for i in QUESTIONS
+    )
+
+
+def t17_10_files() -> dict[str, list | dict]:
+    """T17.6's files with the answer rows, the meta and the grades of nemotron-off-2 added
+    (T17.10); numeric.jsonl stays as in T17.6, with no row of nemotron-off-2."""
+    for i, (off, off_2, flip) in T17_10_TABLE.items():  # TESTING's premises on its table
+        assert single_nemotron_off(i) == off, i
+        assert ((off[1] == "correct") != (off_2[1] == "correct")) == flip, i
+        question_type = "metrics-generated" if i in (26, 29) else "domain-relevant"
+        assert (document_of(i)[0], question_type_of(i)) == ("10k", question_type), i
+    # Each change has its opposite in the same document type and question type, so that
+    # nemotron-off-2 has every count of nemotron-off.
+    assert cells_of(*NEMOTRON_OFF_2) == cells_of("single", "nemotron-off")
+    files = t17_6_files()
+    files[answers_path(*NEMOTRON_OFF_2)] = [answer_row(*NEMOTRON_OFF_2, i) for i in QUESTIONS]
+    files["results/answers/single/nemotron-off-2-meta.json"] = {"wall_seconds": 2700.0}
+    files[GRADER] = grader_rows((*T17_6_RUN_KEYS, NEMOTRON_OFF_2))
+    assert (len(files[GRADER]), len(files[NUMERIC])) == (585, 60)
+    return files
+
+
+def t17_10_copy_files() -> dict[str, list | dict]:
+    """T17.10's copy: its files, with nemotron-off's grades of questions 3, 8 and 18
+    ungraded as that of question 133 is, and nemotron-off-repeat added, with the answer rows,
+    the meta and the grades of T17.6's nemotron-off."""
+    files = t17_10_files()
+    grades = files[GRADER]
+    ungraded = grade_row("single", "nemotron-off", 133)
+    assert ungraded["label"] == "ungraded"
+    for i in T17_10_COPY_UNGRADED:
+        k = row_index(grades, run="nemotron-off", id=qid(i))
+        assert grades[k]["label"] == "correct", i
+        grades[k] = ungraded | {"id": qid(i), "custom_id": f"single__nemotron-off__{qid(i)}"}
+    repeat_rows = [answer_row(*NEMOTRON_OFF_REPEAT, i) for i in QUESTIONS]
+    assert repeat_rows == files[answers_path("single", "nemotron-off")]  # T17.6's rows
+    files[answers_path(*NEMOTRON_OFF_REPEAT)] = repeat_rows
+    files["results/answers/single/nemotron-off-repeat-meta.json"] = {"wall_seconds": 2700.0}
+    files[GRADER] = sorted(grades + grader_rows([NEMOTRON_OFF_REPEAT]), key=by_key)
+    assert len(files[GRADER]) == 732
+    # TESTING's premises: nemotron-off has 6 rows error or ungraded, more than 5, of which
+    # only its 2 error rows were known when it was collected; the repeat has 3.
+    for run, expected in (("nemotron-off", (2, 4)), ("nemotron-off-repeat", (2, 1))):
+        statuses = [row["status"] for row in files[answers_path("single", run)]]
+        missing = statuses.count("error") + statuses.count("not_run")
+        labels = [row["label"] for row in files[GRADER] if row["run"] == run]
+        assert (missing, labels.count("ungraded")) == expected, run
+    return files
+
+
+def expected_t17_10() -> dict:
+    """TESTING's values of T17.10: those of T17.6, except runs, the fifth entry of
+    other_comparisons and grader."""
+    assert LABELS["nemotron-off-2"] == LABELS["nemotron-off"]  # TESTING's premise
+    expected = expected_t17_6("fixture")
+    expected["runs"].insert(1, expected_run(*NEMOTRON_OFF_2))
+    others = expected["other_comparisons"]
+    assert others[4] == comparison("single", "nemotron-off-2", "nemotron-off")  # T17.6's
+    others[4] = T17_10_PAIR
+    expected["grader"] = grader_figures(585, 2, 2, 2.08468, 0.0035635555555555555)
+    return expected
+
+
+def expected_t17_10_copy() -> dict:
+    """TESTING's other_comparisons of T17.10's copy, the one value that its test compares:
+    T17.6's thirteen entries with their figures, and nemotron-off-repeat as b of the third
+    entry and as a of the seven subsets. The fifth keeps nemotron-off-2 and nemotron-off,
+    with null figures: the repeat ran in another server process (SPEC 13, 17)."""
+    others = other_comparisons("haiku-1-repeat", T17_6_SUBSETS, nemotron="nemotron-off-repeat")
+    return {"other_comparisons": others}
+
+
+@pytest.fixture(scope="module")
+def t17_10(tmp_path_factory) -> Ran:
+    """T17.10's repository after one run of main."""
+    return run_once(tmp_path_factory.mktemp("t17_10") / "repo", t17_10_files(), expected_t17_10())
+
+
+@pytest.fixture(scope="module")
+def t17_10_copy(tmp_path_factory) -> Ran:
+    """The copy of T17.10's repository, in which nemotron-off-repeat stands in, after one run
+    of main."""
+    repo = tmp_path_factory.mktemp("t17_10_copy") / "repo"
+    return run_once(repo, t17_10_copy_files(), expected_t17_10_copy())
+
+
+def test_t17_10_returns_0_and_writes_the_keys_of_spec_17(t17_10):
+    """T17.10 (SPEC 17, 23.1): main returns 0 and writes results/summary.json with exactly
+    the keys of SPEC 17; its schema, questions, retrieval and spend_usd as in T17.6."""
+    check_returns_0_and_keys(t17_10, ("schema", "questions", "retrieval", "spend_usd"))
+
+
+def test_t17_10_meta(t17_10):
+    """T17.10 (SPEC 16, 17): meta as in T17.6."""
+    check_meta(t17_10)
+
+
+def test_t17_10_runs_in_order(t17_10):
+    """T17.10 (SPEC 17): nemotron-off, nemotron-off-2, haiku-1 and haiku-1-repeat, in that
+    order, all in the single setting."""
+    check_runs_in_order(t17_10)
+
+
+@pytest.mark.parametrize("run", T17_10_RUNS)
+def test_t17_10_run_entry(t17_10, run):
+    """T17.10 (SPEC 12.1 to 12.5, 17): a run's entry, all but its cost; nemotron-off-2 has
+    the label of [runs.nemotron-off-2], which is that of nemotron-off, and every value of
+    nemotron-off."""
+    assert_run(t17_10, ("single", run), without=("cost_per_1000_usd",))
+
+
+@pytest.mark.parametrize("run", T17_10_RUNS)
+def test_t17_10_cost_per_1000_questions(t17_10, run):
+    """T17.10 (SPEC 12.6, 17): a run's cost per 1,000 questions; nemotron-off-2's is that of
+    nemotron-off, from the wall_seconds of its own meta."""
+    assert_run(t17_10, ("single", run), only=("cost_per_1000_usd",))
+
+
+def test_t17_10_other_comparisons(t17_10):
+    """T17.10 (SPEC 13, 17): T17.6's thirteen other comparisons, the fifth with the figures
+    of nemotron-off-2 against nemotron-off in place of its null ones: d 0.0, its bootstrap
+    and 6 flips. Questions 1 and 16 change their label but not whether they are correct, so
+    they are not flips."""
+    assert_values(
+        summary_of(t17_10).get("other_comparisons"),
+        t17_10.expected["other_comparisons"],
+        "other_comparisons",
+    )
+
+
+def test_t17_10_grader(t17_10):
+    """T17.10 (SPEC 11.1, 12.6, 17): the grades of T17.6's three runs and of nemotron-off-2,
+    whose question 133 is ungraded too, and their cost."""
+    assert_top(t17_10, "grader")
+
+
+def test_t17_10_the_other_values_of_t17_6(t17_10):
+    """T17.10 (SPEC 11.2, 13, 17): main_comparison, grader_checks and prices as in T17.6:
+    numeric_agreement_by_run keeps T17.6's three entries, since nemotron-off-2 has no row in
+    numeric.jsonl, and prices names the GPU once."""
+    check_by_run(t17_10)
+    summary = summary_of(t17_10)
+    for name in ("main_comparison", "grader_checks", "prices"):
+        assert_values(summary.get(name), t17_10.expected[name], name)
+
+
+def test_t17_10_logs_no_warning(t17_10):
+    """T17.10: the run logs no WARNING record of filings.summary."""
+    assert warnings_of(t17_10) == []
+
+
+def test_t17_10_the_copy_in_which_the_repeat_stands_in(t17_10_copy):
+    """T17.10's copy (SPEC 13, 17): nemotron-off fails at grading, and nemotron-off-repeat,
+    graded in full with 3 such rows, stands in. main returns 0, and other_comparisons has
+    T17.6's thirteen entries, with nemotron-off-repeat as b of the third and as a of the
+    seven subsets, whose figures are T17.6's; the fifth keeps nemotron-off-2 and
+    nemotron-off, with null figures, though nemotron-off-2 was made. Nothing else of the
+    copy is compared."""
+    summary = summary_of(t17_10_copy)
+    assert t17_10_copy.returned == 0
+    assert_values(
+        summary.get("other_comparisons"),
+        t17_10_copy.expected["other_comparisons"],
+        "other_comparisons",
+    )
