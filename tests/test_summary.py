@@ -1102,8 +1102,11 @@ RUN_FIGURES = {
     },
 }
 RUN_FIGURES[("single", "haiku-2")] = RUN_FIGURES[("single", "haiku-1")]  # its rows repeat them
-# T17.10: nemotron-off-2 has every value of nemotron-off, its cost from its own meta.
-RUN_FIGURES[("single", "nemotron-off-2")] = RUN_FIGURES[("single", "nemotron-off")]
+# T17.10: nemotron-off-2 has every value of nemotron-off but the list cost, from its own meta,
+# whose wall_seconds is 3600.0: gpu_per_1000(3600, 150) = 2012/375.
+RUN_FIGURES[("single", "nemotron-off-2")] = RUN_FIGURES[("single", "nemotron-off")] | {
+    "cost": (5.365333333333333, None)
+}
 
 # T17.7: citation_correct and citation_correct_among_correct, each (value, n).
 T17_7_CITATIONS = {
@@ -2160,7 +2163,9 @@ def cells_of(setting: str, run: str) -> Counter:
 
 def t17_10_files() -> dict[str, list | dict]:
     """T17.6's files with the answer rows, the meta and the grades of nemotron-off-2 added
-    (T17.10); numeric.jsonl stays as in T17.6, with no row of nemotron-off-2."""
+    (T17.10); numeric.jsonl stays as in T17.6, with no row of nemotron-off-2. Its meta's
+    wall_seconds, 3600.0, is neither nemotron-off's 2700.0 nor the 1,800 s span of T17.6's
+    decoy, so that its cost can come only from its own meta."""
     for i, (off, off_2, flip) in T17_10_TABLE.items():  # TESTING's premises on its table
         assert single_nemotron_off(i) == off, i
         assert ((off[1] == "correct") != (off_2[1] == "correct")) == flip, i
@@ -2171,7 +2176,7 @@ def t17_10_files() -> dict[str, list | dict]:
     assert cells_of(*NEMOTRON_OFF_2) == cells_of("single", "nemotron-off")
     files = t17_6_files()
     files[answers_path(*NEMOTRON_OFF_2)] = [answer_row(*NEMOTRON_OFF_2, i) for i in QUESTIONS]
-    files["results/answers/single/nemotron-off-2-meta.json"] = {"wall_seconds": 2700.0}
+    files["results/answers/single/nemotron-off-2-meta.json"] = {"wall_seconds": 3600.0}
     files[GRADER] = grader_rows((*T17_6_RUN_KEYS, NEMOTRON_OFF_2))
     assert (len(files[GRADER]), len(files[NUMERIC])) == (585, 60)
     return files
@@ -2261,15 +2266,17 @@ def test_t17_10_runs_in_order(t17_10):
 @pytest.mark.parametrize("run", T17_10_RUNS)
 def test_t17_10_run_entry(t17_10, run):
     """T17.10 (SPEC 12.1 to 12.5, 17): a run's entry, all but its cost; nemotron-off-2 has
-    the label of [runs.nemotron-off-2], which is that of nemotron-off, and every value of
-    nemotron-off."""
+    the label of [runs.nemotron-off-2], which is that of nemotron-off, and every other value
+    of nemotron-off."""
     assert_run(t17_10, ("single", run), without=("cost_per_1000_usd",))
 
 
 @pytest.mark.parametrize("run", T17_10_RUNS)
 def test_t17_10_cost_per_1000_questions(t17_10, run):
-    """T17.10 (SPEC 12.6, 17): a run's cost per 1,000 questions; nemotron-off-2's is that of
-    nemotron-off, from the wall_seconds of its own meta."""
+    """T17.10 (SPEC 12.6, 17): a run's cost per 1,000 questions. nemotron-off-2's list is
+    gpu_per_1000(3600, 150) = 2012/375 = 5.365333333333333, from the wall_seconds of its own
+    meta, with batch null and nemotron-off's basis; nemotron-off keeps 4.024, from its own
+    2700.0."""
     assert_run(t17_10, ("single", run), only=("cost_per_1000_usd",))
 
 
