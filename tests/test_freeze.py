@@ -595,7 +595,7 @@ def test_t14_4_eval_toml_holds_the_values_of_spec(repo_root):
     assert (grader["model"], grader["effort"], grader["max_tokens"]) == (
         "claude-opus-5-5",
         "high",
-        8192,
+        4096,  # set from the development runs (SPEC 11.1)
     )
 
     prices = config["prices"]  # SPEC 1
