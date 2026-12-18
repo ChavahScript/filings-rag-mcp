@@ -1772,7 +1772,7 @@ An item lists the pages that it needs, each once. A fact that the document print
 
 **How they are checked.** An independent second pass reads the PDF pages and the items, not the first pass's notes:
 
-- every quote must be found on its page (`alnum_stream` match, section 3.3);
+- every quote's `alnum_stream` (section 3.3) must not be empty, since the empty string is in every page, and must be found within the `alnum_stream` of its page;
 - every answer is worked out again;
 - the evidence pages alone must be enough to answer the question, and each of them must hold part of what is needed;
 - the question must have one correct answer in the document, and name what it needs (company, period, unit).
