@@ -601,6 +601,13 @@ BASE_LINE = (
     "0x0000000000000001, Not Active"
 )
 
+# The line that driver 620.70.06 printed at M5, its four application-clock values deprecated.
+DEPRECATED = "[Requested functionality has been deprecated]"
+M5_LINE = (
+    f"2026/12/18 06:55:47.602, 210 MHz, 2040 MHz, {DEPRECATED}, {DEPRECATED}, {DEPRECATED}, "
+    f"{DEPRECATED}, 0x0000000000000001, Not Active"
+)
+
 
 def clock_header() -> str:
     """The header H of TESTING T10.19, as this host's driver prints it."""
@@ -636,6 +643,16 @@ def test_t10_19_clock_lock():
     assert clock_lock(clock_file(_with_value(8, "Active"), header=older)) == [
         "clocks_throttle_reasons.applications_clocks_setting"
     ]
+
+
+def test_t10_19_clock_lock_on_the_line_of_m5():
+    """T10.19: on driver 620.70.06 the deprecated values compare equal, so only the event
+    reason can show an -ac setting (SPEC 10.1)."""
+    values = M5_LINE.split(", ")
+    assert len(values) == 9 and values[3:7] == [DEPRECATED] * 4  # TESTING's premise
+    assert clock_lock(clock_file(M5_LINE)) == []
+    active = ", ".join(values[:8] + ["Active"])
+    assert clock_lock(clock_file(active)) == ["clocks_event_reasons.applications_clocks_setting"]
 
 
 def test_t10_19_record_clocks(tmp_path):
