@@ -989,10 +989,13 @@ In `no verdict`, [run] is the failed run, `nemotron-off` or `haiku-1`, never its
 
 - `nemotron-on` − `haiku-1`, `sonnet` − `haiku-1`, `nemotron-on` − `nemotron-off`;
 - `haiku-2` − `haiku-1`, with the number of questions whose correct or not-correct status differs (flips);
+- `nemotron-off-2` − `nemotron-off`, with its flips, as for Haiku, only when `nemotron-off-2` was made (below);
 - `shared/nemotron-off` − `shared/haiku`;
 - the main comparison within each document type and question type. These are descriptive, and their intervals are wide.
 
 They pair the correct indicators of section 12.1, with no imputation. Each takes the bootstrap above with n, its number of pairs, in place of 150 (`rng.integers(0, n, size=(100_000, n))`, and the sums divided by n), and with a generator of its own, made from the same seed.
+
+**`nemotron-off-2` − `nemotron-off`** pairs two runs of the same requests in one server process (section 15, step 7), so its flips count what changes within one process, not between server starts (section 0, "Repeats"). It is left out when `nemotron-off-2` was not made: when it was dropped for a repeat of `nemotron-off` in the same session (above), not started before the stop line, or dropped under section 15. It is also left out once `nemotron-off-repeat` stands in for `nemotron-off`. When `nemotron-off-2` was made, that repeat can only come from a third GPU session, after a failure found only at grading (above), so from another server process: its flips against `nemotron-off-2` would add the differences between server starts. Until the repeat stands in, the pair uses the failed `nemotron-off`, the run in use, as the other comparisons do.
 
 Cost and latency are reported with their definitions, and no test is run on them.
 
