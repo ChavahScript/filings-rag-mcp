@@ -1292,6 +1292,8 @@ With no busy line, every figure but `n` and `idle_lines` is `null`, and the list
 
 One more file is written on the Mac only: `data/runs/host-done.txt`, holding a UTC time, which the session creates when it has finished with the host, for any reason, and which releases the host (PLAN M5).
 
+Before `start.sh`, the session moves everything that earlier sessions left in the host's `data/runs/`, but this session's `step0-…` and `clock-q-…` files, the `<setting>/packet.json` and `<setting>/prompts.jsonl` that it copies there again, and the `old-…` folders, into a new `data/runs/old-<YYYYMMDDTHHMMZ>/` there, with `mv`; the `old-…` folders stay on the host and are not copied to the Mac (PLAN M5).
+
 Each line of `rows.jsonl` has exactly these keys: `id` and `prompt_sha256` (strings, from `prompts.jsonl`); `status` (`answered`, `error` or `not_run`); `reason` (`null`, `model_mismatch`, `stop_line`, or the error's class name and HTTP status as for the answer rows below, such as `"HTTPError 500"`); `attempts` (int, 0 if never sent); `sent`, `t_first_token`, `t_first_answer` and `t_end` (clock seconds as floats, or `null`); `completion` (the whole text, reasoning included, or `null`); `finish_reason` (string or `null`); `prompt_tokens` and `completion_tokens` (int or `null`); `models` (list of strings, 23.1).
 
 **`prompts.jsonl`** (`data/runs/<setting>/`, written by `retrieve`) has one object per question, in the order of the question list, with exactly `id`, `prompt_sha256` (of the prompt's UTF-8 bytes) and `prompt`.
