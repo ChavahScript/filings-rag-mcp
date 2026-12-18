@@ -1,6 +1,7 @@
 """TESTING section 16: the results files and collect (SPEC 16, 10.1, 10.3).
 
-T16.3 (run_meta) is in tests/test_meta.py. The temporary repository of T16.2 is made with
+T16.3 (run_meta) is in tests/test_meta.py, and T16.4 and T16.5 (the session scripts) are in
+tests/test_host_scripts.py. The temporary repository of T16.2 is made with
 the local git command, with no global or system git configuration; nothing is fetched or
 pushed, and every file in it is made up for the test.
 """
