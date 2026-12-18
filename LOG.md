@@ -2321,3 +2321,98 @@ In order:
 5. Bring AGENT-WORKFLOW's state and roles to the end of the first development pass
 6. Fill the database volume and image sizes in DATA
 7. Add the log of the tenth fix pass (this entry)
+
+## 2026-12-18: Development runs, the second pass (PLAN M5)
+
+Claude Haiku (`haiku-1`) and Claude Sonnet (`sonnet`) answered the 30 questions of the development set again, with the prompts and the request keys of the first pass, and the grader graded every `answered` row of the four runs again, the Nemotron rows of the first pass included, at the grader's `max_tokens` of 4,096 (M2c). This is the second development pass (SPEC 15, step 3; PLAN M5). Nemotron did not run again: no amendment since the first pass changed the prompts, the Nemotron request or the reading of the answers (the ninth fix pass, part b, point 6). `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `docs/`, `uv.lock` and `pyproject.toml` are as at d181c9f.
+
+**Not run:** no GPU host, no `ssh`, no AWS and no SEC call, and no database: the prompts were read from `data/runs/dev/prompts.jsonl`. The network carried only the Anthropic API requests of `filings.run_claude`, 60 requests with one attempt each, and of `filings.grade`, 2 batch creations, their polls and their results. Each command ran under `caffeinate -i`, as `uv run --offline`, which syncs no package, with its output in the git-ignored `data/logs/`.
+
+The numbers in brackets are those of the commit list below.
+
+### Before anything was sent
+
+- **The prompts are the first pass's.** For each of the 30 prompts of `data/runs/dev/prompts.jsonl`, the SHA-256 of its UTF-8 bytes equals its own `prompt_sha256` and that of its row in the committed `results/answers/dev/haiku-1.jsonl` and `sonnet.jsonl`: 30 of 30 in each, with the ids in the same order. The file's SHA-256 is still the `prompts_sha256` of `results/packets/dev.json`.
+- **`config/eval.toml`:** `[grader].max_tokens` is 4096.
+- **The ledger:** 360 lines and no open reservation; `filings.budget.ledger_total` gives 0.8184591000000002, part c's total of $0.8184591.
+
+### The commands
+
+Each `--budget-usd` is 15 minus the ledger total at the command's start, by `ledger_total`, rounded down to the millionth, as in parts a and c (SPEC 15). None found an open reservation. Each ran as `caffeinate -i uv run --offline python -m filings.<module> … --budget-usd <B>`.
+
+| Command | Ledger total at its start | `--budget-usd` | Limit | UTC, by its meta | Result |
+|---|---|---|---|---|---|
+| `filings.run_claude --setting dev --run haiku-1` | 0.8184591 | 14.181540 | 14.9999991 | 09:43:57 to 09:44:09 | exit 0, 30 `answered` [1] |
+| `filings.run_claude --setting dev --run sonnet` | 0.8442587 | 14.155741 | 14.9999997 | 09:44:17 to 09:44:26 | exit 0, 30 `answered` [2] |
+| `filings.grade --setting dev` | 1.2877207 | 13.712279 | 14.9999997 | 09:44:37 to 09:47:42 | exit 0, "graded 120 rows, 0 of them ungraded" [3] |
+
+The limits of the two runs are those of their first log line, min(T0 + L, 100); the grading's is the same sum. `budget_stopped` is false in the three metas.
+
+### The Claude runs
+
+A script read the answer rows and metas of both passes, the first pass's from git, and the ledger. TTFA and total are by nearest rank over the 30 rows (SPEC 12.4), through `filings.metrics.nearest_rank`; tokens are over the 30 rows.
+
+| Run | Pass | Input mean | Input max | Output mean | Output max | TTFA p50 | TTFA p90 | Total p50 | Total p90 | Total max | Spend |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `haiku-1` | first | 6,259.4 | 7,241 | 468.9 | 1,019 | 1.53 s | 2.15 s | 2.29 s | 3.17 s | 4.68 s | $0.0258111 |
+| `haiku-1` | second | 6,259.4 | 7,241 | 468.1 | 936 | 1.70 s | 2.43 s | 2.35 s | 3.74 s | 4.89 s | $0.0257996 |
+| `sonnet` | first | 6,259.4 | 7,241 | 224.5 | 562 | 0.56 s | 1.07 s | 1.65 s | 3.26 s | 5.02 s | $0.4429020 |
+| `sonnet` | second | 6,259.4 | 7,241 | 226.3 | 590 | 0.69 s | 1.16 s | 1.73 s | 3.30 s | 4.79 s | $0.4434620 |
+
+- **The rows of the second pass.** In each run: 30 rows with unique ids, in the order of `prompts.jsonl` and with its prompt SHA-256, each with the keys of the first pass's rows; 30 `answered`, each in 1 attempt, all with `stop_reason` `end_turn`, and `model` `claude-haiku-5-5` or `claude-sonnet-5-5` in 30 of 30; no flag, refusal, error or cache token. The input tokens add up to 187,781 in each run and pass. Output tokens include thinking.
+- **The answers.** `final_answer` parses for 30 of 30 in each run. The same three are declined in both runs, as in the first pass: `dev-02`, `dev-07` and `dev-13`. No citation is bad. The text of every visible answer differs from the first pass's, and the final answer differs in 11 of 30 in each run: for `haiku-1`, `dev-03`, `dev-04`, `dev-08`, `dev-11`, `dev-12`, `dev-19`, `dev-20`, `dev-23`, `dev-24`, `dev-27` and `dev-28`; for `sonnet`, `dev-03`, `dev-04`, `dev-05`, `dev-08`, `dev-12`, `dev-19`, `dev-20`, `dev-23`, `dev-24`, `dev-27` and `dev-28`. No label changed (below).
+- **Citations.** Sonnet's answers to `dev-04`, `dev-06` and `dev-29`, none of them declined, cite no passage, and its declined `dev-13` now cites one; in the first pass, only that `dev-13` cited nothing. Every Haiku answer cites at least one passage, in both passes.
+
+### The grading
+
+- **The batches** (`results/grades/dev/batches.jsonl`): two more lines, of 100 and 20 requests, both attempt 1. They were created at 09:44:38Z and found ended at 09:47:40Z and 09:47:41Z: 182 s and 183 s, polled every 60 s (`poll_seconds`). The first pass's two lines stay as they were.
+- **Reservations:** 120, one per request at its bound at the batch price: $5.559788 in all at `max_tokens` 4,096, against part c's $10.473714 at 8,192. Each was settled when its batch ended.
+- **The rows:** 120, one per `answered` row of the four runs, with unique keys (setting, run, id), sorted, and the custom ids `dev__<run>__<id>`. Every grade took 1 attempt, with no failure, so `max_tokens` is among the failures of no row, and none is `ungraded`. A grade is `declined` exactly when its answer row is `declined`.
+- **The Nemotron answers** of the first pass are unchanged: `git diff --stat` on `results/answers/dev/nemotron-off.jsonl`, `nemotron-on.jsonl` and their two metas prints nothing.
+- **The grader's tokens** (`usage`; output tokens include thinking) and cost, by the run graded:
+
+| Run | Input mean | Input max | Output mean | Output max | Cost |
+|---|---|---|---|---|---|
+| `haiku-1` | 1,019.1 | 1,462 | 84.1 | 246 | $0.086384 |
+| `sonnet` | 1,027.0 | 1,466 | 86.8 | 328 | $0.087672 |
+| `nemotron-off` | 940.4 | 1,292 | 120.3 | 432 | $0.092502 |
+| `nemotron-on` | 862.2 | 1,057 | 106.9 | 422 | $0.083814 |
+| All 120 | 962.2 | 1,466 | 99.5 | 432 | $0.350372 |
+
+- **Against `max_tokens`:** the largest output, 432 tokens, is about a tenth of 4,096. In all: 115,461 input and 11,945 output tokens, $0.350372 at the batch price, or $0.0029198 a grade.
+- **The labels**, by run, are those of the first pass (`git show 0dc3b3f:results/grades/dev/grader.jsonl`), row for row: both files have the same 120 keys, and no label changed in any run.
+
+| Run | Pass | `correct` | `incorrect` | `declined` | `ungraded` |
+|---|---|---|---|---|---|
+| `haiku-1` | first, second | 26, 26 | 1, 1 (`dev-19`) | 3, 3 (`dev-02`, `dev-07`, `dev-13`) | 0, 0 |
+| `sonnet` | first, second | 26, 26 | 1, 1 (`dev-19`) | 3, 3 (`dev-02`, `dev-07`, `dev-13`) | 0, 0 |
+| `nemotron-off` | first, second | 22, 22 | 6, 6 (`dev-05`, `dev-13`, `dev-18`, `dev-19`, `dev-24`, `dev-30`) | 2, 2 (`dev-02`, `dev-07`) | 0, 0 |
+| `nemotron-on` | first, second | 23, 23 | 4, 4 (`dev-10`, `dev-12`, `dev-19`, `dev-30`) | 3, 3 (`dev-02`, `dev-07`, `dev-13`) | 0, 0 |
+
+### The ledger
+
+`results/spend.jsonl` [4]: 720 lines, 360 of them from this pass: 60 reservations and 60 settlements of `filings.run_claude`, and 120 and 120 of `filings.grade`, under the same keys as in the first pass, such as `dev/haiku-1/dev-01#1` and `dev__haiku-1__dev-01#1` (SPEC 11.1, 15). No reservation is open. The pass spent $0.8196336: $0.0257996 for `haiku-1`, $0.443462 for `sonnet` and $0.350372 for the grading, against SPEC 15's estimate of $0.8185257. The total is $1.6380927 (`ledger_total` gives 1.6380927000000012), all of it development spend, which leaves $13.3619073 of the $15 for both passes.
+
+### What went differently from the first pass
+
+- Nothing failed, and no command ran twice. Each command had a smaller budget than in the first pass, since the $15 is shared (SPEC 15), and none came near it.
+- The grading's batches took 182 s and 183 s, against 122 s and 123 s, and reserved about half as much, with `max_tokens` 4,096 in place of 8,192.
+- The text of every Claude answer changed, and the final answer of 11 in each run, but no label did.
+- Sonnet left three answers that are not declined without a citation (above).
+- **The committed-text check** over every tracked file, 160 read, finds the whole answer of `financebench_id_00563` in `results/answers/dev/sonnet.jsonl` now, in the visible answer of `dev-28`, as a program that printed ids only placed it, and no longer in `haiku-1.jsonl`, whose answer to `dev-28` no longer has it. It is under `results/`, where the ruling of 2026-12-18 expects such matches (the ninth fix pass, part b, point 18). H4's check, outside `results/`, finds nothing.
+
+### Checks
+
+- `pytest -q -p no:cacheprovider -m "not db and not gpu"`, with `TMPDIR` under `.pytest_cache/`, after the commits of the results: 817 passed and 19 deselected.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 143 files read. No question text, no 6-word run of a question or of an answer, and no whole answer.
+- No commit of this pass has a co-author line, and `git status` is clean but for git-ignored files.
+
+### Commits
+
+In order:
+
+1. Add the haiku-1 answers of the second development pass
+2. Add the sonnet answers of the second development pass
+3. Add the grades of the second development pass
+4. Add the second development pass to the API spend ledger
+5. Add the log of the second development pass (this entry)
