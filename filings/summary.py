@@ -65,9 +65,14 @@ OTHER_COMPARISONS = (
     ("single", "sonnet", "haiku-1"),
     ("single", "nemotron-on", "nemotron-off"),
     ("single", "haiku-2", "haiku-1"),
+    ("single", "nemotron-off-2", "nemotron-off"),
     ("shared", "nemotron-off", "haiku"),
 )
-FLIPS_PAIR = ("haiku-2", "haiku-1")
+# SPEC 13: nemotron-off-2 − nemotron-off pairs two runs of one server process. It always names
+# these two runs, and it is not made once nemotron-off-repeat, from another process, stands in.
+SAME_PROCESS_PAIR = ("nemotron-off-2", "nemotron-off")
+# The comparisons that count flips (SPEC 13, 17).
+FLIPS_PAIRS = (("haiku-2", "haiku-1"), SAME_PROCESS_PAIR)
 
 STATUSES = ("answered", "refused", "no_answer", "error", "not_run")
 LABELS = ("correct", "incorrect", "declined", "ungraded")
@@ -829,26 +834,33 @@ def _comparison(setting: str, a: Run | None, b: Run | None, names, subset, index
     found = _intervals(x, y, cfg)
     entry["difference_points"] = found.difference
     entry["ci95_bootstrap_points"] = list(found.bootstrap)
-    if names == FLIPS_PAIR and subset is None:
+    if names in FLIPS_PAIRS and subset is None:
         entry["flips"] = flips([v == 1 for v in x], [v == 1 for v in y])
     return entry
+
+
+def _compared_runs(
+    runs: dict[tuple[str, str], Run], setting: str, a: str, b: str
+) -> tuple[Run | None, Run | None]:
+    """The two runs that a comparison of SPEC 13 pairs: each one's run in use. The exception
+    is nemotron-off-2 − nemotron-off, which pairs the two runs as made, a failed nemotron-off
+    included, and is not made, (None, None), once nemotron-off-repeat stands in."""
+    if (a, b) == SAME_PROCESS_PAIR:
+        made = runs.get((setting, b))
+        if _in_use(runs, setting, b) is not made:
+            return None, None
+        return runs.get((setting, a)), made
+    return _in_use(runs, setting, a), _in_use(runs, setting, b)
 
 
 def other_comparisons(
     runs: dict[tuple[str, str], Run], questions: list[Question], cfg: dict
 ) -> list[dict]:
     """The comparisons of SPEC 13 with an interval by the same bootstrap and no verdict, on
-    the correct indicators of SPEC 12.1, in its order."""
+    the correct indicators of SPEC 12.1, in its order: all thirteen, each in its place, with
+    null figures where SPEC 13 does not make one (SPEC 17)."""
     entries = [
-        _comparison(
-            setting,
-            _in_use(runs, setting, a),
-            _in_use(runs, setting, b),
-            (a, b),
-            None,
-            None,
-            cfg,
-        )
+        _comparison(setting, *_compared_runs(runs, setting, a, b), (a, b), None, None, cfg)
         for setting, a, b in OTHER_COMPARISONS
     ]
     run_a = _in_use(runs, MAIN_SETTING, MAIN_A)
