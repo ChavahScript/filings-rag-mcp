@@ -174,7 +174,7 @@ uv run --no-project --python 3.13 --with pypdfium2==5.15.2 python -I \
 
 ## Development PDFs (SPEC 21)
 
-These are not downloaded yet; that happens at data prep ([PLAN](PLAN.md)). They come from the same commit, and their companies are not among FinanceBench's 32. The sizes and git blob SHA-1 values come from the same tree listing, through `docs/checks/pdf_files.py`:
+These were downloaded at data prep ([PLAN](PLAN.md), M3) on 2026-12-17, and checked against the table below; the checks are in [LOG](../LOG.md), "2026-12-17: Data prep (PLAN M3)". They come from the same commit, and their companies are not among FinanceBench's 32. The sizes and git blob SHA-1 values come from the same tree listing, through `docs/checks/pdf_files.py`:
 
 | File | Bytes | Git blob SHA-1 |
 |---|---|---|
@@ -203,7 +203,7 @@ After the download:
 
 ## Embedding model (SPEC 5)
 
-This is not downloaded yet; that happens at data prep.
+This was downloaded at data prep on 2026-12-17, and checked against the table below; the checks are in [LOG](../LOG.md), "2026-12-17: Data prep (PLAN M3)".
 
 | | |
 |---|---|
@@ -317,8 +317,8 @@ The URLs, sizes and SHA-256 go to `results/edgar-demo.json`. The documents stay 
 |---|---|---|
 | FinanceBench file | Mac, `data/financebench/` | 958,087 bytes |
 | 84 PDFs | Mac, `data/financebench/pdfs/` | 165,527,662 bytes |
-| 6 development PDFs | Mac, `data/dev/pdfs/` | 7,272,517 bytes (not yet downloaded) |
-| Embedding model | Mac, `models/bge-base-en-v1.5/` | 436,524,393 bytes for the six files (not yet downloaded) |
+| 6 development PDFs | Mac, `data/dev/pdfs/` | 7,272,517 bytes (downloaded on 2026-12-17; LOG, "2026-12-17: Data prep (PLAN M3)") |
+| Embedding model | Mac, `models/bge-base-en-v1.5/` | 436,524,393 bytes for the six files (downloaded on 2026-12-17; LOG, "2026-12-17: Data prep (PLAN M3)") |
 | Database volume and image | Mac, Docker | [X] |
 | Nemotron FP8 | GPU host | 10,302,627,942 bytes (already there) |
 
