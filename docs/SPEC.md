@@ -1178,6 +1178,7 @@ The development runs (section 21) are the only runs before the freeze.
    - **The first pass:** all engines on the development set, `haiku-1` and `sonnet` on the Mac and `nemotron-off` and `nemotron-on` in a first GPU session of at most 45 minutes; then one grading of every `answered` row of the four runs. What it measures leads to the amendments made before the freeze.
    - **The second pass**, after those amendments: `haiku-1` and `sonnet` again, with the same request keys, then the grading again of every `answered` row of the four runs (section 11.1). The Nemotron rows of the first pass stay, and are graded again.
    - **Nemotron again** only if an amendment changes the prompts (retrieval or `prompts/answer.txt`), the Nemotron request (section 10.1) or the reading of the answers (sections 10.1 and 10.3). Both modes then run again, in another GPU session of at most 45 minutes, before the grading of the second pass.
+   - **The scripts check**, before the freeze: one GPU session of at most 45 minutes runs the session scripts of section 16 on the development set (PLAN M5), and its rows are not collected.
 4. **Freeze commit** (section 14).
 5. **Retrieval** of the 150 questions in both settings, which writes the prompts.
 6. **Claude, on the Mac:** `single/haiku-1`, `single/sonnet`, `single/haiku-2`, then `shared/haiku`.
@@ -1276,7 +1277,7 @@ A Claude run's meta adds `setting`, `run`, `run_config` (the run dict, 23.1), `b
 
 With no busy line, every figure but `n` and `idle_lines` is `null`, and the list is empty.
 
-**Files of a GPU session**, on the host under `~/work/filings-rag-mcp/data/runs/`. They are copied to the same paths on the Mac with rsync, and collected before the next session starts:
+**Files of a GPU session**, on the host under `~/work/filings-rag-mcp/data/runs/`. They are copied to the same paths on the Mac with rsync, and collected before the next session starts; those of the scripts check go to `data/runs/scripts-check/` instead, and its runs are not collected (PLAN M5):
 
 | Path | Written by | Format |
 |---|---|---|
