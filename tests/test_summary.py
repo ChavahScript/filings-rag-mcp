@@ -1766,6 +1766,13 @@ def retrieval_hash_differs(files: dict) -> None:
     rows[row_index(rows, id=qid(5))]["prompt_sha256"] = "0" * 64
 
 
+def repeat_key_twice(files: dict) -> None:
+    """The row of item 35 (nemotron-off, question 3) of grader-repeat.jsonl written twice."""
+    item, _, run, i = blind_items()[34]
+    assert (item, run, i) == (35, "nemotron-off", 3)
+    write_twice(files[GRADER_REPEAT], run=run, id=qid(i))
+
+
 def repeat_grade_without_first(files: dict) -> None:
     """The id of item 33's row of grader-repeat.jsonl set to that of question 7."""
     item, _, run, i = blind_items()[32]
@@ -1789,6 +1796,7 @@ HAIKU_1_Q141_TIMEOUT = ("single/haiku-1", "financebench_id_90141", "timeout")
 RETRIEVAL_NAMES = ("single/nemotron-off", "financebench_id_90005", RETRIEVAL_SINGLE)
 RETRIEVAL_ROW_MISSING = (*RETRIEVAL_NAMES, "no row in")
 RETRIEVAL_HASH_DIFFERS = (*RETRIEVAL_NAMES, "prompt SHA-256", "differs")
+REPEAT_KEY_TWICE = (GRADER_REPEAT, "single/nemotron-off/financebench_id_90003")
 REPEAT_GRADE_WITHOUT_FIRST = (GRADER_REPEAT, "single/nemotron-off/financebench_id_90007")
 
 
@@ -1865,6 +1873,13 @@ def test_t17_8_another_prompt_hash(tmp_path, monkeypatch):
     check_message(message, RETRIEVAL_HASH_DIFFERS)
 
 
+def test_t17_8_a_key_twice_in_grader_repeat_jsonl(tmp_path, monkeypatch):
+    """T17.8 (SPEC 11.4, 16, 17, Errors, check 4): a key twice in grader-repeat.jsonl raises
+    ValueError, naming the file and the key, and writes no summary."""
+    message = fault_message(tmp_path, monkeypatch, t17_7_files(), repeat_key_twice)
+    check_message(message, REPEAT_KEY_TWICE)
+
+
 def test_t17_8_a_repeat_grade_with_no_first_grade(tmp_path, monkeypatch):
     """T17.8 (SPEC 11.4, 17, Errors, check 4): a row of grader-repeat.jsonl whose key has no
     row in grader.jsonl."""
@@ -1936,3 +1951,39 @@ def test_t17_8_order_citations_of_a_run_then_next_statuses_then_repeat(
     """T17.8 (SPEC 17, Errors, checks 3 and 4): the citations of a run come before the
     statuses of the next, and grader-repeat.jsonl last."""
     check_message(fault_message(tmp_path, monkeypatch, t17_7_files(), *faults), expected)
+
+
+@pytest.mark.parametrize(
+    ("faults", "expected"),
+    [
+        pytest.param(
+            (haiku_1_q141_timeout, repeat_grade_without_first, repeat_key_twice),
+            HAIKU_1_Q141_TIMEOUT,
+            id="step-1-the-three-faults",
+        ),
+        pytest.param(
+            (repeat_grade_without_first, repeat_key_twice),
+            REPEAT_KEY_TWICE,
+            id="step-2-without-the-status",
+        ),
+        pytest.param(
+            (repeat_grade_without_first,), REPEAT_GRADE_WITHOUT_FIRST, id="step-3-without-the-copy"
+        ),
+    ],
+)
+def test_t17_8_order_statuses_then_keys_twice_then_first_grades(
+    tmp_path, monkeypatch, faults, expected
+):
+    """T17.8 (SPEC 17, Errors, checks 3 and 4): the statuses come first, since step 4 comes
+    after step 3; then the key twice in grader-repeat.jsonl, although the row of item 33, the
+    29th of the file, comes before the copy, the 31st: step 4 checks for keys twice before
+    first grades; without the copy, the row of item 33."""
+    files = t17_7_files()
+    for fault in faults:
+        fault(files)
+    if repeat_key_twice in faults:  # TESTING's premise: the places of the rows in the file
+        rows = files[GRADER_REPEAT]
+        assert (rows[28]["run"], rows[28]["id"]) == ("nemotron-off", qid(7))  # item 33's
+        assert (rows[29]["run"], rows[29]["id"]) == ("nemotron-off", qid(3))  # item 35's
+        assert rows[30] == rows[29]  # the copy
+    check_message(fault_message(tmp_path, monkeypatch, files), expected)
