@@ -2682,3 +2682,45 @@ In order:
 2. Give T17.6 to T17.10 the thirteen entries of other_comparisons
 3. Put the tests and code of T17.10 before the push and the freeze in AGENT-WORKFLOW
 4. Add the log of the twelfth fix pass, part b (this entry)
+
+## 2026-12-18: The twelfth fix pass, part c
+
+The test writer's M1f brought the tests to part b: T17.6, T17.7, T17.9 and T17.10 as written (main at dd5b6da), with 9 tests failing until the implementer's M2d, all on the missing fifth entry of `other_comparisons`. It noted a limit of T17.10. Both metas held `wall_seconds` 2700.0, and `nemotron-off-2`'s rows are `nemotron-off`'s outside the eight questions of its table, with the same mix and 86 against 86 correct, so its whole entry in `runs` equalled `nemotron-off`'s but for its name: a summary that took `nemotron-off-2`'s cost from `nemotron-off`'s meta would still have passed. `runs` has listed `single/nemotron-off-2` since before the twelfth fix pass, but no fixture had the run until T17.10, so that code had never met values that differ. The ruling of 2026-12-18: give `nemotron-off-2`'s meta a `wall_seconds` of its own, easy to check by hand, and change nothing else in the fixture. No rule and no figure of SPEC changed. Only TESTING and LOG changed; `tests/` is as M1f left it, and the test writer brings T17.10 to this part.
+
+**Not run:** no network, API, GPU, ssh or SEC call, no container, no database and no model. Every command ran offline (`uv run --offline`), and pytest with `-m "not db and not gpu"`. No file under `data/runs/` was read. The new figure was computed by `uv run --offline python -I -c` from SPEC 12.6's rule, without importing `filings`. No script was saved. Nothing was written outside the repository: pytest's temporary folders were under the git-ignored `.pytest_cache/`, and long output went to `data/logs/`.
+
+The numbers in brackets are those of the commit list below.
+
+### The change
+
+1. **TESTING T17.10** [1]. `results/answers/single/nemotron-off-2-meta.json` holds `wall_seconds` 3600.0, one hour, in place of 2700.0. The ruling gave 1800.0 as an example; 3600.0 was taken instead, since T17.6's decoy, `data/runs/single/nemotron-off/rows.jsonl`, which T17.10's fixture keeps, spans 1,800 s: with 1800.0, a summary that read that decoy for `nemotron-off-2` would get the right figure, 2.6826666666666665, and pass. One hour is as easy to check by hand: $0.8048 for the run's 150 questions. The `runs` row of the expected values gives `nemotron-off-2` every value of `nemotron-off` but `list` in `cost_per_1000_usd`, and a sentence after the table says what does not change. "How the expected values were made" counts this part. T17.10's copy is T17.10's fixture with two changes, so its `nemotron-off-2` meta holds 3600.0 too; it compares only `other_comparisons`, which reads no meta, and its repeat's meta is T17.6's `nemotron-off` meta, 2700.0, so its text did not change.
+
+### The new value and how it was computed
+
+`cost_per_1000_usd.list` of `nemotron-off-2` is `gpu_per_1000(3600, 150)`, the rule of SPEC 12.6: `wall_seconds` ÷ 3,600 × $0.8048 ÷ 150 × 1,000. As an exact fraction it is 2012/375, and in floating point 5.365333333333333, by three orders of the operations, each within 1e-12 of the fraction; TESTING gives it with T17.6's tolerance, 1e-12. The same computation first gave T12.5's figures, 2.6826666666666665 for 1,800 s and 4.024 for 2,700 s.
+
+### Values checked that do not change
+
+Only a run's GPU cost reads its meta's `wall_seconds` (SPEC 12.6, 17), and the meta's other keys are not read (T17.6). So these stay as part b left them:
+
+- `nemotron-off`'s cost, 4.024, from its own meta, 2700.0.
+- The rest of `nemotron-off-2`'s entry: `batch` `null` and `basis` in its cost, and its counts, cells, rates, `no_valid_citation`, `latency_s` and `tokens_mean`, which come from its rows; `latency_where` and `gpu_clocks`, fixed strings of SPEC 18.
+- `spend_usd`, 0: the ledger total, and T17.10 has no ledger.
+- `prices`: the GPU's item, once, with its price per hour, `"$0.8048 per hour"`, and not its hours.
+- `grader`, `main_comparison`, `numeric_agreement_by_run` and `other_comparisons`, the fifth entry's 86 against 86, 0.0, [−3.3333333333333335, 3.3333333333333335] and 6 flips included.
+- No WARNING record: the meta gives `wall_seconds`.
+
+### Checks
+
+- `pytest -q -p no:cacheprovider -m "not db and not gpu"`, with `TMPDIR` under `.pytest_cache/`: 9 failed, 824 passed and 19 deselected. The nine are the tests that M1f left failing until M2d, all on the fifth entry: T17.6's three, T17.7's, T17.9's three, T17.10's and its copy's. This part changed no test: T17.10's tests still write 2700.0 into `nemotron-off-2`'s meta until the test writer brings them to it. `tests/test_hygiene.py` again once this entry was written: 30 passed.
+- **The documents:** every table row has its header's number of cells, 113 tables with 969 body rows, as at dd5b6da, and every relative link (37) and anchor (10) resolves. Every Markdown file has as many code blocks as at dd5b6da.
+- `git diff dd5b6da --stat` names only `docs/TESTING.md` and `LOG.md`.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 143 files read. No question text, no 6-word run of a question or of an answer, and no whole answer. Over every tracked file, 160 read: only the whole answer of `financebench_id_00563`, in `results/answers/dev/sonnet.jsonl`, as the second pass's entry found.
+- No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this part has a co-author line.
+
+### Commits
+
+In order:
+
+1. Give nemotron-off-2 a wall time of its own in T17.10
+2. Add the log of the twelfth fix pass, part c (this entry)
