@@ -48,11 +48,11 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 - **Exit:** `dev/questions.jsonl` and `dev/dropped.json` (SPEC 21) are committed, and T21 passes.
 - **Done:** LOG, "2026-12-17: Development set, written (PLAN M4)" and "2026-12-17: Development set, checked (PLAN M4)": 30 items written, none dropped, and T21.1 to T21.3 pass at 29d0b0a.
 
-## M5. Development runs (SPEC 15, step 3)
+## M5. Development runs (SPEC 15, step 3): done on 2026-12-18
 
 - **Needs:** the owner's to-do 1 (Claude sign-in and budget).
 - **Claude:** Haiku and Sonnet live, and the grader through the Batch API (`filings.grade --setting dev`, SPEC 11.1), on the development set; two passes within $15 in all (SPEC 15).
-- **The two passes** (SPEC 15, step 3). The first ran on 2026-12-17 and 2026-12-18: LOG, "Development runs", parts a, b and c. The second, after the amendments that the first leads to: `haiku-1` and `sonnet` again, then the grading of every `answered` row of the four runs, the Nemotron rows of the first pass included. Nemotron runs again, in another GPU session of at most 45 minutes, only if an amendment changes the prompts, the Nemotron request or the reading of the answers.
+- **The two passes** (SPEC 15, step 3). The first ran on 2026-12-17 and 2026-12-18: LOG, "Development runs", parts a, b and c. The second, after the amendments that the first led to: `haiku-1` and `sonnet` again, then the grading of every `answered` row of the four runs, the Nemotron rows of the first pass included. It ran on 2026-12-18 (LOG, "Development runs, the second pass"): no label changed in any of the four runs, and it spent $0.8196336, against the estimate of $0.8185257 (SPEC 15). Nemotron would have run again, in another GPU session of at most 45 minutes, had an amendment changed the prompts, the Nemotron request or the reading of the answers; none did.
 - **Measured, then fixed by amendment before the freeze:** the prompt tokens, the engines' output tokens, and the grader's output tokens, which set its `max_tokens` and the grading budget (SPEC 11.1, 15). The plan's worst case, with the reserve for repeating both main runs, must then be at most $100; if it is not, runs are dropped in the order of SPEC 15, and if it still is not, nothing more is spent.
 - **A GPU session**, as M5 ran it at both of its starts (LOG, 2026-12-18, "Development runs, part b"), and as M8 and any later session run it:
   - **The starter,** whoever starts the host, works outside this repository. They launch the host, trying again while AWS has no capacity, and stop it at the hard stop, the launch plus the session's limit, whatever is running then. Before anything of this repository runs there, they do step 0 below on the host and write two files there: `data/runs/step0-<YYYYMMDDTHHMMZ>.txt`, then `data/runs/clock-q-<YYYYMMDDTHHMMZ>.txt`. The `clock-q` file comes last, and it marks step 0 done.
@@ -63,6 +63,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
   - **The session** is a GPU session as above, with the starter, step 0, and the stop line 12 minutes before the hard stop. It runs `scripts/host/start.sh <stop line> dev/nemotron-off dev/nemotron-on`, then `scripts/host/stop.sh <stop line>`, started and followed as SPEC 16 says.
   - **Its files** go from the host's `data/runs/` to `data/runs/scripts-check/` on the Mac, not to the same paths as SPEC 16 says for a session, so that the files of part b stay as they are; `data/runs/host-done.txt` still releases the host. Its rows are not collected: the Nemotron rows of the first pass stay (SPEC 15). Without `config/freeze.json`, `start.sh` runs `--record-host` again. That record is copied to `data/runs/scripts-check/host-record.json` and compared with `data/host/host-record.json`: `pins_sha256`, `vllm_version` and `pip_freeze_sha256` must be equal. The freeze reads part b's record, as M6 says.
   - **It passes** when `start.sh` exits 0 after both runs, each with a `rows.jsonl` of 30 rows, and `stop.sh` exits 0, its log showing T10.13 run, the server stopped and the GPU free. LOG records it in an entry of its own: the exit statuses of both scripts and of T10.13, and each run's rows by status and wall time, beside part b's. If it fails, the code and its tests are fixed before the freeze, and the check runs again in another session of at most 45 minutes.
+  - **Done** on 2026-12-18 (LOG, "Scripts check"): it passed by this rule, and its host record was equal to part b's in `pins_sha256`, `vllm_version` and `pip_freeze_sha256`.
 - **First GPU session** (at most 45 minutes):
   0. Before anything of this repository runs on the host, whoever starts the host (outside this repository) resets the GPU clocks. This is done every time, whether a lock shows or not, because the clock fields cannot show a locked range (SPEC 10.1). On the host, under the GPU timing lock, they run these three commands in this order, and write the clock line before and after each, with each command's exit status and answer, to the `step0` file, which LOG copies:
 
@@ -91,6 +92,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
   - the EDGAR CIKs, which are settled at M13 (SPEC conventions).
 - **Settled:** every one of them but the EDGAR CIKs, the ONNX names and pooling at M3 and the rest at M5, the stream lines on T10.13 and the pinned environment (SPEC 10.1). Each CHECK in SPEC, and T6.1's in TESTING, names its LOG entry.
 - **Exit:** every change these runs cause is an amendment to SPEC, made before the freeze.
+- **Done:** LOG, "Development runs", parts a, b and c (2026-12-17 and 2026-12-18), "Development runs, the second pass" and "Scripts check" (2026-12-18). The changes they caused are in the documents, by the ninth fix pass, in two parts, and the tenth and eleventh; M1e and M2c brought the tests and the code to the ninth.
 
 ## M6. Freeze (SPEC 14)
 
@@ -172,7 +174,7 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 
 7. **The verdict rule** (SPEC 13). Done on 2026-12-15: you approved the verdict rule as written, the "inferior" rule included.
 
-Outside this repository, the GPU host is started for M5 (at most 45 minutes each time: the first GPU session, the scripts check, and Nemotron again if an amendment needs it) and for M8 (at most 1 hour 30 minutes, SPEC 15), and stopped after each. A third session of at most 1 hour is needed only if `nemotron-off` fails in a way the M8 session cannot repeat (SPEC 13). Every session starts with step 0 of M5.
+Outside this repository, the GPU host was started for M5 (at most 45 minutes each time: the first GPU session and the scripts check, both done; Nemotron did not run again) and is started for M8 (at most 1 hour 30 minutes, SPEC 15), and stopped after each. A third session of at most 1 hour is needed only if `nemotron-off` fails in a way the M8 session cannot repeat (SPEC 13). Every session starts with step 0 of M5.
 
 ## Not done
 
