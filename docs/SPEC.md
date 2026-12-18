@@ -451,7 +451,7 @@ There is no `--trust-remote-code` (vLLM 0.35.0 implements the architecture) and 
 
 Why these values:
 
-- **`--max-model-len 32768`** covers the longest prompt plus 16,384 output tokens with reasoning on. The prompts are about 5,000 tokens [X]: a planning assumption until the development runs measure them. The preflight below checks every prompt.
+- **`--max-model-len 32768`** covers the longest prompt plus 16,384 output tokens with reasoning on. The development runs measured the prompts at 4,899.6 tokens on average without reasoning and 4,897.6 with it, at most 5,645 (LOG, 2026-12-18, "Development runs, part b"), where about 5,000 had been assumed: 5,645 + 16,384 = 22,029 leaves 10,739 to spare. The test prompts come from other documents, and the preflight below checks every prompt.
 - **`--max-num-seqs 8`** is the fixed concurrency.
 - **The other flags** keep the configuration this checkpoint was already served with on this host: FP8 weights with bf16 activations, a float32 Mamba state, no prefix caching, and sampling settings taken only from the request.
 - **Memory** [X], until the start-up log of this command (PLAN M5). The figures come from a start-up log of this checkpoint on this host on 2026-12-14, under vLLM 0.35.0, with the flags above except `--max-model-len 4096` and `--max-num-seqs 64` (LOG, 2026-12-15). It reports an attention block size of 1,344 tokens, KV-cache group sizes of 4,096 seven times and 1,344 once, and 424 blocks committed at `--gpu-memory-utilization 0.90`, with a maximum concurrency of 38.55 at 4,096 tokens per request. That is 424 / (7 + ⌈4,096 / 1,344⌉) = 424 / 11: a request takes one block in each of the 7 groups, plus one block per 1,344 tokens. By the same accounting, a request of 32,768 tokens takes 7 + ⌈32,768 / 1,344⌉ = 7 + 25 = 32 blocks, and 8 requests take 256 of the 424.
@@ -1184,7 +1184,17 @@ The development runs (section 21) are the only runs before the freeze.
 - **Settling.** When an attempt ends, its cost from the usage it reported (section 12.6) replaces its reservation. This holds for every attempt, not only the last: a stream that fails settles at the usage it reported before failing (the last `message_start` and `message_delta` usage), and a batch result at its message's usage. An attempt that reported no usage, such as a batch result `errored`, `canceled` or `expired`, or a stream that failed before its `message_start`, settles at 0. If the budget refuses the reservation of a retry, the request ends there, as `error` with reason `budget` (a grade: `ungraded`), and the budget stop above applies to every later request.
 - **One at a time.** Each command that calls the API (`filings.run_claude` and `filings.grade`) holds an exclusive lock on `data/api.lock` (`filings.budget.api_lock`, with `fcntl.flock`) for its whole run. Its `main` takes the lock right after it parses its arguments: before the gate, before it reads the ledger or any other file, and before it makes a client. While another process holds the lock, `api_lock` raises `RuntimeError`, which `main` lets propagate, so that a second such command exits with an error before any request.
 
-The planning estimate below is not a result. Its assumptions are [X] until the development runs measure them: prompts of about 5,000 tokens, 1,500 to 2,500 output tokens per answer, and per grade about 1,500 input tokens and 1,000 to 4,000 output tokens, thinking included. Engines are priced live, the grader at the batch price:
+The planning estimate below is not a result. It is at the tokens that the development runs measured (PLAN M5), over the 30 development questions; the output tokens include thinking and reasoning:
+
+| Engine or grader | Prompt tokens: mean, max | Output tokens: mean, max | LOG |
+|---|---|---|---|
+| Claude Haiku, `haiku-1` | 6,259.4, 7,241 | 468.9, 1,019 | 2026-12-17, "Development runs, part a" |
+| Claude Sonnet, `sonnet` | 6,259.4, 7,241 | 224.5, 562 | the same |
+| Nemotron, reasoning off | 4,899.6, 5,645 | 114.1, 325 | 2026-12-18, "Development runs, part b" |
+| Nemotron, reasoning on | 4,897.6, 5,643 | 554.7, 952 | the same |
+| Grader, a grade of one of the four runs (120) | 960.5, 1,461 | 99.4, 457 | 2026-12-18, "Development runs, part c" |
+
+They replace the assumptions made before those runs: prompts of about 5,000 tokens, 1,500 to 2,500 output tokens per answer, and per grade about 1,500 input tokens and 1,000 to 4,000 output tokens. The Claude prompts are about a quarter longer than assumed, and every output is far shorter. The test prompts are built in the same way from other documents, and a test grade also carries FinanceBench's note, so their tokens can differ from these. Engines are priced live, the grader at the batch price:
 
 | Item | Count | Estimate |
 |---|---|---|
