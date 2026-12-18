@@ -6,14 +6,14 @@
     "--run",
     "haiku-1",
     "--budget-usd",
-    "15"
+    "14.181540"
   ],
   "freeze_commit": null,
-  "head": "a6d2e31fa0e22bbc3717227f6cd56f08a152e08b",
+  "head": "d181c9ff71543abf970565a625732d94125d0671",
   "freeze_sha256": null,
   "amendments": [],
-  "started_utc": "2026-12-17T17:15:30Z",
-  "ended_utc": "2026-12-17T17:15:40Z",
+  "started_utc": "2026-12-18T09:43:57Z",
+  "ended_utc": "2026-12-18T09:44:09Z",
   "python": "3.13.18",
   "packages": {
     "anthropic": "2.21.0",
@@ -45,7 +45,7 @@
     "max_attempts": 6,
     "effort": "medium"
   },
-  "budget_usd": 15.0,
-  "ledger_total_start": 0.0,
+  "budget_usd": 14.18154,
+  "ledger_total_start": 0.8184591000000002,
   "budget_stopped": false
 }
