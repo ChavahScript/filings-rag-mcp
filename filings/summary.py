@@ -913,6 +913,15 @@ def grader_checks(results: Results, cfg: dict) -> dict:
             blind_agreement = {key: pooled[key] for key in ("value", "ci95", "agree", "n")}
     repeat_changes = None
     if results.repeat_grades is not None:
+        # SPEC 17, Errors, check 4: a key twice, over the whole file, then the first grades.
+        seen: set[tuple[str, str, str]] = set()
+        for row in results.repeat_grades:
+            key = (row["setting"], row["run"], row["id"])
+            if key in seen:
+                raise ValueError(
+                    f"results/grades/grader-repeat.jsonl: more than one row for {'/'.join(key)}"
+                )
+            seen.add(key)
         first = {(g["setting"], g["run"], g["id"]): g["label"] for g in results.grades or []}
         changed = 0
         for row in results.repeat_grades:
