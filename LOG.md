@@ -2263,3 +2263,61 @@ In order:
 4. Add scripts/host/start.sh, steps 1 to 4 of a GPU session (SPEC 16, T16.4)
 5. Add scripts/host/stop.sh, step 5 of a GPU session (SPEC 16, T16.5)
 6. Add the log of M2c (this entry)
+
+## 2026-12-18: The tenth fix pass
+
+M2c committed the two session scripts, `scripts/host/start.sh` and `stop.sh` (SPEC 16, T16.4, T16.5), which have run only against the stubs of the tests. M8 would be the first session to run them on the host, after the freeze, when a fix to `scripts/` is an amendment and a run that the frozen code could not finish has no primary result (SPEC 14). This pass adds a scripts check to PLAN M5, a GPU session that runs them on the development set before the freeze. It also adds a session step for the files that earlier sessions leave on the host, which M2c's entry left open; settles in SPEC 16 the choices that M2c made where SPEC was silent; brings AGENT-WORKFLOW to the end of the first development pass; and fills DATA's sizes of the database volume and image. No code, test, configuration or result changed, nor TESTING: `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `results/`, `pins/`, `uv.lock` and `pyproject.toml` are as at 3ad3f48.
+
+**Not run:** no network, API, GPU, ssh or SEC call, no database and no model. Every command ran offline (`uv run --offline`), and pytest with `-m "not db and not gpu"`. Docker ran only commands that read: `docker version`, `docker system df -v`, `docker image ls` and `docker image ls --digests`, each filtered to this project's container, volume and image. The container `filings-rag-pg` had exited before them, and was neither started nor stopped. Nothing was written outside the repository: pytest ran with its temporary folders under the git-ignored `.pytest_cache/`, and long output went to `data/logs/`. The pass worked on main, with no other branch.
+
+The numbers in brackets are those of the commit list below.
+
+### The changes
+
+1. **The scripts check** (PLAN M5; SPEC 15, step 3; SPEC 16). [1, 2] PLAN M5 has a bullet for it after "A GPU session":
+   - After M2c and before the freeze, one GPU session of at most 45 minutes, with the starter, step 0 and the stop line of any session, runs `scripts/host/start.sh <stop line> dev/nemotron-off dev/nemotron-on`, then `scripts/host/stop.sh <stop line>`, started and followed as SPEC 16 says. At $0.8048 an hour (SPEC 1), 45 minutes cost at most $0.6036.
+   - Before it, the development packet is written again, `uv run python -m filings.packet --setting dev`, and committed; the first pass's stays in git. M2c changed `config/eval.toml` and `filings/hostrun.py`, two of the six files that the development packet pins, so `hostrun` would stop at the old packet with `PacketError`.
+   - Its files go from the host's `data/runs/` to `data/runs/scripts-check/` on the Mac, so that part b's stay as they are, and its rows are not collected: the Nemotron rows of the first pass stay. `data/runs/host-done.txt` keeps its path, since it releases the host; the time that part b wrote there is in part b's entry. With no `config/freeze.json` yet, `start.sh` runs `--record-host` again. That record goes to `data/runs/scripts-check/host-record.json`, and its `pins_sha256`, `vllm_version` and `pip_freeze_sha256` must equal those of part b's `data/host/host-record.json`, which the freeze reads (M6).
+   - It passes when `start.sh` exits 0 after both runs, each with a `rows.jsonl` of 30 rows, and `stop.sh` exits 0, its log showing T10.13 run, the server stopped and the GPU free. LOG records it in an entry of its own, with both scripts' and T10.13's exit statuses, and each run's rows by status and wall time beside part b's. If it fails, the code and its tests are fixed before the freeze, and the check runs again in another session of at most 45 minutes.
+   - SPEC 15, step 3, names the check in a bullet of its own, with its rows not collected, and SPEC 16 gives its folder as the exception to the files of a GPU session being "copied to the same paths on the Mac". PLAN's note on when the host is started now counts the sessions of M5: the first, the scripts check, and Nemotron again if an amendment needs it.
+2. **No earlier session's files on the host** (PLAN M5, "A GPU session"; SPEC 16). [3] M2c's entry left it open: part b left `data/runs/server.pid` on the host, and if `start.sh` stopped at step 1 or 2, `stop.sh` would read that PID and send `TERM`, then `KILL`, to the process group of that number, were a process of the same user to have it by then. A run's folder left by an earlier session could likewise hold an earlier run's files if a run failed before writing its own. The fix is a step of the session, not code. Before `start.sh`, the session moves everything that earlier sessions left in the host's `data/runs/` into a new `data/runs/old-<YYYYMMDDTHHMMZ>/` there, with `mv`, each to the same path under it. It leaves this session's `step0-…` and `clock-q-…` files, which the starter wrote for it; the run packets with their prompts, `<setting>/packet.json` and `<setting>/prompts.jsonl`, which it copies there again anyway; and the `old-…` folders of earlier sessions, so that none is nested in another. The `old-…` folders stay on the host and are not copied to the Mac. PLAN says it in "The session,", which M8 and every later session follow, and SPEC 16 in a sentence after the files of a GPU session. The scripts and their tests are unchanged: T16.4 already starts from an empty `data/runs/`.
+3. **M2c's choices, settled in SPEC 16** ("Session scripts"), each as the scripts do it; none was found wrong. [4]
+   - A failed `cd` ends a script with `cd`'s own status, 1, before its arguments are checked.
+   - `start.sh` takes a run of `config/eval.toml` or the `<run>-repeat` of one, as `run_config` does, so that the third session of SPEC 13 can run `single/nemotron-off-repeat`. It checks the table `[runs.<name>]` only, not the engine: a Claude run passes, `hostrun` refuses it, and the script exits 16 at that run, after the server has started.
+   - `start.sh` empties `data/runs/server.log` just before the server, so that no line of an earlier server is read before the server's own redirection has emptied the file.
+   - The wait for the server's start-up has no length, and so no number of checks: the start-up line, a `Traceback`, the end of the server's process, or the stop line less than 60 seconds away ends it; under T16.4's stubs, whose clock does not move, only the first three can.
+   - After `single/nemotron-off`, a `rows.jsonl` that is not there counts as no failed row, and the log says so; `hostrun` writes one whenever it exits 0. A `single/nemotron-off-repeat` already among the runs left runs once, next.
+   - `stop.sh` takes `server.pid` to name a live process only when its first line is a whole number above 1, in digits with no leading 0, and `kill -0` finds that process, so that `kill -- -0` or `kill -- -1` is never sent.
+   - "Prints nothing", in the wait for the GPU to be free, is an empty standard output of nvidia-smi; its standard error and exit status are in the log.
+
+   TESTING needed no change: T16.4 and T16.5 reach none of these choices, and none of their words differs from them.
+4. **AGENT-WORKFLOW** [5]: the state line, now of 2026-12-18, and the rows of the specification, the test writer, the implementer and the runs, brought to the first pass of the development runs (part a on 2026-12-17, parts b and c on 2026-12-18), the ninth fix pass, M1e (c0f37e3..ff590e2, all of 2026-12-18), M2c and this pass. Next come the second pass and the scripts check, then the freeze.
+5. **DATA, "Sizes"** [6]: the database volume and image, `[X]` until now. `docker system df -v` printed the volume `filings-rag-pgdata` at 365.9MB, and the image `pgvector/pgvector:pg17`, id 5b07d56d9dff, at 711MB, of which 109.5MB shared and 601.5MB unique. `docker image ls` printed its disk usage as 711MB and its content size as 171MB, and `docker image ls --digests` the digest that SPEC 1 pins.
+
+### Left open
+
+- SPEC 16's table of commands still gives `--record-host` as "GPU host, first session only", and SPEC 14's host record is that of the first GPU session. The scripts check runs it again before the freeze, through `start.sh`, as Nemotron again would; its record goes to `data/runs/scripts-check/`. This pass changed SPEC only where its brief said, so those words stay.
+- PLAN does not say what follows if the scripts check's host record differs from part b's. The freeze reads part b's, so `--verify-host` would then fail at M8.
+- CLAUDE.md's "A session" (section 4) has neither the step of change 2 nor the scripts check's folder; CLAUDE.md was outside this pass's paths.
+- Two of M2c's choices could be stricter, and were settled as the code does them: `start.sh` could refuse a run whose engine is not `vllm` at its argument check, before the server starts, and it could count a missing `rows.jsonl` as a failure, which would repeat the run in the same session. No run list of PLAN gives a Claude run, and `hostrun` never exits 0 without `rows.jsonl`.
+- When nvidia-smi fails with nothing on its standard output, `stop.sh`'s log line still reads "nvidia-smi lists no compute process", with the failing status at its end.
+
+### Checks
+
+- `pytest -q -p no:cacheprovider -m "not db and not gpu"`, with `TMPDIR` under `.pytest_cache/`: 817 passed and 19 deselected, as M2c left it. `tests/test_hygiene.py` again once this entry was written: 30 passed.
+- **The documents:** every table row has its header's number of cells, 104 tables with 925 body rows, and every relative link (37) and anchor (10) resolves, as at 3ad3f48. Every Markdown file has as many code blocks as at 3ad3f48.
+- `git diff 3ad3f48 --stat` names only `docs/AGENT-WORKFLOW.md`, `docs/DATA.md`, `docs/PLAN.md`, `docs/SPEC.md` and `LOG.md`.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 143 files read. No question text, no 6-word run of a question or of an answer, and no whole answer. Over every tracked file, 160 read: only the whole answer of `financebench_id_00563`, in `results/answers/dev/haiku-1.jsonl`, as the ninth fix pass found.
+- No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this pass has a co-author line.
+
+### Commits
+
+In order:
+
+1. Add the scripts check to PLAN M5: the session scripts on the development set before the freeze
+2. Name the scripts check in SPEC 15, step 3, and its files' folder in SPEC 16
+3. Move what earlier sessions left in the host's data/runs/ before start.sh (PLAN M5, SPEC 16)
+4. Settle in SPEC 16 the choices M2c made where the session scripts' text was silent
+5. Bring AGENT-WORKFLOW's state and roles to the end of the first development pass
+6. Fill the database volume and image sizes in DATA
+7. Add the log of the tenth fix pass (this entry)
