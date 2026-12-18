@@ -724,6 +724,7 @@ The checker is deterministic and uses no model. It applies to the 52 questions w
 **Candidate.** F = `final_answer` of the visible answer.
 
 - `None` gives `unparsed`. A declined F (section 10.3) gives `declined`.
+- So an answer without a final-answer line, whose F is `None`, is `unparsed`. The agreement below leaves it out and counts it among the rows left out (`unparsed` in section 17), so it is never a disagreement, and the sensitivity "numeric checker" keeps the grader's label for it (section 13). The grader reads the visible answer, not F, and grades such an answer as it is written. At M5, Nemotron left out the line in 7 answers, 5 without reasoning and 2 with it, and the grader graded all 7 `correct` (LOG, 2026-12-18, "Development runs", parts b and c).
 - Otherwise F is split at whitespace into words. From both ends of each word, the characters `"`, `'`, `*`, `_`, `“`, `”`, `‘` and `’` are stripped, and from its end also `.`, `,`, `;`, `:`, `!` and `?`, until none is left.
 - A word is a number if it fully matches `\(?(?P<s1>[-−])?\$?(?P<s2>[-−])?(?P<num>\d{1,3}(?:,\d{3})+|\d+)(?P<frac>\.\d+)?(?P<suf>%|bn)?\)?` (case ignored), with the parentheses either both present or both absent. So `Q4`, `FY2022`, `9X's` and `$2,468M` are not numbers.
 - A number is negative if `s1` or `s2` matched, or if it is in parentheses.
