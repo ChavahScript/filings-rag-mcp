@@ -2724,3 +2724,45 @@ In order:
 
 1. Give nemotron-off-2 a wall time of its own in T17.10
 2. Add the log of the twelfth fix pass, part c (this entry)
+
+## 2026-12-18: Code brought to the twelfth fix pass (PLAN M2d)
+
+The twelfth fix pass, with its parts b and c, added `nemotron-off-2` − `nemotron-off`, with its flips, to SPEC 13's other comparisons, and made it the fifth of the thirteen entries of `summary.json`'s `other_comparisons` in every case (SPEC 17). The test writer's M1f and its part b brought the tests to it (8c107da, dd5b6da, 074fe17), and at 074fe17 `pytest -m "not db and not gpu"` gave 9 failed, 824 passed and 19 deselected: each of the nine failed because the code wrote twelve entries where thirteen are expected. This stage brings the code to the pass, and the nine pass. No test, document, prompt or CI file changed.
+
+**Not run:** no network, API, GPU, ssh or SEC call, and no model. Every command ran offline (`uv run --offline`). The container `filings-rag-pg` was started with `scripts/db.sh start` for one run of the whole suite, and stopped with `scripts/db.sh stop` after it. Nothing was written outside the repository: pytest ran with `TMPDIR` under `.pytest_cache/`, ruff with no cache, and long output went to `data/logs/`.
+
+The numbers in brackets are those of the commit list below.
+
+### The change
+
+1. **`nemotron-off-2` − `nemotron-off`** (SPEC 13, 17), in `filings/summary.py` [1]:
+   - `OTHER_COMPARISONS` has the pair fifth, right after `haiku-2` − `haiku-1`, so that with the seven subsets the list has thirteen entries.
+   - `FLIPS_PAIRS`, in place of `FLIPS_PAIR`, holds the two pairs whose flips are counted, Haiku's and this one. `_comparison` counts them for a pair in it without a subset, as it did for Haiku.
+   - `_compared_runs` gives the two runs of an entry: each one's run in use, through `_in_use`, as before, but for this pair, `SAME_PROCESS_PAIR`. That pair takes `nemotron-off-2` and `nemotron-off` as made, a failed `nemotron-off` included, until a repeat stands in. Once `nemotron-off-repeat` stands in, that is once `_in_use` gives the repeat, it gives no run, so the entry keeps the names `nemotron-off-2` and `nemotron-off`, with `null` figures, `flips` included. Through `_in_use` alone, `nemotron-off-2` would have been paired with the repeat, as the spec agent's note said; T17.10's copy checks it.
+   - A pair with a run not made, or not graded in full, has `null` figures, as `_comparison` already gave them. So the entry is `null` in T17.6, T17.7 and T17.9, whose fixtures have no `nemotron-off-2`.
+
+   T17.6's three tests of `other_comparisons`, T17.7's, T17.9's three, T17.10's and its copy's pass.
+
+### What the tests ask that SPEC does not say
+
+Nothing. Each value that the nine tests check is in SPEC 13 and 17: the fifth place, the two names in every case, the flips, the failed `nemotron-off` used until its repeat stands in, and the `null` figures when `nemotron-off-2` is not made or the repeat stands in. No test stopped the work.
+
+### Choices where SPEC is silent
+
+- **No repeat of `nemotron-off-2`.** SPEC 13 repeats only the two runs of the main comparison. `_compared_runs` takes `nemotron-off-2` as made, never through `_in_use`, so a `nemotron-off-2-repeat.jsonl`, which `read_results` would read as it reads a `-repeat` file for any run of SPEC 17's list, would not take its place in the pair. No test reaches this.
+
+### Checks
+
+- Before this stage, at 074fe17, `pytest -q -p no:cacheprovider -m "not db and not gpu"`, with `TMPDIR` under `.pytest_cache/`: 9 failed, 824 passed and 19 deselected, the nine being those named above. After it: 833 passed and 19 deselected. `tests/test_summary.py` alone: 129 passed.
+- With the database up (`scripts/db.sh start`), `pytest -q -p no:cacheprovider`, which deselects `gpu` by default: 849 passed and 3 deselected. `scripts/db.sh stop` then left `filings-rag-pg` exited.
+- `ruff check --no-cache .`: "All checks passed!". `ruff format --check --no-cache .`: "85 files already formatted".
+- `uv run --offline python -m filings.readme --check README.md`: exit 0, "README.md: the numbers block matches results/summary.json". There is no `results/summary.json` yet, so the block is the one rendered without a summary.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 143 files read. No question text, no 6-word run of a question or of an answer, and no whole answer.
+- No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this stage has a co-author line (H1, H2).
+
+### Commits
+
+In order:
+
+1. Compare nemotron-off-2 with nemotron-off, fifth of the other comparisons, with its flips
+2. Add the log of M2d (this entry)
