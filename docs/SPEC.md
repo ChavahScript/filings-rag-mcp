@@ -1129,6 +1129,8 @@ Only these read the FinanceBench file outside the gate:
 - the `data` tests of TESTING 1, 3, 11, 21 and H, which check the data itself; T21.3 and H4 read the question text only to compare it with other text, and print ids and scores only;
 - the data checks in `docs/checks/`, which were run before the code was written (section 0).
 
+**Matches under `results/`.** H4 leaves `results/` out by design. From M5 on it holds model output, the answer rows above all, and an answer can hold FinanceBench text: from the test runs on, a correct answer matches its reference answer as a matter of course, and at M5 `haiku-1`'s answer to `dev-28`, in `results/answers/dev/haiku-1.jsonl`, already holds the whole of a test question's two-word reference answer (LOG, 2026-12-18, "The ninth fix pass"). Such rows stay as they are. So `docs/checks/committed_text.py` run over every tracked file is expected to find matches under `results/` from M5 on; the check that must stay clean is H4's, over the tracked files outside `results/`.
+
 **The run packet.** `python -m filings.packet --setting <setting>` writes `data/runs/<setting>/packet.json` next to `prompts.jsonl`, and a copy to `results/packets/<setting>.json`. `filings.retrieve` runs it at its end. A packet has exactly these keys, and its `files` exactly these seven paths, which are every file that `hostrun` imports or reads on the host apart from `prompts.jsonl`:
 
 ```json
