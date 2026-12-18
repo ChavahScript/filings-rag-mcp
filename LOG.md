@@ -2766,3 +2766,37 @@ In order:
 
 1. Compare nemotron-off-2 with nemotron-off, fifth of the other comparisons, with its flips
 2. Add the log of M2d (this entry)
+
+## 2026-12-18: The freeze (PLAN M6)
+
+Main was pushed at 8baa7e9, with the owner's approval, and CI's run 50406771242, on `ubuntu-24.04`, passed on that commit, as PLAN M6 asks before the freeze. The freeze commit F adds `config/freeze.json` and `docs/amendments.json`, an empty list (SPEC 14). From F on, a change to a frozen path, `filings/`, `prompts/`, `config/`, `scripts/`, `uv.lock` or `pyproject.toml`, needs an amendment, and the gate checks it.
+
+**Not run:** no network, API, GPU, ssh or SEC call, and no model. Every command ran offline (`uv run --offline`). The container `filings-rag-pg` was started with `scripts/db.sh start` for the suite, and left up for the retrieval of PLAN M7 (next entry). Nothing was written outside the repository: pytest ran with `TMPDIR` under `.pytest_cache/`, ruff with no cache, and long output went to `data/logs/`.
+
+The numbers in brackets are those of the commit list below.
+
+### The host record
+
+`filings.freeze --write` read part b's record, `data/host/host-record.json` (git-ignored; recorded at 2026-12-18T06:55:47Z, SHA-256 `16c8b7b5458d60e851111afdbf46f2581dc977c3054591883971727186852fcc`). Read again just before the freeze, its `pins_sha256` (`c1712e8e65e9ff681a817908892bd79eb1b53498c001491668b8054073ef1ecd`, the SHA-256 of `pins/nemotron-nano-9b-v2-fp8.sha256`), `vllm_version` (0.35.0) and `pip_freeze_sha256` (`d818f8e6ab9644f4c32c43af4688938dcf95dee3bb36f24c7bdb3534b6c64287`) equal those of the scripts check's record, `data/runs/scripts-check/host-record.json`, recorded at 09:58:39Z (LOG, "Scripts check").
+
+### The freeze
+
+- `uv run --offline python -m filings.freeze --write --host-record data/host/host-record.json`, at 23:06:07Z, exit 0: "wrote config/freeze.json; commit it with docs/amendments.json, an empty list, as the freeze commit (SPEC 14)".
+- **`config/freeze.json`**, SHA-256 `1efd1589e9b8a47d4545d6a2a2833765d80466e72988037682bab948291274c2`: `frozen_utc` 2026-12-18T23:06:07Z. The dataset is FinanceBench at revision e04404e3a97f69f79c14d42f24981a1c9c3bcd18, with `sha256` `7a1c81789e0fd2f1c37057a7ec0097756d726b05e7228e68e57db8e18c54fd0b` and `question_list_sha256` `9c71ec1c9d45ac47ad626fc65c01cfe69ef995d44de380b252be72c389c17693`, both equal to `[sources]`, as `build_freeze` checks. The PDFs are at commit cc39aeb4afdf33909ee1412188bf89035950c2eb, and the embedding model at revision a5beb1e3e68b9ab74eb54cfd186867f64f240e1a. `mac_files` holds the ten files of SPEC 14; among them `config/eval.toml` is `7510826108db64b34324e3dd2e30dd5f59ba3de575ee01683742054d21481b54`, its hash since M2c. `host` holds Nemotron at revision 8bc5eece2eb5514c4bca7f2ec655b91eb554f4c0 in `~/work/models/nemotron-nano-9b-v2-fp8`, with its pins file, and vLLM 0.35.0 in `~/work/llm-envs/vllm-0.35.0`, with the record's `pip_freeze_sha256`.
+- **`docs/amendments.json`**: `[]` and a line end, as the tests' repositories write it.
+- **F** [1]: `0ee967ada4d1391aa79b6ca58abc2e71c88670fa`. Its parent is 8baa7e9, and it adds exactly `config/freeze.json` and `docs/amendments.json`. `git log --format=%H -- config/freeze.json` gives F alone.
+
+### Checks at F
+
+- **The gate:** `filings.freeze.gate` on the repository, at HEAD F, returned `GateInfo(freeze_commit='0ee967ada4d1391aa79b6ca58abc2e71c88670fa', head='0ee967ada4d1391aa79b6ca58abc2e71c88670fa', freeze_sha256='1efd1589e9b8a47d4545d6a2a2833765d80466e72988037682bab948291274c2', amendments=())`.
+- With the database up (`scripts/db.sh start`), `pytest -q -p no:cacheprovider`, which deselects `gpu` by default, with `TMPDIR` under `.pytest_cache/`: 849 passed and 3 deselected, in 189.49 s. The Mac's load average was about 30 then, from other work; at M2d the same suite took 74.86 s.
+- `ruff check --no-cache .`: "All checks passed!". `ruff format --check --no-cache .`: "85 files already formatted".
+- `uv run --offline python -m filings.readme --check README.md`: exit 0, "README.md: the numbers block matches results/summary.json", the block rendered without a summary.
+- No commit of this stage has a co-author line, and `git status` is clean but for git-ignored files.
+
+### Commits
+
+In order:
+
+1. Freeze: add config/freeze.json and an empty docs/amendments.json (SPEC 14)
+2. Add the log of the freeze (this entry)
