@@ -1900,3 +1900,60 @@ In order:
 1. Add the nemotron-off answers of the first development pass
 2. Add the nemotron-on answers of the first development pass
 3. Add the log of part b of the development runs (this entry)
+
+## 2026-12-18: Development runs, part c: the grading of the first pass (PLAN M5)
+
+The grader graded every `answered` row of the four runs of the first development pass, `haiku-1`, `sonnet`, `nemotron-off` and `nemotron-on`, through the Message Batches API (SPEC 11.1): 120 grades. That completes the first pass. `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `docs/`, `uv.lock` and `pyproject.toml` are as at c05e122.
+
+**Not run:** no GPU host, no `ssh`, no AWS and no SEC call, and no other run. The network carried only the Anthropic API requests of `filings.grade`: 2 batch creations, their polls and their results. PostgreSQL was not started, since grading does not use it. The command ran under `caffeinate -i`, with its output in the git-ignored `data/logs/`.
+
+The numbers in brackets are those of the commit list below.
+
+### The grading
+
+- `caffeinate -i uv run --offline python -m filings.grade --setting dev --budget-usd 14.531286`: 15 minus the ledger total at its start, 0.4687131, rounded down to the millionth; no reservation was open. From 07:10:22Z to 07:12:27Z by its meta, exit 0, "graded 120 rows, 0 of them ungraded", and `budget_stopped` false [1].
+- **The batches** (`results/grades/dev/batches.jsonl`): two, of 100 and 20 requests, both attempt 1. They were created at 07:10:23Z and 07:10:24Z, and found ended at 07:12:25Z and 07:12:27Z: 122 s and 123 s. A poll finds a batch ended, every 60 s (`poll_seconds`), so each took at most that.
+- **Reservations:** 120, one per request at its bound at the batch price, $10.473714 in all, each settled when its batch ended (SPEC 15).
+
+### Measured
+
+A script read `results/grades/dev/grader.jsonl`, the answer rows and the ledger.
+
+- **Every grade** took 1 attempt, with no failure, and none is `ungraded`. A grade is `declined` exactly when its answer row is `declined`.
+- **The grader's tokens** (`usage`; output tokens include thinking) and cost, by the run graded:
+
+| Run | Input mean | Input max | Output mean | Output max | Cost |
+|---|---|---|---|---|---|
+| `haiku-1` | 1,014.2 | 1,461 | 88.7 | 215 | $0.087450 |
+| `sonnet` | 1,025.2 | 1,442 | 83.8 | 307 | $0.086640 |
+| `nemotron-off` | 940.4 | 1,292 | 125.9 | 457 | $0.094192 |
+| `nemotron-on` | 862.2 | 1,057 | 99.1 | 330 | $0.081464 |
+| All 120 | 960.5 | 1,461 | 99.4 | 457 | $0.349746 |
+
+- **The cost:** 115,258 input and 11,923 output tokens, $0.349746 at the batch price ($4 and $20 per million tokens, halved), or $0.002915 a grade.
+- **The labels:**
+  - `haiku-1`: 26 `correct`, 1 `incorrect` (`dev-19`) and 3 `declined` (`dev-02`, `dev-07` and `dev-13`);
+  - `sonnet`: the same, 26, 1 (`dev-19`) and 3;
+  - `nemotron-off`: 22 `correct`, 6 `incorrect` (`dev-05`, `dev-13`, `dev-18`, `dev-19`, `dev-24` and `dev-30`) and 2 `declined` (`dev-02` and `dev-07`);
+  - `nemotron-on`: 23 `correct`, 4 `incorrect` (`dev-10`, `dev-12`, `dev-19` and `dev-30`) and 3 `declined` (`dev-02`, `dev-07` and `dev-13`).
+- The Nemotron answers without a final-answer line (part b) were all graded `correct`: 5 of `nemotron-off` and 2 of `nemotron-on`.
+- **The ledger** `results/spend.jsonl` [2]: 360 lines, 240 of them from this command, 120 reservations and 120 settlements, and no open reservation. Its total is $0.8184591: $0.025811 for `haiku-1`, $0.442902 for `sonnet` and $0.349746 for the grading.
+
+### CHECK settled
+
+- **A batch request accepts `output_config.format` (SPEC 11.1):** all 120 requests had the body of `grader_request`, with `output_config` holding `effort` `high` and `format` of type `json_schema` with `GRADE_SCHEMA`. Every one gave a grade on its first attempt, and none is `ungraded`. So grading stays on the Batch API at the batch price, and `grade_live` is not needed.
+
+### Left open
+
+1. **The grader's `max_tokens`:** the largest output measured is 457 tokens (`nemotron-off`), so SPEC 11.1's rule gives min(32,768, max(4,096, 1,024)) = 4,096, for the amendment before the freeze.
+2. **The grading budget:** the grades average 99.4 output tokens, against the 3,000 a grade of SPEC 15's estimate, and 960.5 input tokens. The amendment after M5 sets the budget from these, with the answer tokens of parts a and b.
+3. **The engines on the development set,** as graded: Haiku and Sonnet 26 of 30 `correct` each, Nemotron 22 without reasoning and 23 with it. `dev-19` is `incorrect` in all four runs, and `dev-30` in both Nemotron runs. The questions declined are among the three whose gold pages retrieval did not all find (part a).
+4. **The second pass** of part a's plan waits for the amendments that this first pass leads to.
+
+### Commits
+
+In order:
+
+1. Add the grades of the first development pass
+2. Add the grading of the first development pass to the API spend ledger
+3. Add the log of part c of the development runs (this entry)
