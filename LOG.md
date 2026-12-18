@@ -1957,3 +1957,117 @@ In order:
 1. Add the grades of the first development pass
 2. Add the grading of the first development pass to the API spend ledger
 3. Add the log of part c of the development runs (this entry)
+
+## 2026-12-18: The ninth fix pass
+
+The eighth fix pass left points open, and the development set (PLAN M4) left notes; PLAN, DATA, AGENT-WORKFLOW and CLAUDE.md also lagged behind data prep and the development set. Sixteen points of 2026-12-18 cover them, and this pass writes them into SPEC, TESTING, DATA, PLAN, AGENT-WORKFLOW and CLAUDE.md. On three of them (11, 15 and 16) the pass was to choose, and says below why it chose as it did. It ran on a branch of its own, from 765f8df, while parts b and c of the development runs (PLAN M5) ran on main. Where SPEC was silent, it now says what the code does; one point changes what the code must do: the summary raises for a key twice in `grader-repeat.jsonl` (point 4). T21.1 and T21.2 each gain a condition, and no expected value already in TESTING changed. `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `results/`, `pins/`, `uv.lock` and `pyproject.toml` are as at 765f8df.
+
+**Not run:** no network, API, GPU, ssh or SEC call, no container, no database and no model. Every command ran offline (`uv run --offline`), and pytest with `-m "not db and not gpu"`, since the development runs may have had the database up. Nothing was written outside the repository: pytest ran with its temporary folders under the git-ignored `.pytest_cache/`, ruff with no cache, long output went to `data/logs/`, and the files of the new cases of T11.17, T17.8 and T17.9 were built under `.pytest_cache/` and `data/`, run against the code, and removed afterwards. The checkout of main was only read: its development PDFs and model for `shasum -a 256 -c` and, through `parse_pdf`, for the pages of point 11, and its FinanceBench file only through `committed_text.py`, which prints counts.
+
+The numbers in brackets are those of the commit list below.
+
+### The points
+
+1. **What `blind score` reads** (SPEC 11.3, 14, 23.1). `_score` reads `key.json`, `packet.csv`, `grader.jsonl` and every `results/answers/single/*.jsonl`, through `read_answer_rows`. Of those rows, `stand_ins` uses only the repeats' of the two main runs, which tell whether a repeat replaced its run. The three places that list its reads now say so, 23.1 in the words proposed for it. [1]
+2. **Two reasons at once** (SPEC 11.3). The message gives the first in the order of the list. Which reasons can hold together was not plain, so SPEC now says it: the last applies only to a replaced run and the other three only to one that was not, and a run without answer rows has no row for the second or the third, so only those two can. Such a run, with `answered` rows that have no grade and more than 5 rows `error`, `not_run` or `ungraded`, gets the second, without the words `not graded in full yet`. A missing `grader.jsonl` comes before every reason. `_check_final` checks them in this order [2, 24]. No case of T11.17 had two reasons, so it gets an eighth: the third copy without `haiku-1`'s two grades, which must raise the second case's message [3, 22].
+3. **A GPU cost without `wall_seconds`** (SPEC 12.6, 17). A meta file that does not exist, or one without the key, gives a null cost, as `wall_seconds: null` does, and in each case `_wall_seconds` logs a WARNING on `filings.summary`: `<path> gives no wall_seconds: the GPU cost of the run is null`. The row of `cost_per_1000_usd` points to it [4]. T17.9, new, checks the three cases on copies of T17.6's fixture, and that T17.6's own run logs no WARNING of `filings.summary` [5].
+4. **A key twice in `grader-repeat.jsonl`** (SPEC 17, step 4). `grade --repeat` keeps the file's earlier rows and adds only keys not yet in it, as `grade` does for `grader.jsonl` (11.1): it writes the file whole, from its earlier rows and the new ones, sorted. So a second row of a key means that the file was changed by hand, and step 4 now raises for one, at the first row, in file order, whose key an earlier row has, naming the file and the key. It checks the whole file for that first, then for rows with no first grade, both after step 3, where step 4 was, beside the file's other check. Put where the file is read, as step 1 is, it would come between steps 2 and 3, since the summary reads `grader-repeat.jsonl` after the answer files [6]. T17.8 gets the fault, and a fourth case of order [7]. `numeric` and `retrieve` write `numeric.jsonl` and `results/retrieval/<setting>.jsonl` whole, from their inputs, one row per key, and keep no row of an earlier run, so neither file is appended to. SPEC 17 says that the summary does not check them for keys twice, and why [6].
+5. **The summary's other errors** (SPEC 17, 23.1). Every `raise` of `filings/summary.py` was read, with those of the functions it calls. SPEC 17's **Other errors** now lists those outside steps 1 to 4, each by the section that defines it, in the order the code meets them: argparse's exit 2; the gate's `FreezeError`, then the `dataset` rule's; the files read before any figure, with `run_config`'s `KeyError` for a run with no table, and the `ValueError`s of `parse_chunk_key` and `ledger_total`; a line that is not JSON; a missing key or a value of another type, whose error is not fixed. SPEC 23.1 says that none of them writes anything [8]. What the code raises and SPEC does not define is under "Left open".
+6. **DATA.** The two "not downloaded yet" and the two "(not yet downloaded)" now give the date of the download, 2026-12-17, and point to the checks in this log, "2026-12-17: Data prep (PLAN M3)". No figure changed. Read where they are, the downloads pass `shasum -a 256 -c` against `pins/dev.sha256` (6 OK) and `pins/bge-base-en-v1.5.sha256` (6 OK), and their sizes add up to the table's 7,272,517 and 436,524,393 bytes. The `[X]` of the database volume stays. [9]
+7. **PLAN.** M1 to M4 are marked done, in M0's style, each with the entry of this log that shows its exit: M1 on 2026-12-15, M2 on 2026-12-16, M3 and M4 on 2026-12-17 [10]. M3's step 2 now names `dev/documents.json`, which SPEC 21 says data prep writes [11].
+8. **AGENT-WORKFLOW.** The state line and the roles table now run to part a of M5: the fix passes, M1 to M1d, M2 and M2b, data prep, the development set and the first Claude runs. Data prep has a row of its own, the implementer's, with what it wrote; the development set's writer and checker are done, one after the other. The rest waits for M14. [12]
+9. **CLAUDE.md, files.** Section 3 now states the rule that every stage has kept: on the Mac, the commands of a session write only inside the repository, except uv's package cache, the volume of `filings-rag-pg` and the session tool's own files. Long output goes to `data/logs/` and scratch files under `data/`; files are written with the editor tools, never with here-documents; and pytest runs with `TMPDIR` under `.pytest_cache/`, a folder made first, since `tempfile` falls back to `/tmp` when `TMPDIR` names none. Section 5's pytest line now does so. The GPU host's lock is outside the rule. [13]
+10. **This entry.** Two corrections to part e of the eighth fix pass, whose entry stays as it is:
+    - Its "Against today's code" says that every other case and step of T17.8 gave the message expected. The first step of the third case of order did not: its first fault is the missing retrieval row of question 5, so it too gave the message of another hash, with `differs`, as that fault alone did, until M2b (40882c5).
+    - Its "Left open" says that the last row wins for a key twice in `grader-repeat.jsonl`, `numeric.jsonl` or the retrieval rows. That holds only for the retrieval rows. In `grader-repeat.jsonl` both rows count (below); in `numeric.jsonl` both count in the agreement figures and kappa, and the last wins in the checker's labels of the sensitivity.
+11. **Facts on more than one page** (SPEC 12.2, 21). Chosen: a known limitation, not evidence that lists every page that holds the fact. SPEC 12.2 now says that a gold page is one the evidence names, so that a chunk with the fact on another page is a miss for page recall and MRR, and a citation of it is not correct (12.3). It gives the two examples, read again through `parse_pdf` (Oracle's pages 45 and 82, Intel's 1 and 3), and says that the test set's gold pages can miss such pages too, which is not measured. SPEC 21 says that an item lists the pages it needs, each once, as all 30 do. Listing every page would not mend recall: page recall counts every evidence item (12.2), so a question whose fact was found once, on one of two pages that hold it, would count as half missed. It would also leave the committed set short of SPEC 21 until it was redone, and cannot be done for the test set, whose evidence is FinanceBench's. The development set is unchanged. [15]
+12. **CLAUDE.md, Python with `-I`.** Next to the rule that runs Python as `python -I`: `-I` leaves the root off `sys.path`, so `import filings` fails unless the program puts the root there first, as `import sys; sys.path.insert(0, ".")` does in an inline `-c` program run from the root; and no script is saved under `data/`. [14]
+13. **How the development set is checked** (SPEC 21). The check of M4 also required evidence pages that are enough to answer, each holding part of what is needed, and a question with one correct answer in the document that names what it needs (company, period, unit), as this log's "Development set, checked" records. SPEC 21 now lists both, and drops an item that fails any check, or that the second pass is unsure of, as that check would have. [16]
+14. **"Verbatim"** (SPEC 21). A quote is verbatim up to line breaks and spacing, which the `alnum_stream` check ignores: it may join two lines of the page with a space, as 3 of the 34 do (`dev-03`, `dev-05`, `dev-23`). [17]
+15. **An empty quote** (SPEC 21, T21.2). Each quote's `alnum_stream` must not be empty, since the empty string is in every page [18]; T21.2 checks it [19]. Chosen: no minimum length. A longer quote is no more tied to its page, since rows and facts recur on other pages (point 11), and the check of the evidence pages (point 13) ties each quote to its answer. The shortest of the 34 has 12 letters and digits; SPEC 21's own example, "Total 1,234", has 9.
+16. **Single-number answers** (SPEC 21, T21.1). Chosen: the kept items, those of `dev/questions.jsonl`, must have at least 10 `number` answers, since the development runs use them, and T21.1 checks it. 18 do. [20, 21]
+
+TESTING's note on how its expected values were made gives the date of those that this pass added: T11.17's eighth case, T17.8's new fault and fourth case of order, and T17.9, each worked out from the rules of its fixture and from its files as written. T21.1 and T21.2 gained conditions, not values. [23]
+
+### What SPEC now says, to confirm
+
+- Point 4: the check for keys twice in `grader-repeat.jsonl` sits in step 4, before the check for first grades, over the whole file, and not as the file is read.
+- Point 5: for a row or object without a key of section 16, or with a value of another type, SPEC 17 does not fix which Python error is raised.
+- Point 11: a known limitation, written in 12.2, with no change to either set's evidence.
+- Point 13: an item that the second pass is unsure of is dropped.
+- Point 15: no minimum length for a quote.
+- Point 16: the rule holds for the kept items. If a later check ever dropped them below 10, the set would fail T21.1, and since its ids are `dev-01` to `dev-30`, new items would need an amendment.
+
+### Against today's code
+
+T11.17's eighth case ran on the test's own fixture, the repository of T11.14 as its first call leaves it, with that repository's own git. T17.8's new cases and T17.9 ran through `filings.summary.main([])`, gate included, on repositories made as the tests make them. Each was built under `.pytest_cache/`, and removed afterwards.
+
+- T11.17, eighth case: both commands raise the second case's `RuntimeError`, word for word ("2 answered rows of haiku-1 have no grade in results/grades/grader.jsonl"), which has neither `haiku-1-repeat` nor `not graded in full yet`. Nothing under `private/` or `results/grades/` changes, and the fake's `create` is not called. It passes today.
+- T17.8, a key twice in `grader-repeat.jsonl`: nothing is raised, and the summary is written with `grader_repeat_changes` `{"changed": 3, "n": 49}` for T17.7's 48 rows. It fails today, until the check of point 4 is made.
+- T17.8, the fourth case of order: of the file's 48 rows, item 33's is the 29th and item 35's the 30th, so the copy is the 31st, as the fixture's rules give. With all three faults, the status of `single/haiku-1`, as expected. Without the status, item 33's row (`has no first grade`), not the key twice: it fails today, as above. Without the copy too, item 33's row, as expected.
+- T17.9: in each of the three copies, `main` returns 0, `cost_per_1000_usd` of `nemotron-off` is `{"list": null, "batch": null, …}` with T17.6's `basis`, every other value of the summary but `meta` equals T17.6's, and exactly one WARNING of `filings.summary` is logged, with the text of point 3. T17.6's own run logs none, and its `list` is 4.024. It passes today.
+- T21.1's and T21.2's new conditions hold on the committed set: 18 items have `answer_kind` `number`, and the shortest quotes have 12, 13, 15, 16 and 16 letters and digits.
+
+### What the tests can be brought to (M1e)
+
+- T11.17: the eighth case.
+- T17.8: the fault of a key twice in `grader-repeat.jsonl`, and the fourth case of order.
+- T17.9, new.
+- T21.1: at least 10 items with `answer_kind` `number`. T21.2: each quote's `alnum_stream` not empty.
+
+### What the code can be brought to (M2c)
+
+- `filings.summary.grader_checks`: before the loop that looks up first grades, a pass over the whole of `grader-repeat.jsonl`'s rows that raises `ValueError` at the first row whose key an earlier row has, naming `results/grades/grader-repeat.jsonl` and the key as `<setting>/<run>/<id>`, as `read_results` does for `grader.jsonl`. Nothing else changes.
+
+### Left open
+
+Where the code and SPEC differ, or SPEC is silent. Nothing here was decided.
+
+- `verdict_text` raises `ValueError` in two cases that SPEC 23.1 does not list: no verdict that needs the failed runs, and `inconclusive (grader)` without a check that excludes 0. `main` cannot reach either.
+- `run_config` raises `ValueError` for an engine it does not know, which SPEC 23.1 does not list.
+- `impute` raises `ValueError` for an `answered` row whose label is not one of the four, where SPEC 23.1 names only a `refused` row of side a. In a run outside the main comparison, a row with such a label counts as not correct, without an error.
+- `citation_correct` raises for a citation number beyond the passages, and `cohen_kappa` for a label outside its list. Neither can be reached from files that their commands wrote.
+- A line that is not JSON raises without naming its file. SPEC 17 now says so.
+- `numeric` raises `ValueError`, `<setting>/<run>: <id> has two answer rows`, which SPEC does not give.
+- The summary logs two WARNINGs that SPEC does not give: `<setting>/<run> is not graded yet: its labels are null`, and one when `numeric.jsonl` does not exist. SPEC 17 gives the `null` figures of both cases.
+- Step 1's message has the words `more than one row for`, which SPEC 17 does not require.
+- SPEC 21 does not say how the second pass judges that two answers agree, or that it works each answer out before it reads the item's. The check of M4 did both.
+- Haiku's answer to `dev-28`, committed under `results/`, holds the whole text of a test question's reference answer, two words (Checks, below). Whether such a row may stay, since H4 does not read `results/`, is not settled here.
+
+### Checks
+
+- `ruff check --no-cache .`: "All checks passed!". `ruff format --check --no-cache .`: "84 files already formatted".
+- `pytest -q -p no:cacheprovider -m "not db and not gpu"`, with `TMPDIR` under `.pytest_cache/`: 760 passed, 20 skipped and 19 deselected, as at 765f8df. The skips are the 10 tests that need the embedding model and the 10 that need the data, neither of which the branch has.
+- `tests/`, `filings/`, `scripts/`, `config/`, `prompts/`, `dev/`, `results/`, `pins/`, `uv.lock` and `pyproject.toml` are as at 765f8df: `git diff` prints nothing for them.
+- **`committed_text.py`** over `git ls-files`, this entry included: 150 questions and 150 files read. It found no question text and no 6-word run of a question or of an answer. It found one whole answer of 8 characters or more, that of `financebench_id_00563`, in `results/answers/dev/haiku-1.jsonl`, which part a of M5 committed (dd7c0ba): a program that printed ids only placed it in the visible answer of `dev-28`, in no other development answer and not in `dev/questions.jsonl`. It is the two-word phrase, 11 characters, that H4 found in the first `dev-29` (this log, "Development set, written"). H4 leaves `results/` out, so no test fails, and this pass changed nothing under `results/`.
+- **The documents:** every table row has its header's number of cells, 102 tables with 908 body rows, 3 more rows than at 765f8df; every relative link (37) and anchor (10) resolves. Every Markdown file has as many code blocks as at 765f8df. No tracked file holds a home path or an e-mail address other than `test@example.com`, and no commit of this pass has a co-author line.
+
+### Commits
+
+In order:
+
+1. Say that blind score also reads the answer rows of the single runs
+2. Say which reason the draw gives when a run has two at once
+3. Add T11.17's eighth case: a failed run with rows still to grade
+4. Say that a missing meta or wall_seconds gives a null GPU cost, with a WARNING
+5. Add T17.9: a Nemotron meta without wall_seconds gives a null cost and a WARNING
+6. Raise for a key twice in grader-repeat.jsonl, at step 4 of the summary's checks
+7. Add T17.8's cases of a key twice in grader-repeat.jsonl and of its order
+8. List the summary's other errors in SPEC 17
+9. Date the downloads of the development PDFs and the model in DATA
+10. Mark M1 to M4 done, each with the LOG entry that shows its exit
+11. Name dev/documents.json in M3's steps
+12. Bring AGENT-WORKFLOW's state and roles up to M5 part a
+13. Write down the rule that commands on the Mac write only inside the repository
+14. Say how Python run with -I imports filings, and save no script under data/
+15. State the facts printed on more than one page as a known limitation of page recall
+16. Name the two checks of the development set that SPEC 21 left out
+17. Say that a development quote is verbatim up to line breaks and spacing
+18. Require a development quote with letters or digits (SPEC 21)
+19. Make T21.2 fail on a quote with an empty alnum_stream
+20. Require at least 10 single-number answers among the kept development items
+21. Check in T21.1 that at least 10 kept items have a number answer
+22. Say plainly which reason T11.17's eighth case gives
+23. Date the expected values that the ninth fix pass added (TESTING)
+24. Give the whole reason why only two of the draw's reasons can hold together (SPEC 11.3)
+25. Add the log of the ninth fix pass (this entry)
