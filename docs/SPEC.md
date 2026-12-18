@@ -757,7 +757,9 @@ A main run is **final** when the run in use, the run itself or the repeat that r
 - it failed, and its repeat is not graded in full yet or not made: the message names the repeat and has the words `not graded in full yet`;
 - it was replaced, and its repeat failed too: the message names the repeat and has the words `failed too`. Section 13 then reports no verdict, and the owner is never asked to label a packet for a comparison that has none.
 
-While `results/grades/grader.jsonl` does not exist, no main run is final: both commands then raise this `RuntimeError`, naming that file, and not `FileNotFoundError`.
+When a run has several of these reasons at once, the message gives the first of them in the order of this list. The last applies only to a run that was replaced, and the other three only to one that was not, so only the second and the third can hold together: a run with `answered` rows that have no grade, and more than 5 rows `error`, `not_run` or `ungraded` already, gets the second, and its message does not have the words `not graded in full yet`.
+
+While `results/grades/grader.jsonl` does not exist, no main run is final: both commands then raise this `RuntimeError`, naming that file, before any of the reasons above, and not `FileNotFoundError`.
 
 **Packet.** `python -m filings.blind packet` calls `write_packet(sample, answers, Path("private/blind"))` (section 23.1), which writes `packet.csv` and `key.json` there (git-ignored). For each item's run and id, `answers[(run, id)]` is a dict with exactly four keys, all strings: `question`, `answer` (the reference answer), `justification` (the analyst's note, `""` when there is none) and `visible_answer` (the candidate's visible answer).
 
