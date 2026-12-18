@@ -9,15 +9,16 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 - **Checked:** the data checks of DATA.md (page numbering, evidence text, PDF text characters, question profile, files against the tree).
 - **Not done here:** no code, no retrieval, no model run and no container.
 
-## M1. Tests first (TESTING)
+## M1. Tests first (TESTING): done on 2026-12-15
 
 - **First commit:** `tests/conftest.py`, with the network guard and the markers, and its own test T19.8, before any other test. Until then there is no `tests/` folder, and `uv run pytest` exits with code 1: `filterwarnings = ["error"]` turns pytest's warning that `testpaths` finds no files into an error. That is expected. CI is not enabled before this commit; its workflow is written in M2 (SPEC 22).
 - The tests of TESTING are written separately, before the code is seen, from SPEC and TESTING alone.
 - They go with stubs of the interface of SPEC 23 that raise `NotImplementedError`, and with `tests/test_hygiene.py`.
 - TESTING 18 is not written here. Its tests are written at M12, in `tests/export/`, before the export code, and `export.website` has no stub until then.
 - **Exit:** the tests are committed, and every test that needs code fails against the stubs.
+- **Done:** LOG, "2026-12-15: Tests against stubs (PLAN M1)": 492 tests fail against the stubs, 487 with `NotImplementedError` and 5 with `FileNotFoundError` for files that M2 writes, and none for another reason. The tests were brought to the later fix passes at M1b (LOG), M1c and M1d.
 
-## M2. Implementation (SPEC 2 to 23)
+## M2. Implementation (SPEC 2 to 23): done on 2026-12-16
 
 - **Writes:** the modules of SPEC 23 except `export.website`, which M12 adds outside the frozen paths; `scripts/db.sh`, `prompts/answer.txt`, `prompts/grader.txt`, `config/eval.toml` (not yet frozen) and the CI workflow (SPEC 22).
 - **Then:** the planted bugs of TESTING P, as patches in `tests/planted/` with `scripts/planted.sh`. Two of them, P4 and P15, are caught only by `db` tests, so the run that counts waits for the database (M3).
@@ -25,8 +26,9 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
   - `uv run pytest -q` is green, with skips only for a missing database, model, data or GPU, and for H8 until the planted run;
   - ruff is clean;
   - the 33 patches are written, and H7 passes.
+- **Done:** LOG, "2026-12-16: The eighth fix pass": at 139c57b, as M2 left it, 579 tests pass, 28 skip (the `db` and `model` tests, the 3 tests of the development questions, and H8) and 3 are deselected, and ruff is clean. H7, which finds the 33 patches, is among those that pass. The code was brought to the eighth fix pass at M2b, on 2026-12-17.
 
-## M3. Data prep (SPEC 1 to 7, DATA)
+## M3. Data prep (SPEC 1 to 7, DATA): done on 2026-12-17
 
 - **Needs:** the owner's to-do 3 (Docker Desktop running).
 - **Steps:**
@@ -37,12 +39,14 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
   5. Write the counts (pages, chunks, tokens, time) into LOG.
   6. With the database up, run `scripts/planted.sh` from a clean tree, and commit `results/planted.txt`.
 - **Exit:** the `db`, `model` and `data` tests of TESTING 1 to 8 pass. T2.4 among them finds PostgreSQL 17.12 and pgvector 1.0.0. `results/planted.txt` shows every planted bug caught (TESTING P, H8).
+- **Done:** LOG, "2026-12-17: Data prep (PLAN M3)": the 31 `db`, `model` and `data` tests of TESTING 1 to 8 pass, T2.4 finds 17.12 and 1.0.0, and `results/planted.txt` ends "33 of 33 caught".
 
-## M4. Development set (SPEC 21)
+## M4. Development set (SPEC 21): done on 2026-12-17
 
 - 30 questions on the 6 development documents, written separately from those PDFs only, without the 150 test questions.
 - An independent second pass checks every quote and answer, and the items it disputes are dropped.
 - **Exit:** `dev/questions.jsonl` and `dev/dropped.json` (SPEC 21) are committed, and T21 passes.
+- **Done:** LOG, "2026-12-17: Development set, written (PLAN M4)" and "2026-12-17: Development set, checked (PLAN M4)": 30 items written, none dropped, and T21.1 to T21.3 pass at 29d0b0a.
 
 ## M5. Development runs (SPEC 15, step 3)
 
