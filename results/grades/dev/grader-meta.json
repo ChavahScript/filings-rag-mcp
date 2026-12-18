@@ -4,14 +4,14 @@
     "--setting",
     "dev",
     "--budget-usd",
-    "14.531286"
+    "13.712279"
   ],
   "freeze_commit": null,
-  "head": "1aa71a1834e03098fc036924610381308ca81d0d",
+  "head": "d181c9ff71543abf970565a625732d94125d0671",
   "freeze_sha256": null,
   "amendments": [],
-  "started_utc": "2026-12-18T07:10:22Z",
-  "ended_utc": "2026-12-18T07:12:27Z",
+  "started_utc": "2026-12-18T09:44:37Z",
+  "ended_utc": "2026-12-18T09:47:42Z",
   "python": "3.13.18",
   "packages": {
     "anthropic": "2.21.0",
@@ -32,7 +32,7 @@
     "machine": "arm64",
     "cpus": 10
   },
-  "budget_usd": 14.531286,
-  "ledger_total_start": 0.46871310000000005,
+  "budget_usd": 13.712279,
+  "ledger_total_start": 1.2877206999999997,
   "budget_stopped": false
 }
