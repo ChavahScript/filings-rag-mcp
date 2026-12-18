@@ -8,14 +8,14 @@ Sections 1 to 21 follow the SPEC sections of the same number. SPEC 0 states the 
 - Seeds are fixed below and are never drawn again after a failure.
 - The tests are written separately, before the code is seen, and committed first, failing against stubs ([AGENT-WORKFLOW](AGENT-WORKFLOW.md)).
 
-**How the expected values were made.** Every expected value in this file was computed twice by two separate methods, and the two agreed in every case: on 2026-12-15, on 2026-12-16 for those that the eighth fix pass and its parts b, c, d and e added, and on 2026-12-18 for those that the ninth fix pass added, and those that its part b added or changed (LOG). The methods:
+**How the expected values were made.** Every expected value in this file was computed twice by two separate methods, and the two agreed in every case: on 2026-12-15, on 2026-12-16 for those that the eighth fix pass and its parts b, c, d and e added, and on 2026-12-18 for those that the ninth fix pass added, those that its part b added or changed, and those that the twelfth fix pass added (LOG). The methods:
 
-- exact fractions and floating point (RRF, Wilson, McNemar, costs, tolerances, kappa; in T17.6 and T17.7 also the differences, means, rates and the ledger total);
+- exact fractions and floating point (RRF, Wilson, McNemar, costs, tolerances, kappa; in T17.6, T17.7 and T17.10 also the differences, means, rates and the ledger total);
 - 80-digit decimals and floating point (the Wilson, Tango and Newcombe intervals of T17.6 and T17.7);
 - two implementations of the same rule written apart from each other (text cleaning, normalisation, the numeric checker's word rule, prompt rendering, the bootstrap);
 - a regular expression and a hand parser (the 52 single-number answers);
 - a library call and a reimplementation of its algorithm (`random.shuffle`, `random.sample`, `random.random`);
-- the rules of a fixture and its files as written (the counts of T17.6, its copies, those of T17.9 and T17.7, the citations and flips of T17.7 also counted by hand, the rows that the faults of T17.8 change, and the rows of T11.17's eighth case), and a text filled in from SPEC's wording by a program and one written out by hand (their verdict texts and those of T13.13).
+- the rules of a fixture and its files as written (the counts of T17.6, its copies, those of T17.9, T17.7, and T17.10 and its copy, the citations and flips of T17.7 and the flips of T17.10 also counted by hand, the rows that the faults of T17.8 change, and the rows of T11.17's eighth case), and a text filled in from SPEC's wording by a program and one written out by hand (their verdict texts and those of T13.13).
 
 Those scripts are not part of the repository, so no reference implementation sits next to the code. The data facts come from `docs/checks/evidence_pages.json` and DATA.md.
 
@@ -771,6 +771,7 @@ Times are taken where each engine runs: Nemotron's on the GPU host, Claude's fro
 | T17.7 | `filings.summary.main([])` end to end, for the parts that T17.6 leaves out (SPEC 11.2 to 11.4, 12.2, 12.3, 13, 15, 17): the retrieval figures, citation correctness, the blind agreement, the grader repeat, the ledger, the flips and the shared runs. Run as T17.6, from T17.6's fixture with the files below added | returns 0 and writes `results/summary.json` with exactly the keys of SPEC 17, `meta` as in T17.6, and T17.6's values with its tolerances, except those that T17.7's tables below list |
 | T17.8 | `filings.summary.main([])`, run as T17.6, from T17.6's or T17.7's fixture with the faults below (SPEC 17, Errors) | each case raises `ValueError` with the message given below, and no `results/summary.json` is written. A message given in full, that of an answer file, is matched in full, since SPEC 17 fixes it; any other must contain each part listed: a path, a `<setting>/<run>`, an id, a status or a key, and the words that SPEC 17 gives |
 | T17.9 | `filings.summary.main([])`, run as T17.6, from three copies of T17.6's fixture: without `results/answers/single/nemotron-off-meta.json`; with that file holding `{}`; and with it holding `{"wall_seconds": null}` (SPEC 12.6, 17) | each returns 0 and writes `results/summary.json` with the values of T17.6, except that `cost_per_1000_usd` of `nemotron-off` is `{"list": null, "batch": null, "basis": …}`, its `basis` as in T17.6. Each logs exactly one WARNING record of `filings.summary`: `results/answers/single/nemotron-off-meta.json gives no wall_seconds: the GPU cost of the run is null`. T17.6's own run logs no WARNING record of `filings.summary` |
+| T17.10 | `filings.summary.main([])` end to end with `nemotron-off-2` made (SPEC 13, 17), run as T17.6, from T17.6's fixture with the files below added; then from a copy of it in which `nemotron-off` fails at grading and its repeat stands in (below) | returns 0 and writes `results/summary.json` with exactly the keys of SPEC 17, `meta` as in T17.6, and T17.6's values with its tolerances, except those that T17.10's table below lists; it logs no WARNING record of `filings.summary`. The copy returns 0, and its `other_comparisons` is as given below; the test compares nothing else of it |
 
 T17.6, the fixture, in a temporary repository built as T11.14's: the ten files of `mac_files`, with `config/eval.toml` as SPEC gives it, and a freeze commit F whose `config/freeze.json` pins the questions below; then the files below, outside the frozen paths. Nothing else is under `results/`: no retrieval file, no `blind-summary.json`, no `grader-repeat.jsonl` and no ledger. Question i is the one whose id is `financebench_id_9` followed by i in four digits, from `financebench_id_90001` to `financebench_id_90150`.
 
@@ -877,7 +878,7 @@ The 150 pairs of the main comparison, a `nemotron-off` and b `haiku-1-repeat` in
 
 `Provisional: grader not validated on non-numeric questions. Inconclusive: for Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 against Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) on these 150 questions, the 95 % intervals of the difference lie below −10 when missing answers count against Nemotron ([-27.3, -11.3] and [-27.8, -11.1] points), but not when they count in its favour ([-22.7, -7.3] and [-22.7, -7.0] points) (from the repeat run haiku-1-repeat). The grader's agreement with the numeric checker differs by -15.0 points between the two configurations; its 95 % interval, [-38.0, 9.4] points, includes 0.`
 
-`other_comparisons`, twelve entries in this order, each with `flips` `null` (SPEC 13, 17). The subsets pair the indicators of SPEC 12.1, with no imputation: 65 against 85 of 112, 8 against 11 of 15, 4 against 6 of 9, 9 against 10 of 14, then 26 against 40, 30 against 37 and 30 against 35 of 50. Their bootstrap is that of SPEC 13 for their n (tolerance 1e-12):
+`other_comparisons`, twelve entries in this order, each with `flips` `null` (SPEC 13, 17); `nemotron-off-2` − `nemotron-off` is not among them, since the fixture has no `nemotron-off-2` (T17.10 adds one). The subsets pair the indicators of SPEC 12.1, with no imputation: 65 against 85 of 112, 8 against 11 of 15, 4 against 6 of 9, 9 against 10 of 14, then 26 against 40, 30 against 37 and 30 against 35 of 50. Their bootstrap is that of SPEC 13 for their n (tolerance 1e-12):
 
 | `setting` | `a` | `b` | `subset` | `difference_points` | `ci95_bootstrap_points` |
 |---|---|---|---|---|---|
@@ -1071,6 +1072,44 @@ The order of the checks (SPEC 17), with several of the faults above at once; eac
 - T17.6's, with the key twice in `grader.jsonl`, the row of question 150 taken out of `haiku-1.jsonl`, and the `status` of question 7's row of `nemotron-off.jsonl` set to `"timeout"`: the fault of `grader.jsonl`; without it, the row missing from `haiku-1.jsonl`, though `nemotron-off` comes first in `runs`; without both, the status, naming `single/nemotron-off`, `financebench_id_90007` and `timeout`.
 - T17.7's, with the retrieval row of question 5 taken out, the `status` of question 141's row of `haiku-1.jsonl` set to `"timeout"`, and the row of item 33 of `grader-repeat.jsonl` changed as above: the retrieval row of `single/nemotron-off`; without it, the status of `single/haiku-1`; without both, the row of `grader-repeat.jsonl`.
 - T17.7's, with the `status` of question 141's row of `haiku-1.jsonl` set to `"timeout"`, the row of item 33 of `grader-repeat.jsonl` changed as above, and its row of item 35 written twice as above: the status of `single/haiku-1`, since step 4 comes after step 3; without it, the key twice in `grader-repeat.jsonl`, naming `single/nemotron-off/financebench_id_90003`, although the row of item 33, the 29th of the file, comes before the copy, the 31st: step 4 checks for keys twice before first grades; without the copy, the row of item 33.
+
+T17.10, the fixture: T17.6's, with the files below added; question i is that of T17.6.
+
+- `results/answers/single/nemotron-off-2.jsonl`: the rows of T17.6's `nemotron-off.jsonl`, except at the eight questions of the table below, whose rows take the values of T17.6's table by kind.
+- `results/answers/single/nemotron-off-2-meta.json`: `wall_seconds` 2700.0, as for `nemotron-off`.
+- `results/grades/grader.jsonl`: T17.6's 438 rows and one per `answered` row of `nemotron-off-2`, 585 rows (438 + 147), sorted as in T17.6, with `custom_id` `single__nemotron-off-2__<id>`. Each is written as T17.6's rows are, with the grade of the table below at its eight questions and that of `nemotron-off` elsewhere, so question 133 is `ungraded` here too.
+- `results/grades/numeric.jsonl` stays as in T17.6, with no row of `nemotron-off-2`.
+
+| Question | `nemotron-off` | `nemotron-off-2` | Flip |
+|---|---|---|---|
+| 1 | `answered`, `declined` | `answered`, `incorrect` | no |
+| 4 | `answered`, `correct` | `answered`, `incorrect` | yes |
+| 7 | `error` | `answered`, `correct` | yes |
+| 10 | `answered`, `incorrect` | `answered`, `correct` | yes |
+| 13 | `answered`, `correct` | `error` | yes |
+| 16 | `answered`, `incorrect` | `answered`, `declined` | no |
+| 26 | `answered`, `declined` | `answered`, `correct` | yes |
+| 29 | `answered`, `correct` | `answered`, `declined` | yes |
+
+All eight are `10k` questions; 1, 4, 7, 10, 13 and 16 are `domain-relevant`, and 26 and 29 `metrics-generated`. Each change has its opposite in the same two cells, so `nemotron-off-2` has every count of `nemotron-off`: 147 `answered`, 1 `no_answer` and 2 `error` rows; 86 `correct`, 54 `incorrect`, 6 `declined` and 1 `ungraded`; and the same correct counts by document type and by question type.
+
+T17.10, the expected values: those of T17.6, except these:
+
+| Key | Value |
+|---|---|
+| `runs` | four entries: `nemotron-off`, `nemotron-off-2`, `haiku-1` and `haiku-1-repeat`, in that order. `nemotron-off-2` has the `label` of `[runs.nemotron-off-2]`, which is that of `nemotron-off`, and every value of `nemotron-off`, its cost included, from its own meta |
+| `other_comparisons` | thirteen entries: T17.6's first four, then the new one, then T17.6's other eight |
+| `other_comparisons`, the fifth entry | `setting` `single`, `a` `nemotron-off-2`, `b` `nemotron-off`, `subset` `null`: 86 against 86 correct, `difference_points` 0.0, `ci95_bootstrap_points` [−3.3333333333333335, 3.3333333333333335] (tolerance 1e-12), and `flips` 6: questions 7, 10 and 26, `correct` in `nemotron-off-2` alone, and 4, 13 and 29, `correct` in `nemotron-off` alone. Questions 1 and 16 change their label but not their correct or not-correct status, so they are not flips |
+| `grader` | `grades` 585, `ungraded` 2, `max_tokens_ungraded` 2, `usd` 583 × 0.003 + 2 × 0.16784 = 2.08468 and `usd_per_grade` 2.08468 / 585 = 0.0035635555555555555 |
+
+`numeric_agreement_by_run` keeps T17.6's three entries, since `nemotron-off-2` has no row in `numeric.jsonl` (SPEC 17), and `prices` names the GPU once.
+
+The copy, in which `nemotron-off-repeat` stands in for `nemotron-off`: T17.10's fixture, with two changes.
+
+- In `grader.jsonl`, the rows of `nemotron-off` for questions 3, 8 and 18 are `ungraded` as its row of question 133 is. The run then has 6 rows `error` or `ungraded`, more than 5, so it fails at grading; only its 2 `error` rows were known when it was collected, so `nemotron-off-2` was still made (SPEC 13, 16).
+- `results/answers/single/nemotron-off-repeat.jsonl`, `nemotron-off-repeat-meta.json` and 147 grade rows of `nemotron-off-repeat` (`custom_id` `single__nemotron-off-repeat__<id>`) are added: the rows, the meta and the grades of T17.6's `nemotron-off`. `grader.jsonl` has 732 rows (585 + 147).
+
+The repeat is graded in full and did not fail (3 such rows), so it stands in. `other_comparisons` has twelve entries: T17.6's, in its order and with its figures, except that `nemotron-off-repeat` replaces `nemotron-off` as `b` of the third entry and as `a` of the seven subsets, whose figures stay those of T17.6, since the repeat has the labels of T17.6's `nemotron-off`. No entry has `a` `nemotron-off-2`: the repeat ran in another server process (SPEC 13).
 
 ## 18. Website export (SPEC 18)
 
