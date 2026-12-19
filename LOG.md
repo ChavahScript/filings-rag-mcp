@@ -2983,3 +2983,72 @@ In order:
 
 1. Collect the four Nemotron runs of the second GPU session
 2. Add the log of the second GPU session (this entry)
+
+## 2026-12-18: Test runs on the Mac (PLAN M7)
+
+The four Claude runs of SPEC 15's step 6 (PLAN M7, step 2) ran on the 150 test questions, one at a time, with the frozen code: F, 0ee967a, with no amendment. Each wrote its answer rows and meta under `results/answers/<setting>/` and its lines in the ledger, `results/spend.jsonl` [1]. All 600 rows are `answered`, no run was stopped by its budget, and the four spent $2.7525583. Nothing was graded. The second GPU session ran before these runs (LOG, "Second GPU session (PLAN M8)").
+
+**Not run:** no grading, no GPU, `ssh`, AWS or SEC call, and no database. The network carried only the runs' own requests to the Anthropic API: 150 in each log, each `200 OK`. Each run ran as `caffeinate -i /usr/bin/time -p uv run --offline python -m filings.run_claude --setting <setting> --run <run> --budget-usd <L>`, with its output in `data/logs/`. The logs name only ids, statuses and amounts.
+
+**The Mac's load.** The runs time the first answer token on the Mac (`time.monotonic`), and other programs had it under heavy load for most of 2026-12-18 (load averages of 120 to 540 on its 10 cores, with the swap nearly full, by the readings of that day). The runs started once it was quiet: at 02:09:56Z, `sysctl -n vm.loadavg` gave `{ 6.62 14.66 53.47 }`, and the last line of `memory_pressure -Q` was "System-wide memory free percentage: 29%". Both were read again just before and just after each run. While each ran, a background loop wrote `sysctl -n vm.loadavg` with the UTC time about every 30 seconds to `data/logs/load-<setting>-<run>.txt`, and it was stopped when the run ended. Before the second, third and fourth runs the 1-minute load was 8.40, 7.13 and 11.04, under 12, so no run waited.
+
+The numbers in brackets are those of the commit list below.
+
+### The load, by run
+
+Load averages over 1, 5 and 15 minutes; "memory free" is the last line of `memory_pressure -Q`.
+
+| Run | Before | Samples | Highest 1-minute sample | After |
+|---|---|---|---|---|
+| `single/haiku-1` | 02:10:03Z: 7.41, 14.56, 52.98; memory free 27% | 3 | 7.49, at 02:10:33Z | 02:11:06Z: 7.46, 13.26, 49.87; memory free 28% |
+| `single/sonnet` | 02:11:35Z: 8.40, 12.92, 48.48; memory free 30% | 2 | 9.77, at 02:12:05Z | 02:12:31Z: 8.57, 12.28, 46.02; memory free 27% |
+| `single/haiku-2` | 02:12:56Z: 7.13, 11.64, 44.81; memory free 27% | 3 | 9.88, at 02:13:56Z | 02:13:58Z: 10.04, 11.27, 42.21; memory free 27% |
+| `shared/haiku` | 02:14:22Z: 11.04, 11.48, 41.57; memory free 26% | 3 | 70.65, at 02:15:22Z | 02:15:30Z: 85.84, 30.99, 46.36; memory free 30% |
+
+Each loop's first sample is the reading just before its run.
+
+### The commands
+
+| Run | Ledger total at its start | `--budget-usd` | Limit | UTC, by its meta | `time -p` real | Result |
+|---|---|---|---|---|---|---|
+| `single/haiku-1` | 1.6380927 | 1 | 2.6380927 | 02:10:06 to 02:11:05 | 62.36 s | exit 0, 150 `answered` |
+| `single/sonnet` | 1.7780233 | 8 | 9.7780233 | 02:11:39 to 02:12:31 | 55.80 s | exit 0, 150 `answered` |
+| `single/haiku-2` | 4.1049353 | 1 | 5.1049353 | 02:12:58 to 02:13:58 | 62.19 s | exit 0, 150 `answered` |
+| `shared/haiku` | 4.2454759 | 1 | 5.2454759 | 02:14:23 to 02:15:30 | 68.83 s | exit 0, 150 `answered` |
+
+The ledger totals and limits, min(T0 + L, 100), are those of each run's first log line, to seven decimals. No run found an open reservation, and no log has a budget stop or a warning. `budget_stopped` is false in the four metas.
+
+### The runs
+
+A program read the answer rows, the metas and the ledger. TTFA and total are by nearest rank over the 150 rows (SPEC 12.4), through `filings.metrics.nearest_rank`; tokens are over the 150 rows, and output tokens include thinking. The spend is the sum of the rows' `cost_usd`, which equals the sum of the run's settle lines in the ledger.
+
+| Run | Input mean | Input max | Output mean | Output max | TTFA p50 | TTFA p90 | TTFA max | Total p50 | Total p90 | Total max | Spend |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `single/haiku-1` | 6,229.4 | 7,292 | 619.9 | 1,650 | 1.74 s | 3.09 s | 5.57 s | 2.70 s | 4.77 s | 7.16 s | $0.1399306 |
+| `single/sonnet` | 6,229.4 | 7,292 | 305.4 | 924 | 0.65 s | 1.09 s | 1.95 s | 2.29 s | 4.38 s | 6.14 s | $2.3269120 |
+| `single/haiku-2` | 6,229.4 | 7,292 | 628.0 | 1,892 | 1.74 s | 3.34 s | 5.89 s | 2.81 s | 4.95 s | 8.95 s | $0.1405406 |
+| `shared/haiku` | 6,265.0 | 7,701 | 682.7 | 2,234 | 1.90 s | 3.59 s | 8.21 s | 3.00 s | 5.39 s | 10.14 s | $0.1451751 |
+
+- **The rows,** in each run: 150, with unique ids, in the order of `prompts.jsonl` and with its prompt SHA-256; 150 `answered`, each in 1 attempt, with `reason` null, `stop_reason` `end_turn` and the run's model, `claude-haiku-5-5` or `claude-sonnet-5-5`; no flag, refusal, `error`, `not_run` or cache token. The input tokens add up to 934,411 in each of the three `single` runs, and to 939,751 in `shared/haiku`.
+- **The answers:** `final_answer` parses for 150 of 150 in each run, and no citation is bad. Declined: 49 in `single/haiku-1`, 45 in `single/sonnet`, 50 in `single/haiku-2` and 61 in `shared/haiku` (the development runs: 3 of 30 in each). Answers that cite no passage: 1, 5, 2 and 3.
+- **The metas:** `head` a4189a3, `freeze_commit` F, `freeze_sha256` `1efd1589…` and no amendment; `budget_usd` 1.0, 8.0, 1.0 and 1.0, and `ledger_total_start` as in the table above; `run_config` with effort medium, `max_tokens` 16384, concurrency 8 and `max_attempts` 6.
+- **The ledger** [1]: 1,200 more lines, 300 for each run, 150 reservations and 150 settlements, all of `filings.run_claude`, for 1,920 in all. After each run it had no open reservation, and its total (`filings.budget.ledger_total`) was $1.7780233, $4.1049353, $4.2454759 and $4.3906510. The four runs spent $2.7525583, the total's rise from $1.6380927.
+- **SPEC 13:** no run has an `error` or `not_run` row, so none failed by the part of the rule that is known before grading, and `haiku-1` was not repeated.
+
+### What went unexpectedly
+
+- **The load rose during `shared/haiku`.** Its 1-minute load was 11.04 at its start, 19.62 at 02:14:52Z, 70.65 at 02:15:22Z and 85.84 at its end, at 02:15:30Z; it was 118.03 at 02:15:40Z and 93.35 at 02:16:55Z. The requests are started in prompt order, with at most 8 in flight, so the last rows were sent last. The last 30 rows of `shared/haiku`, 121 to 150, have a TTFA p50 of 1.80 s and a maximum of 5.15 s, against 2.11 s and 8.21 s for its first 75 rows. In `single/haiku-1`, under a 1-minute load of at most 7.49, the same figures are 1.68 s and 3.68 s, and 1.75 s and 5.57 s.
+
+### Checks
+
+- `filings.freeze.gate` on the repository at 7645658, after [1]: `GateInfo(freeze_commit='0ee967ada4d1391aa79b6ca58abc2e71c88670fa', head='7645658c8eddf713256d33e0b004e05ce0585767', freeze_sha256='1efd1589e9b8a47d4545d6a2a2833765d80466e72988037682bab948291274c2', amendments=())`.
+- `pytest -q -p no:cacheprovider tests/test_hygiene.py`, with `TMPDIR` under `.pytest_cache/`, this entry included: 30 passed.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 145 files read. No question text, no 6-word run of a question or of an answer, and no whole answer. Over the 9 files of [1], which H4 does not cover: no question text; 6-word runs of a question in 102 pairs of question and file, 6-word runs of an answer in 32, and the whole answer in 12, of five questions.
+- No commit of this step has a co-author line, and `git status` is clean but for git-ignored files.
+
+### Commits
+
+In order:
+
+1. Add the four Claude runs on the test questions and their ledger lines
+2. Add the log of the Claude test runs (this entry)
