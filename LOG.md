@@ -3556,7 +3556,7 @@ README's "Documents" list now describes the link to the engineering workflow, as
 1. **The database tests and P4, P15** (the review's finding 5): with Docker Desktop running, `scripts/db.sh start`, the suite as CI runs it, P4 and P15 by TESTING P, then `scripts/db.sh stop`.
 2. **T10.13 in full** needs a GPU session with `data/runs/dev/prompts.jsonl` on the host; none is planned.
 3. **The owner's to-dos** 2, 4, 5 and 6 (PLAN): the blind labels, which make the verdict final; the display name and the publishing decision, before M12; `.env`, before M13.
-4. **SPEC's state line** is dated 2026-12-15 and describes that date ("No code exists yet"); it was not changed here.
+4. **SPEC's state line** was dated 2026-12-15 and described that date ("No code exists yet"); this entry first left it as it was. Updated on 2026-12-20, after [4], to the state on that day [5]: the specification in force as frozen at 0ee967a with no amendment, the runs, grading, results and review done (PLAN M5 to M11 and M14), the website export and the EDGAR demo waiting for the owner's to-dos 5, 6 and 2, and the verdict provisional until the blind labels (SPEC 11.3). TESTING and DATA carry no dated state line, so they are unchanged. After the change, `filings.readme --check README.md` exited 0 and `tests/test_hygiene.py` gave 30 passed, as above, and the frozen-path diff stayed empty.
 
 ### Commits
 
@@ -3566,3 +3566,5 @@ In order:
 2. Keep the development prompts on the host for T10.13, and bring PLAN's milestones and the publishing to-do up to date
 3. Finish docs/AGENT-WORKFLOW.md (PLAN M14)
 4. Add the log of the documentation pass (this entry)
+5. Update SPEC's state line to 2026-12-20
+6. Note the update of SPEC's state line in the log (this change)
