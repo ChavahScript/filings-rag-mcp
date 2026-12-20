@@ -3052,3 +3052,134 @@ In order:
 
 1. Add the four Claude runs on the test questions and their ledger lines
 2. Add the log of the Claude test runs (this entry)
+
+## 2026-12-19: Grading (PLAN M9)
+
+The grader (SPEC 11.1) graded the 1,199 `answered` rows of the eight test runs, with the frozen code: F, 0ee967a, with no amendment. No row is `ungraded`, and neither run of the main comparison failed (SPEC 13). The numeric checker (SPEC 11.2) gave the grader's label on all 416 rows of the 52 single-number questions. The grader repeat (SPEC 11.4) was killed just after it sent its first batch and was run again the next day: 0 of the 60 labels of the blind sample changed. The first try's 42 reservations stay open in the ledger, as SPEC 15 has it. The blind packet for the owner's labels (SPEC 11.3) is in `private/blind/`, which git ignores. The grade files and the ledger lines are in [1].
+
+**Not run:** no answer run, no GPU, `ssh`, AWS or SEC call, and no database. The network carried only the grading commands' own requests to the Anthropic API, each `200 OK` in their logs. The commands ran from the repository root, with their output in `data/logs/`. The programs that read the results print ids, counts and amounts, and no question or answer text; `key.json` was read only to count its items.
+
+The numbers in brackets are those of the commit list below. Times are UTC, on 2026-12-19 unless 2026-12-20 is named.
+
+### The commands
+
+| Command | Ran as | UTC | `time -p` real | Result |
+|---|---|---|---|---|
+| `filings.grade --budget-usd 9` | `caffeinate -i /usr/bin/time -p uv run --offline python -m …` | 02:23:35 to 02:50:42, by its meta | 1,641.18 s | exit 0, "graded 1199 rows, 0 of them ungraded; wrote results/grades/grader" |
+| `filings.numeric` | `caffeinate -i uv run --offline python -m …` | 02:52:33 to 02:52:34, by its meta | not timed | exit 0, "wrote results/grades/numeric.jsonl: 416 rows" |
+| `filings.grade --repeat --budget-usd 9`, first try | as the first | from 02:53:10, by the shell | none | killed at about 02:53 (below) |
+| `filings.grade --repeat --budget-usd 9`, again | as the first, under `nohup` | 2026-12-20, 02:11:22 to 02:15:26, by its meta | 245.74 s | exit 0, "graded 60 rows, 0 of them ungraded; wrote results/grades/grader-repeat" |
+| `filings.blind packet` | `uv run --offline python -m …` | 2026-12-20, 02:16:01, by the shell | not timed | exit 0, "wrote the blind packet of 60 items to private/blind" |
+
+`nohup` was added for the second try of the repeat, so that the end of the shell that started it would not hang it up; the command itself is unchanged. The ledger total at the start of `filings.grade --budget-usd 9` was $4.3906510, and its limit, min(T0 + L, 100), $13.3906510. Before the first try of the repeat the total was $8.1455770, with no open reservation; the second try started at $10.1031710, with a limit of $19.1031710.
+
+### The grading
+
+Group 1, the 300 rows of `single/nemotron-off` and `single/haiku-1`, went in batches 1 to 3, which hold only those two runs; group 2, the other 899 rows, in batches 4 to 12 (SPEC 11.1, step 2). The log has "batch <id> created: N requests, attempt 1" and "batch <id> ended" for each. No grade failed, so no retry batch was made. The times are those of the batch log, `results/grades/batches.jsonl`: just after `create` returned, and just after a status read gave `ended`.
+
+| # | Batch | Requests | Created | Ended |
+|---|---|---|---|---|
+| 1 | `msgbatch_015tLuk4HiLhzRL7fvSZigwD` | 100 | 02:23:40Z | 02:25:47Z |
+| 2 | `msgbatch_012XbngxMN4AzYfUNXQ187Hz` | 100 | 02:25:50Z | 02:27:53Z |
+| 3 | `msgbatch_01G4g3afQQTUKJnozTFaErqn` | 100 | 02:27:56Z | 02:29:58Z |
+| 4 | `msgbatch_01LU65E1sxAqCeDVLw43RC8z` | 100 | 02:30:04Z | 02:32:07Z |
+| 5 | `msgbatch_01Lr33AhpAjVPTDjxPgtxoGM` | 100 | 02:32:09Z | 02:34:11Z |
+| 6 | `msgbatch_013TiK3CKihQmRoG4559X3tZ` | 100 | 02:34:13Z | 02:36:14Z |
+| 7 | `msgbatch_01NtMXrmVs36KVq3rMGigH7v` | 100 | 02:36:16Z | 02:39:23Z |
+| 8 | `msgbatch_012oPvMciWspmsrMHtdpGFZS` | 100 | 02:39:24Z | 02:41:25Z |
+| 9 | `msgbatch_01NtLbAPwPU5AXYN9ramsUHP` | 100 | 02:41:26Z | 02:43:27Z |
+| 10 | `msgbatch_01B5F3X8SFKdTzEDqHk8dwZw` | 100 | 02:43:29Z | 02:46:34Z |
+| 11 | `msgbatch_01V4KqKLscX3TCfkpxB6K4M9` | 100 | 02:46:36Z | 02:48:39Z |
+| 12 | `msgbatch_01TPS7M31oE2Z9pJUDvVp4RD` | 99 | 02:48:40Z | 02:50:41Z |
+
+Each batch of 100 reserved $4.6598560 to $4.6853300 by the bounds of its requests, and batch 12 $4.6173820. Two such batches do not fit in the $9, and by the times each batch was created after the one before had ended (SPEC 11.1, step 3). The batches settled at $0.2894560 to $0.3299880 each. The log has 12 `POST` of a batch, 50 status reads and 12 reads of results.
+
+**The labels,** from `results/grades/grader.jsonl`; output tokens are `usage.output_tokens`, thinking included:
+
+| Run | Graded | correct | incorrect | declined | ungraded | Output mean | Output max |
+|---|---|---|---|---|---|---|---|
+| `single/nemotron-off` | 150 | 60 | 16 | 74 | 0 | 90.1 | 583 |
+| `single/haiku-1` | 150 | 89 | 12 | 49 | 0 | 118.5 | 710 |
+| `single/nemotron-on` | 149 | 78 | 24 | 47 | 0 | 118.0 | 619 |
+| `single/haiku-2` | 150 | 87 | 13 | 50 | 0 | 120.3 | 644 |
+| `single/sonnet` | 150 | 94 | 13 | 43 | 0 | 117.3 | 571 |
+| `single/nemotron-off-2` | 150 | 57 | 14 | 79 | 0 | 90.0 | 644 |
+| `shared/nemotron-off` | 150 | 40 | 22 | 88 | 0 | 87.1 | 640 |
+| `shared/haiku` | 150 | 75 | 16 | 59 | 0 | 120.6 | 770 |
+| All | 1,199 | 580 | 130 | 489 | 0 | 107.7 | 770 |
+
+- **Attempts:** every grade came at its first attempt, with no failure: no result `errored`, `canceled` or `expired`, no `refusal` or `max_tokens` stop, no other model and no text that failed the schema. So no row is `ungraded`, and none ended at `max_tokens`. `single/nemotron-on` has 149 grades: its other row is `no_answer` (LOG, 2026-12-18, "Second GPU session (PLAN M8)"), which is not graded (SPEC 11.1).
+- **Tokens:** output tokens at most 770, against `max_tokens` 4,096; input tokens a mean of 1,027.2 and at most 1,792. In all, 1,231,603 input and 129,172 output tokens. The 120 development grades had 960.5 and 1,461 input, and 99.4 and 457 output (SPEC 15).
+- **`declined`:** the grader's label is `declined` exactly where the row's `declined` flag (SPEC 10.3) is set, in 1,195 of the 1,199 rows. The other 4 have the flag and another label: 2 rows of `single/sonnet`, one `correct` and one `incorrect`, and 2 of `shared/haiku`, both `correct`. So `declined` is 43 by the grader and 45 by the flag in `single/sonnet`, and 59 and 61 in `shared/haiku` (LOG, 2026-12-18, "Test runs on the Mac (PLAN M7)").
+- **Spend:** $3.7549260, the sum of the rows' `usd`. The ledger total (`filings.budget.ledger_total`) rose by as much, from $4.3906510 to $8.1455770. The ledger had 2,398 more lines, 1,199 reservations and 1,199 settlements of `filings.grade`, 4,318 in all, and no open reservation after the command.
+- **The meta,** `results/grades/grader-meta.json`: `budget_usd` 9.0, `ledger_total_start` 4.390650999999997 and `budget_stopped` false; `head` 42c2dec, `freeze_commit` F, `freeze_sha256` `1efd1589…` and no amendment.
+- **SPEC 13:** `single/nemotron-off` and `single/haiku-1` each have 150 rows, all `answered`, with 0 `error`, 0 `not_run` and 0 `ungraded`: 0 rows against the 5 allowed. Neither failed, so neither is repeated.
+
+### The numeric checker
+
+Its log has "52 of 150 questions have a single-number answer", then a line for each run, such as "single/nemotron-off: 52 rows checked, 24 correct", and "wrote results/grades/numeric.jsonl: 416 rows". `numeric-meta.json` has `head` 42c2dec and `freeze_commit` F. A program read `numeric.jsonl`:
+
+| Run | Rows | correct | incorrect | declined | unparsed | The grader's label |
+|---|---|---|---|---|---|---|
+| `single/nemotron-off` | 52 | 24 | 2 | 26 | 0 | 52 of 52 |
+| `single/haiku-1` | 52 | 32 | 2 | 18 | 0 | 52 of 52 |
+| `single/nemotron-on` | 52 | 32 | 5 | 15 | 0 | 52 of 52 |
+| `single/haiku-2` | 52 | 32 | 2 | 18 | 0 | 52 of 52 |
+| `single/sonnet` | 52 | 32 | 2 | 18 | 0 | 52 of 52 |
+| `single/nemotron-off-2` | 52 | 22 | 2 | 28 | 0 | 52 of 52 |
+| `shared/nemotron-off` | 52 | 9 | 8 | 35 | 0 | 52 of 52 |
+| `shared/haiku` | 52 | 25 | 3 | 24 | 0 | 52 of 52 |
+| All | 416 | 208 | 26 | 182 | 0 | 416 of 416 |
+
+So the checker and the grader agree on every row, with no row left out and no disagreement. The agreement's interval and kappa are `filings.summary`'s (SPEC 11.2, 17); nothing here computed them.
+
+### The grader repeat
+
+**The first try.** It started at 02:53:10Z, by the shell. At 02:53:16Z it reserved the 42 requests of the repeat's group 1 (SPEC 11.1, step 2), 21 of `single/nemotron-off` and 21 of `single/haiku-1`, under keys `r__…#1`, for $1.9575940 by their bounds. Its log has "batch msgbatch_01BFKeBBMxVtSyFSUv7rbsCF created: 42 requests, attempt 1" and one status read, the log's last write, at 02:53:17Z. The shell that ran the command then ended, at about 02:53Z, and the command's process was killed with it, before its next status read, 60 s later: its `time -p` lines and end line were never written, nothing was added to the batch log, and no `grader-repeat` file was written. The 18 requests of group 2 were never sent.
+
+**On the API side,** by a read-only look at the batch afterwards, not a command of this repository: it ended at 02:55:09Z with 42 succeeded and 0 errored, and at the batch price their usage costs $0.1340940, with output tokens a mean of 118.0 and at most 597. Nothing in the repository reads these results: they are not used.
+
+**Run again** on 2026-12-20, as SPEC 15 has it for "a command run again after a crash". At its start it logged the 42 open reservations as 42 warnings, one each, with key, command, time and amount. It then reserved the 60 items of the blind sample, the 42 of group 1 under the same keys and with the same bounds as the first try, and sent them in two batches, each at attempt 1, with no retry batch:
+
+| Batch | Requests | Group | Created | Ended | Reserved | Settled |
+|---|---|---|---|---|---|---|
+| `msgbatch_01UcHejwbYZzYgQzZXPvoUcg` | 42 | 1 | 2026-12-20, 02:11:23Z | 02:13:24Z | $1.9575940 | $0.1340040 |
+| `msgbatch_01Q7mDgsTBhbwPyoJiAj7v9S` | 18 | 2 | 2026-12-20, 02:13:25Z | 02:15:25Z | $0.8390980 | $0.0560960 |
+
+- **The items:** `results/grades/grader-repeat.jsonl` has 60 rows, all of the `single` setting, each in 1 attempt with no failure, and each key is in `grader.jsonl`. **0 of the 60 labels changed** against the first pass.
+- **Tokens:** output tokens a mean of 115.4 and at most 568; input tokens a mean of 1,007.3 and at most 1,697. None ended at `max_tokens`.
+- **Spend:** $0.1901000, the sum of the rows' `usd` and of the run's settle lines. The ledger had 120 more lines, 60 reservations and 60 settlements, 4,480 in all.
+- **The meta,** `results/grades/grader-repeat-meta.json`: `budget_usd` 9.0, `ledger_total_start` 10.103171000000009 and `budget_stopped` false; `head` 42c2dec, `freeze_commit` F and no amendment. The log has 2 `POST` of a batch, 8 status reads and 2 reads of results.
+
+**The 42 reservations that stay open.** A settle line pairs with the newest reservation of its key that is not yet settled (SPEC 15), so the second try's settlements closed its own reservations. `filings.budget.open_reservations` lists exactly the first try's 42 reserve lines of 02:53:16Z, the ledger's lines 4,319 to 4,360, line for line; they sum to $1.9575940. SPEC 15: "A reservation left unsettled, for example by a crash, stays counted, since its request may have been billed", and these requests were. The ledger total is $10.2932710 with them, the figure that `filings.summary` will read as `spend_usd`, and $8.3356770 without them. With them it is above SPEC 15's planning worst case, $8.9151888, and without them below it. Every later start of `filings.run_claude` or `filings.grade` logs the 42 as warnings, as SPEC 15 says each command does at its start; that is expected.
+
+### The blind packet
+
+`filings.blind packet` wrote `private/blind/packet.csv` and `private/blind/key.json`, both git-ignored. The packet has 60 items, by its log and by the count of `key.json`'s items; `packet.csv` has its header and 60 rows. 30 are discordant: D, the ids that are `correct` in exactly one of `single/nemotron-off` and `single/haiku-1` in `grader.jsonl`, has 35 ids, so m = min(15, 35) = 15 and 2m = 30 (SPEC 11.3). The other 30 are stratified. This entry names no item, and no item's run or part.
+
+### Checks
+
+- `filings.freeze.gate` on the repository at 12a91e0, after [1]: `GateInfo(freeze_commit='0ee967ada4d1391aa79b6ca58abc2e71c88670fa', head='12a91e00fe6232fdbc0d068ca5b856d7e4b6bb18', freeze_sha256='1efd1589e9b8a47d4545d6a2a2833765d80466e72988037682bab948291274c2', amendments=())`.
+- `git check-ignore -v private/blind/packet.csv private/blind/key.json` names both, by `.gitignore:5:private/`.
+- `pytest -q -p no:cacheprovider tests/test_hygiene.py`, with `TMPDIR` under `.pytest_cache/`, this entry included: 30 passed.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 145 files read. No question text, no 6-word run of a question or of an answer, and no whole answer.
+- **The same check over the 7 grade files of [1]**, which H4 does not cover: 150 questions and 7 files read. No question text. 6-word runs of a question in 25 pairs of question and file, 17 in `grader.jsonl` and 8 in `grader-repeat.jsonl`; 6-word runs of an answer in 15, all in `grader.jsonl`; and the whole answer in 12, 9 in `grader.jsonl` and 3 in `grader-repeat.jsonl`. The rows' only free text is the grader's `reason`, which quotes the question and the reference answer.
+- No e-mail address, home path or user name in the 8 files of [1], by `grep`.
+- No commit of this step has a co-author line, and `git status` is clean but for git-ignored files.
+
+### What went unexpectedly
+
+- **The repeat's first try was killed,** with its batch sent (above). Its 42 reservations stay open, and count $1.9575940 in the ledger total for requests whose usage cost $0.1340940.
+- **A command ran the Mac's own Python.** At 02:52:55Z one command that counted the ids of D also ran `python3 -c 'from filings import budget'`, its output thrown away: Python 3.15.3, outside uv. It imported the package, sent no request, and wrote only six `.pyc` files of Python 3.15 in `filings/__pycache__/`, which git ignores.
+
+### Left open
+
+1. **The 42 open reservations** stay in the ledger, which counts their $1.9575940, and every later start of `filings.run_claude` or `filings.grade` warns about them.
+2. **The owner's blind labels** (SPEC 11.3, the owner's to-do 4), on `private/blind/packet.csv`, for `filings.blind score`.
+
+### Commits
+
+In order:
+
+1. Add the grades of the test answers, the numeric check, the grader repeat and their ledger lines
+2. Add the log of the grading (this entry)
