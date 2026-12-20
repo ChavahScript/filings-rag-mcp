@@ -22,9 +22,26 @@ which is under CC BY-NC 4.0 with the attribution above:
 - docs/SPEC.md, docs/DATA.md and docs/TESTING.md: the question ids, document
   names, counts and page numbers they give, and the expected values of the
   data tests.
-- results/, once the runs exist: model answers and grader reasons, which can
-  quote the reference answers. The results name each question by its id; no
-  committed file holds the text of a question.
+- results/answers/**, the development set's results/answers/dev/ included:
+  the engines' answers, one row for each question of each run, named by
+  question id. An answer can repeat phrases of its question and quote the
+  reference answer, and a correct answer matches it as a matter of course.
+- results/grades/**: the grader's label and reason for each answer, the
+  grader repeat and the numeric checker's rows. A reason quotes the question
+  and the reference answer.
+- results/retrieval/**: for each question, its document name and the page
+  numbers of its evidence (its gold pages), the same material as
+  docs/checks/evidence_pages.json, with the retrieved chunk keys and scores.
+- No committed file holds a question whole: the results name each question
+  by its id, and the prompts, which hold the questions' text, stay in the
+  git-ignored data/runs/. Counted on 2026-12-20 over the 49 tracked files
+  under results/ (LOG.md, "2026-12-20: Review (PLAN M11)"): 6-word runs of
+  question wording in 251 question-and-file pairs across 10 files, the eight
+  test answer files, results/grades/grader.jsonl and grader-repeat.jsonl;
+  6-word runs of reference answers in 77 pairs across 9 files; and whole
+  reference answers of 8 or more characters in 29 pairs across 11 files,
+  results/answers/dev/sonnet.jsonl, grader.jsonl and grader-repeat.jsonl
+  among them.
 - site-export/ (git-ignored, written for the owner's website): the questions
   and reference answers of three example questions.
 
