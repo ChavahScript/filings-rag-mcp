@@ -3329,3 +3329,177 @@ In order:
 
 1. Add the results summary and write the results into README
 2. Add the log of the results (this entry)
+
+## 2026-12-20: Review (PLAN M11)
+
+An independent review of the finished measurement, by a reviewer who wrote none of it: it fixes nothing and reports. Checked: the freeze (SPEC 14, 16); every figure of README's results block and of `results/summary.json`, recomputed from the raw results files by a program of this review, written from SPEC 11.2, 12, 13 and 17 and not from `filings/`; the lint, the suite and the planted bugs of TESTING; a reading of 48 graded answers of the `single` runs against SPEC 11.1's rubric; and the wording of README, LOG and the docs, the H rules and NOTICE. In one sentence: every figure reproduces (623 checks, 0 mismatches; the bootstrap intervals exactly), every planted bug that could be tried was caught (31 of 33; the 2 others need the database), 46 of the 48 sampled labels are agreed with, and the findings below are of wording and of license coverage, none a wrong figure or a wrong claim.
+
+**Not run:** no API, GPU, `ssh`, AWS or SEC call, no network, and no database: Docker Desktop was not running (`docker info`, exit 1, "Cannot connect to the Docker daemon"; `scripts/db.sh status` printed "absent"), and nothing started it, nor any container. Each command of this repository ran as `uv run --offline …` from the repository root. The review's own programs and every output are under `private/review-m11/` (git-ignored, not committed). The programs read the results and the dataset file with `python -I` and print ids, counts and figures, no question or answer text; the one file that holds question and answer text, `sample.md`, written for the sample reading, stays there. Nothing under `private/blind/` was opened. No frozen path was changed, except by the planted patches, each restored and verified before the next.
+
+Times are UTC, on 2026-12-20. This entry is the only commit of the step.
+
+### Freeze integrity (SPEC 14, 16)
+
+F is `0ee967ada4d1391aa79b6ca58abc2e71c88670fa`; HEAD, bbbe771, descends from it (`git merge-base --is-ancestor`, exit 0).
+
+- `git diff 0ee967a..HEAD --stat -- filings prompts config scripts uv.lock pyproject.toml`: empty. `git status --porcelain` on the same paths: empty. `git log -- config/freeze.json`: F only.
+- `docs/amendments.json`: `[]`.
+- `shasum -a 256 config/freeze.json`: `1efd1589e9b8a47d4545d6a2a2833765d80466e72988037682bab948291274c2`, as every meta gives it. The ten `mac_files` hashes of `config/freeze.json` equal `shasum -a 256` of the files; the dataset's hash, `7a1c8178…`, equals the file's, and `question_list_sha256`, `9c71ec1c…`, equals the hash recomputed from the 150 ids, joined with `"\n"` and ending in `"\n"`.
+- Every meta of a test-set results file (the answers' `*-meta.json` under `single/` and `shared/`, the retrieval's, the grades', and `meta` of `results/summary.json`) has `freeze_commit` F, `amendments` `[]` and `freeze_sha256` `1efd1589…`; their `head`s are 714d626 (the retrieval and the GPU runs), a4189a3 (the Claude runs), 42c2dec (the grades) and ee70e35 (the summary). The `dev` metas have `freeze_commit` null, as SPEC 16 has it.
+- The run packets under `results/packets/`: their `files` hashes equal the blobs at F, at HEAD and in the working tree; their `prompts_sha256` equal `shasum -a 256` of `data/runs/single/prompts.jsonl` and `data/runs/shared/prompts.jsonl` (`f57e35fc…` and `fc6bae77…`). In both settings each of the 150 rows' `prompt_sha256` is the SHA-256 of its prompt, and the retrieval row and every answer file of the setting carry the same hash for the same id, in the same order, with no duplicate id: 0 mismatches.
+
+### The recomputation
+
+`private/review-m11/recompute.py` reads `results/answers/**`, `results/grades/**` (`grader.jsonl`, `grader-repeat.jsonl`, `numeric.jsonl`), `results/retrieval/**`, `results/spend.jsonl`, `results/packets/**`, `results/summary.json` and the dataset file named in `config/eval.toml`, and recomputes with code of its own: Wilson intervals with z = 1.959963984540054; percentiles by nearest rank; the paired bootstrap with `numpy.random.Generator(PCG64(20261215))`, `rng.integers(0, n, size=(100_000, n))` and the linear quantiles at 0.025 and 0.975, as SPEC 13 fixes them; the Tango interval by bisection to 1e-12; the exact McNemar test; the three imputation rules and the verdict rule; the Newcombe interval and Cohen's kappa; a numeric checker of its own from SPEC 11.2; the Claude prices of `prices` in `results/summary.json`, the Message Batches price at half of them, and $0.8048 an hour for the GPU; and the ledger pairing of SPEC 15, a settle paired with the latest unsettled reservation of its key. It writes `private/review-m11/recompute-table.md`: 623 rows of figure, project value, review value and match. A match is equality to within 1e-9 (1e-12 for a row's cost), except the main comparison's bootstrap interval, compared at tolerance 0: SPEC 13 fixes the generator, the seed, the draw and the quantile method, so the interval is reproduced exactly, not within a Monte Carlo tolerance; the 13 other bootstrap intervals, each from a fresh generator with the same seed, are exact too. **623 of 623 match, 0 mismatches.** Where a review value differs in the last floating-point digit (a Wilson bound of `single/nemotron-off-2`, 0.30623727246445903 against the summary's 0.3062372724644591; the Newcombe bounds at 1e-14) the difference is in the rounding of the last digit, far below 1e-9.
+
+The table. The project's values are given as README or the "Results (PLAN M10)" entry print them (proportions in percent, costs to four decimals) or as `results/summary.json` stores them; the review's values are given to six decimals, or in full for the main comparison. The match column compares the unrounded values. "Citations" are citation correctness, the rate of no valid citation, and the rate among correct answers, with their denominators; "latency" is TTFA p50 / p90, total p50 / p90, and n; "cost" is per 1,000 questions at list price, the batch price in brackets.
+
+| Figure | README or summary | Review | Match |
+|---|---|---|---|
+| `single/nemotron-off`: accuracy, Wilson interval; declined | 40.0 % [32.5, 48.0], 60 of 150; 49.3 % | 0.400000 [0.325043, 0.479951], 60 of 150; 0.493333 | yes |
+| `single/nemotron-off`: citations | 50.0 % of 76; 26.3 %; 46.7 % of 60 | 0.500000 of 76; 0.263158; 0.466667 of 60 | yes |
+| `single/nemotron-off`: latency | 1.43 / 2.57 s; 6.80 / 24.76 s; 150 | 1.425189 / 2.572476; 6.800277 / 24.764268; 150 | yes |
+| `single/nemotron-off`: tokens in / out; cost | 4,684.8 / 67.7; $0.3252 | 4,684.76 / 67.693333; 0.325231 | yes |
+| `single/nemotron-on`: accuracy, Wilson interval; declined | 52.0 % [44.1, 59.8], 78 of 150; 31.3 % | 0.520000 [0.440552, 0.598449], 78 of 150; 0.313333 | yes |
+| `single/nemotron-on`: citations | 36.3 % of 102; 40.2 %; 41.0 % of 78 | 0.362745 of 102; 0.401961; 0.410256 of 78 | yes |
+| `single/nemotron-on`: latency | 36.39 / 81.16 s; 38.79 / 83.57 s; 149 | 36.385776 / 81.164778; 38.786885 / 83.569940; 149 | yes |
+| `single/nemotron-on`: tokens in / out; cost | 4,682.8 / 872.1; $2.0370 | 4,682.76 / 872.053333; 2.037039 | yes |
+| `single/nemotron-off-2`: accuracy, Wilson interval; declined | 38.0 % [30.6, 46.0], 57 of 150; 52.7 % | 0.380000 [0.306237, 0.459756], 57 of 150; 0.526667 | yes |
+| `single/nemotron-off-2`: citations | 50.7 % of 71; 25.4 %; 47.4 % of 57 | 0.507042 of 71; 0.253521; 0.473684 of 57 | yes |
+| `single/nemotron-off-2`: latency | 1.65 / 3.23 s; 6.98 / 27.98 s; 150 | 1.645255 / 3.234849; 6.980459 / 27.979312; 150 | yes |
+| `single/nemotron-off-2`: tokens in / out; cost | 4,684.8 / 67.8; $0.3545 | 4,684.76 / 67.833333; 0.354523 | yes |
+| `single/haiku-1`: accuracy, Wilson interval; declined | 59.3 % [51.3, 66.9], 89 of 150; 32.7 % | 0.593333 [0.513347, 0.668659], 89 of 150; 0.326667 | yes |
+| `single/haiku-1`: citations | 80.2 % of 101; 0.0 %; 85.4 % of 89 | 0.801980 of 101; 0.000000; 0.853933 of 89 | yes |
+| `single/haiku-1`: latency | 1.74 / 3.09 s; 2.70 / 4.77 s; 150 | 1.738471 / 3.085835; 2.704853 / 4.773665; 150 | yes |
+| `single/haiku-1`: tokens in / out; cost | 6,229.4 / 619.9; $0.9329 ($0.4664) | 6,229.406667 / 619.86; 0.932871 (0.466435) | yes |
+| `single/haiku-2`: accuracy, Wilson interval; declined | 58.0 % [50.0, 65.6], 87 of 150; 33.3 % | 0.580000 [0.499985, 0.656020], 87 of 150; 0.333333 | yes |
+| `single/haiku-2`: citations | 80.0 % of 100; 0.0 %; 86.2 % of 87 | 0.800000 of 100; 0.000000; 0.862069 of 87 | yes |
+| `single/haiku-2`: latency | 1.74 / 3.34 s; 2.81 / 4.95 s; 150 | 1.736619 / 3.337257; 2.810049 / 4.950088; 150 | yes |
+| `single/haiku-2`: tokens in / out; cost | 6,229.4 / 628.0; $0.9369 ($0.4685) | 6,229.406667 / 627.993333; 0.936937 (0.468469) | yes |
+| `single/sonnet`: accuracy, Wilson interval; declined | 62.7 % [54.7, 70.0], 94 of 150; 28.7 % | 0.626667 [0.547006, 0.700002], 94 of 150; 0.286667 | yes |
+| `single/sonnet`: citations | 77.1 % of 105; 1.9 %; 80.6 % of 93 | 0.771429 of 105; 0.019048; 0.806452 of 93 | yes |
+| `single/sonnet`: latency | 0.65 / 1.09 s; 2.29 / 4.38 s; 150 | 0.647454 / 1.090691; 2.293746 / 4.380746; 150 | yes |
+| `single/sonnet`: tokens in / out; cost | 6,229.4 / 305.4; $15.5127 ($7.7564) | 6,229.406667 / 305.393333; 15.512747 (7.756373) | yes |
+| `shared/nemotron-off`: accuracy, Wilson interval; declined | 26.7 % [20.2, 34.3], 40 of 150; 58.7 % | 0.266667 [0.202372, 0.342615], 40 of 150; 0.586667 | yes |
+| `shared/nemotron-off`: citations | 32.3 % of 62; 22.6 %; 35.0 % of 40 | 0.322581 of 62; 0.225806; 0.350000 of 40 | yes |
+| `shared/nemotron-off`: latency | 1.49 / 3.17 s; 5.38 / 28.76 s; 150 | 1.488707 / 3.172464; 5.376175 / 28.762714; 150 | yes |
+| `shared/nemotron-off`: tokens in / out; cost | 4,662.8 / 62.2; $0.3431 | 4,662.84 / 62.22; 0.343089 | yes |
+| `shared/haiku`: accuracy, Wilson interval; declined | 50.0 % [42.1, 57.9], 75 of 150; 39.3 % | 0.500000 [0.420990, 0.579010], 75 of 150; 0.393333 | yes |
+| `shared/haiku`: citations | 67.4 % of 89; 0.0 %; 74.0 % of 73 | 0.674157 of 89; 0.000000; 0.739726 of 73 | yes |
+| `shared/haiku`: latency | 1.90 / 3.59 s; 3.00 / 5.39 s; 150 | 1.896310 / 3.588635; 3.004809 / 5.388654; 150 | yes |
+| `shared/haiku`: tokens in / out; cost | 6,265.0 / 682.7; $0.9678 ($0.4839) | 6,265.006667 / 682.666667; 0.967834 (0.483917) | yes |
+| Every run: statuses, label counts, `refused_rate`, `failed` | 150 `answered` but `single/nemotron-on`, 149 and 1 `no_answer`; the label counts of "Grading (PLAN M9)"; 0; 0 | the same | yes |
+| Every run: `by_doc_type` and `by_question_type`, 56 cells with `ci95` | the table of "Results (PLAN M10)" | the same 56 counts, rates and intervals | yes |
+| GPU runs: `wall_seconds`, the basis of the cost | 218.2216, 1366.8004, 237.8759, 230.2037 s | the last `t_end` less the first `sent` of each run's `data/runs/…/rows.jsonl`: equal | yes |
+| Main: accuracies of a, `single/nemotron-off`, and b, `single/haiku-1` | 0.4 [0.3250432073625253, 0.4799508415110901]; 0.5933333333333334 [0.5133466505133206, 0.6686589038713051] | 0.4 [0.3250432073625253, 0.4799508415110901]; 0.5933333333333334 [0.5133466505133206, 0.6686589038713051] | yes |
+| Main: `difference_points` | -19.333333333333332 | -19.333333333333332 | yes |
+| Main: `ci95_bootstrap_points` | [-26.666666666666668, -12.666666666666666] | [-26.666666666666668, -12.666666666666666], at tolerance 0 | yes, exactly |
+| Main: `ci95_tango_points` | [-26.919727699051688, -12.555360233497142] | [-26.919727699051688, -12.555360233497142] | yes |
+| Main: discordant pairs, `mcnemar_p` | 3 correct in a only, 32 in b only; 4.176981747150421e-07 | 3, 32; 4.176981747150421e-07 | yes |
+| Main: imputed rows, primary; favouring Nemotron; refusals count | none; none; none | none; none; none | yes |
+| Main: favouring Nemotron, difference, intervals, verdict | as the primary; `inferior` | as the primary; `inferior` | yes |
+| Main: sensitivity verdicts, refusals count; numeric checker | `inferior`; `inferior` | `inferior`; `inferior` | yes |
+| Main: grader rule, Newcombe, n, disclosed | 0.0 points [-6.879223612386243, 6.879223612386243]; 52, 52; false | 0.0 [-6.879223612386232, 6.879223612386232]; 52, 52; false | yes |
+| Main: blind agreement | null throughout | null, no labels | yes |
+| Main: verdict, `provisional`, `from_repeat` | `inferior`, true, false | `inferior`, true, false | yes |
+| Main: `verdict_text` | README's first paragraph | the same, rendered from SPEC 13's wording with the review's bounds | yes |
+| Other 1: `single`, `nemotron-on` - `haiku-1`, all | -7.3333 [-13.3333, -1.3333] | -7.3333 [-13.3333, -1.3333], exact | yes |
+| Other 2: `single`, `sonnet` - `haiku-1`, all | 3.3333 [-1.3333, 8.0000] | 3.3333 [-1.3333, 8.0000], exact | yes |
+| Other 3: `single`, `nemotron-on` - `nemotron-off`, all | 12.0000 [5.3333, 18.6667] | 12.0000 [5.3333, 18.6667], exact | yes |
+| Other 4: `single`, `haiku-2` - `haiku-1`, all; flips | -1.3333 [-4.0000, 1.3333]; 4 | -1.3333 [-4.0000, 1.3333], exact; 4 | yes |
+| Other 5: `single`, `nemotron-off-2` - `nemotron-off`, all; flips | -2.0000 [-6.0000, 2.0000]; 9 | -2.0000 [-6.0000, 2.0000], exact; 9 | yes |
+| Other 6: `shared`, `nemotron-off` - `haiku`, all | -23.3333 [-31.3333, -16.0000] | -23.3333 [-31.3333, -16.0000], exact | yes |
+| Other 7: `single`, `nemotron-off` - `haiku-1`, 10k | -18.7500 [-26.7857, -10.7143] | -18.7500 [-26.7857, -10.7143], exact | yes |
+| Other 8: the same, 10q | -20.0000 [-46.6667, 6.6667] | -20.0000 [-46.6667, 6.6667], exact | yes |
+| Other 9: the same, 8k | 0.0000 [0.0000, 0.0000] | 0.0000 [0.0000, 0.0000], exact | yes |
+| Other 10: the same, Earnings | -35.7143 [-64.2857, -14.2857] | -35.7143 [-64.2857, -14.2857], exact | yes |
+| Other 11: the same, domain-relevant | -22.0000 [-34.0000, -10.0000] | -22.0000 [-34.0000, -10.0000], exact | yes |
+| Other 12: the same, metrics-generated | -14.0000 [-24.0000, -6.0000] | -14.0000 [-24.0000, -6.0000], exact | yes |
+| Other 13: the same, novel-generated | -22.0000 [-36.0000, -8.0000] | -22.0000 [-36.0000, -8.0000], exact | yes |
+| Retrieval `single`: fused recall@1, 3, 5, 10; MRR@10 | 0.2367, 0.3767, 0.4744, 0.6133; 0.3670 | 0.236667, 0.376667, 0.474444, 0.613333; 0.366995 | yes |
+| Retrieval `single`: vector recall@1, 3, 5, 10 | 0.2622, 0.4644, 0.5511, 0.6933 | 0.262222, 0.464444, 0.551111, 0.693333 | yes |
+| Retrieval `single`: full-text recall@1, 3, 5, 10 | 0.19, 0.2822, 0.3367, 0.4167 | 0.190000, 0.282222, 0.336667, 0.416667 | yes |
+| Retrieval `shared`: fused recall@1, 3, 5, 10; MRR@10 | 0.1433, 0.2767, 0.3133, 0.4356; 0.2475 | 0.143333, 0.276667, 0.313333, 0.435556; 0.247511 | yes |
+| Retrieval `shared`: vector recall@1, 3, 5, 10 | 0.1756, 0.3089, 0.3989, 0.51 | 0.175556, 0.308889, 0.398889, 0.510000 | yes |
+| Retrieval `shared`: full-text recall@1, 3, 5, 10 | 0.1, 0.1333, 0.1633, 0.2256 | 0.100000, 0.133333, 0.163333, 0.225556 | yes |
+| Retrieval, both settings: recall@10, MRR@10 and n by document type and by question type | `results/retrieval/<setting>-summary.json`, 14 cells | the same 14 triples; `overall` equals `retrieval` of the summary | yes |
+| Retrieval rows: `gold_pages` against the dataset's evidence | - | 0 mismatches in 300 rows | yes |
+| Numeric checker: single-number questions; rows | 52; 416 | 52, the same ids; 416 | yes |
+| `numeric_agreement`, Wilson interval; `numeric_kappa` | 416 of 416, 1.0, [0.9908502156230959, 0.9999999999999999]; 1.0 | 416 of 416 [0.990850, 1.000000]; 1.0 | yes |
+| `numeric_agreement_by_run` | 52 of 52 in each run, [0.9312077638761376, 1.0] | 52 of 52 in each, [0.931208, 1.000000] | yes |
+| The review's own checker against `numeric.jsonl` | - | the same label on 416 of 416 rows, the same candidate value on every row that has one | yes |
+| `grader_repeat_changes` | 60 rows, 0 changed | 60, 0 | yes |
+| `grader`: grades, `ungraded`, `max_tokens_ungraded`, `usd`, `usd_per_grade` | 1,199; 0; 0; 3.754926; 0.0031317147623019185 | 1,199; 0; 0; 3.754926 (the tokens at the batch price, and the ledger's settles of the grades' ids); 0.003132 | yes |
+| Grader tokens, "Grading (PLAN M9)" | input 1,231,603, output 129,172, output max 770; every grade at attempt 1 | the same | yes |
+| Grader repeat spend, "Grading (PLAN M9)" | $0.1901000 | 0.1901 | yes |
+| `spend_usd` | 10.29327100000001 | 10.293271, settled plus open | yes |
+| Ledger: settled amount; open reservations | $8.3356770; 42, $1.9575940 | 8.335677; 42 (lines 4319 to 4360 of 4,480, all `r__` keys of `filings.grade` at 2026-12-19T02:53:16Z, 21 of `nemotron-off` and 21 of `haiku-1`), 1.957594 | yes |
+| Claude runs: the sum of `cost_usd`, against the LOG and the ledger's settles | $0.1399306, $0.1405406, $2.3269120, $0.1451751 for `haiku-1`, `haiku-2`, `sonnet`, `shared/haiku` | the same, each row's cost equal to its settle | yes |
+| `prices` | the five entries, with their dates | the same values and dates | yes |
+| README's results block | as `filings.readme` wrote it | the review's rendering of `results/summary.json` by SPEC 17: identical | yes |
+
+Beyond the summary, the figures of the entries from 2026-12-18 on were checked against the copies under `data/runs/`, the results files and `data/logs/`, and all of them hold: in "Second GPU session (PLAN M8)" the token and time maxima of the four GPU runs, the one `length` stop of `single/nemotron-on` (`financebench_id_01484`, sent 514.4 s after the first request, 852.37 s, 16,384 tokens, no end of reasoning) and the wall time of the other 149, and `nemotron-off-2` against `nemotron-off` (the same completion on 94 questions, the same completion tokens on 99, the same input tokens on 150); in "Test runs on the Mac (PLAN M7)" the token and time maxima, the declined flags (49, 45, 50 and 61 for `haiku-1`, `sonnet`, `haiku-2` and `shared/haiku`), the answers without a citation (1, 5, 2 and 3, in the same order), the input-token sums, and `end_turn` on every row; in "Grading (PLAN M9)" the label tables of the eight runs, the grader's token means and maxima, the 14 batches of `data/logs/m9-grade.log` (100 × 11, 99, 42 and 18 requests; their reserved and settled amounts), the repeat's 60 rows by run and the 42 open-reservation lines of `data/logs/m9-repeat-2.log`; and in "Results (PLAN M10)" the 4 answers whose decline differs from the grader's label (`single/sonnet` 2, `shared/haiku` 2; 3 `correct`, 1 `incorrect`; none on a single-number question or in a main-comparison run), and the vector and fused recalls. The answer rows' tokens and times equal the host rows' for the GPU runs.
+
+Two figures that the summary does not hold, computed by the review from `results/retrieval/<setting>.jsonl` with SPEC 12's definitions: MRR@10 of the vector list alone is 0.4298 in `single` and 0.3029 in `shared` (the fused list's 0.3670 and 0.2475; the full-text list's 0.2639 and 0.1359), and at k = 10 the fused list finds fewer gold pages than the vector list on 20 questions and more on 6 in `single`, and on 20 and 8 in `shared`.
+
+### Lint and the suite
+
+- `uv run --offline ruff check .`: "All checks passed!", exit 0. `uv run --offline ruff format --check .`: "85 files already formatted", exit 0.
+- `mkdir -p .pytest_cache/tmp`, then `TMPDIR="$PWD/.pytest_cache/tmp" uv run --offline python -m pytest -q -p no:cacheprovider`, as CI runs it, from 02:45:45 to 02:47:46, output in `private/review-m11/pytest-full.txt`: **832 passed, 17 skipped, 3 deselected in 119.32 s, exit 0.** The skips: 16 "PostgreSQL is not reachable at 127.0.0.1:5435 (start it with scripts/db.sh start)", at `tests/conftest.py:191`, because Docker was down; 1 "results/summary.json exists; T17.4 holds only while it does not", at `tests/test_readme.py:80`. The 3 deselected are the `gpu` tests, by `pyproject.toml`'s `-m "not gpu"`. The counts equal those of "Results (PLAN M10)".
+- `tests/test_hygiene.py` alone, the same way: 30 passed.
+
+### Planted bugs (TESTING P)
+
+`private/review-m11/planted-check.sh`, from 02:53:49 to 02:54:38, took the patches `tests/planted/P1.patch` to `P33.patch` one at a time: `git apply` the patch, run the tests named on its first line (`Tests: …`) with `pytest -q -p no:cacheprovider` and `TMPDIR` as above, record whether they fail, restore the files with `git checkout -- <files>`, check that `git status --short` and `git diff --stat` are empty, and run the same tests again. Log per patch in `private/review-m11/planted-logs/`, the summary in `planted-results.txt`.
+
+- **Caught, 31 of 31 run:** P1 to P3, P5 to P14 and P16 to P33. With each patch applied its named tests fail (from "1 failed" for P1, P2, P9, P11, P13, P21, P24, P28, P32 and P33 to "6 failed, 4 passed" for P3 and "6 failed, 5 passed" for P27), and after `git checkout` they pass, with the tree clean before the next patch.
+- **Skipped, 2:** P4 (`tests/test_search.py::test_t6_1_query_text`) and P15 (`test_t6_4_ties_in_chunk_order_collate_c`, `test_t7_7_equal_vectors_in_chunk_order`), whose tests need the database. `results/planted.txt`, 33 of 33 caught at M3, stands unverified for these two.
+- After the last patch: `git status --short` and `git diff --stat` empty, and the frozen-path diff against F still empty.
+
+### The sample reading
+
+This is a reviewer's reading, not the project's blind check of SPEC 11.3: the reviewer saw the run and the grader's label and reason of each answer, the sample is not the blind sample, and nothing under `private/blind/` was opened. `private/review-m11/draw_sample.py`, with seed 20261220 (not 20261216), drew 48 graded answers of the six `single` runs from `results/grades/grader.jsonl`, 16 per grader label, spread over the runs: for each label, the runs in a shuffled order and then in turn, one answer drawn by `rng.choice` from the run's pool of that label, sorted by id, until 16. Per label and run (`nemotron-off`, `nemotron-on`, `nemotron-off-2`, `haiku-1`, `haiku-2`, `sonnet`): `correct` 2, 3, 3, 3, 2, 3; `incorrect` 3, 2, 2, 3, 3, 3; `declined` 2, 3, 2, 3, 3, 3. The 48 answers are to 40 distinct questions: the draw is by label and run, so `financebench_id_00566` and `00585` are in it three times and `00215`, `00460`, `00651` and `03531` twice. For each item `sample.md` holds the question, the analyst's answer and note from the dataset file named in `config/eval.toml`, the engine's visible answer (reasoning removed) with its `declined` flag and final-answer line, and the grader's label and reason; each was judged by SPEC 11.1's rubric.
+
+**Agreed with: 46 of 48.** `correct` 16 of 16, `declined` 16 of 16, `incorrect` 14 of 16. The two disagreed with, both borderline:
+
+1. Item 4, `financebench_id_00517`, `single/nemotron-off-2`, graded `incorrect`. A yes-or-no question that asks whether any item of a kind exists; the reference says yes and lists three. The answer says yes and names one of the three, with its correct figure. The grader applied rule 3's clause on leaving out a part the question asks for; by rule 4, the yes matches and the reason given contradicts nothing, so the review would label it `correct`. The rubric does not say which rule governs a yes-or-no question whose reference adds a list, so both readings are defensible.
+2. Item 41, `financebench_id_00460`, `single/sonnet`, graded `incorrect`. A yes-or-no question on whether a count changed between two periods; the reference says yes and gives the two counts. The answer says yes and gives the change for three stated scopes, each true to the filing's passages, among them the reference's own two counts with the same change. The grader read them as two or more different final answers (rule 6); the review reads them as one answer with extra true details, which rule 3 allows, and would label it `correct`.
+
+Had both been `correct`, `single/nemotron-off-2` would have 58 correct answers and `single/sonnet` 95; neither run is in the main comparison, whose figures and verdict do not change. Three observations on the agreed labels, which are properties of the rubric and the reference answers and not grader errors: three of the 16 `incorrect` items are one question, `financebench_id_00585`, answered by three engines with the filing's stated figures, whose sign convention differs from the reference's, so rule 2 (a wrong sign) decides; item 11, `financebench_id_05718`, fails rule 2's test of 1 % or rounding only because the reference is rounded more coarsely than the answer; and item 22, `financebench_id_00283`, is judged against a reference whose derivation the review finds debatable. The rubric judges against the reference, so those labels stand.
+
+### Wording, hygiene and NOTICE
+
+- **Numbers without a source.** Every number in README outside the generated block traces to `results/summary.json`, to the answer rows with `grader.jsonl`, or to the ledger, as "Results (PLAN M10)" lists them; the figures of the LOG entries from 2026-12-18 on trace to the results files and to the copies under `data/runs/` and `data/logs/`, as above. One figure has no committed source: the "529 checks, 0 mismatches" of "Results (PLAN M10)" is the result of a program that is not in the repository (Not checked).
+- **Claims the results do not support:** none found in README, in the LOG from 2026-12-18 on, or in the docs. The sentence of SPEC 14 ("Matches under `results/`") on `haiku-1`'s answer to `dev-28` holds as dated, at M5: today the only whole reference answer in a `dev` file is in `results/answers/dev/sonnet.jsonl` (`financebench_id_00563`), since `dev/haiku-1.jsonl` was replaced by the second development pass. A note, not a finding.
+- **What the results support and README omits:** findings 1, 3 and 4 below.
+- **H rules.** `tests/test_hygiene.py`: 30 passed. H4, `docs/checks/committed_text.py` with the dataset file over `git ls-files` outside `results/`: 150 questions and 145 files read; no question text, no 6-word run of a question or of an answer, and no whole answer. The same check over the 49 tracked files under `results/`, which H4 leaves out by design (SPEC 14): no question's whole text; 6-word runs of question wording in 251 (question, file) pairs across 10 files (the eight test answer files, 15 to 32 each; `grader.jsonl` 17; `grader-repeat.jsonl` 8), 76 distinct questions; 6-word runs of reference answers in 77 pairs across 9 files, 27 questions; and whole reference answers of 8 characters or more in 29 pairs across 11 files, 9 questions, among the files `results/answers/dev/sonnet.jsonl`, `grader.jsonl` (9) and `grader-repeat.jsonl` (3). `git log` has no co-author line. The repository's git identity is set; it is not printed here.
+- **NOTICE.** Its `results/` bullet names model answers and grader reasons, "which can quote the reference answers", and says that no committed file holds the text of a question. The check above shows the committed files that hold FinanceBench-derived material are wider than the bullet: finding 2.
+
+### Findings
+
+1. **Missing claim.** In both settings the vector ranking alone has a higher page recall than the fused ranking at every k: at k = 10, 0.693 against 0.613 in `single` and 0.510 against 0.436 in `shared`; its MRR@10 is 0.430 against 0.367 and 0.303 against 0.248; fusion loses gold pages on 20 questions and gains them on 6 (`single`) and 8 (`shared`). `results/summary.json` (`retrieval.recall_at`) and the "Results (PLAN M10)" entry hold it, README does not: a reader of the retrieval lines and of the accuracies should know that the passages every engine got came from a ranking that one of its own components beats on this set. Proposed fix: one sentence in README's "Notes on the figures", outside the generated block, with the figures from `results/summary.json` (no amendment needed, since no frozen path changes).
+2. **License.** NOTICE's `results/` bullet does not cover every committed file that holds FinanceBench-derived material: `results/retrieval/single.jsonl` and `shared.jsonl` hold the gold pages, each question's document name and evidence page numbers, the same material as `docs/checks/evidence_pages.json`, which NOTICE names; the answer rows and the grader reasons repeat 6-word runs of question wording (251 pairs in 10 files), so "no committed file holds the text of a question" holds only of a question whole; and the whole reference answers are not only in the test answers and `grader.jsonl` but in `results/answers/dev/sonnet.jsonl` and `results/grades/grader-repeat.jsonl` too. The same nuance is in `docs/DATA.md` (the Licenses row, "No committed file holds the questions", and the paragraph "No question text in the repository", dated 2026-12-15, before any results existed) and SPEC 16 ("No question text is committed either"). Proposed fix: name `results/answers/**` (dev included), `results/grades/**` and `results/retrieval/**` in the bullet, with what each holds, and reword the sentence in NOTICE, DATA.md and SPEC 16 to say that no committed file holds a question whole, while model answers and grader reasons repeat phrases of the questions and can quote the reference answers.
+3. **Missing claim (minor).** README's grader check gives 416 of 416 agreements without their composition: 182 of them are answers that both the grader and the checker call declined, so the agreement on a stated number is on 234 answers (208 correct and 26 incorrect by the checker), with kappa 1.0. From `results/grades/numeric.jsonl`. Proposed fix: add the three counts to the "numeric checker" bullet of "Reading the results".
+4. **Missing claim (minor).** README's GPU-cost bullet says the GPU "may slow down for power or heat"; the run metas show that it did, throughout: every busy sample of the four test runs (`gpu_samples` of `results/answers/{single,shared}/nemotron-*-meta.json`) carries the one clock event reason `0x0000000000000004`, which SPEC 10.1 names the software power cap, at a mean draw of 71.8 to 72.0 W, with the SM clock between 765 and 1,815 MHz. SPEC 10.1 records the same for the development runs; README does not. Proposed fix: one sentence in that bullet, since the cost per 1,000 questions is the cost at those clocks.
+5. **Test.** P4 and P15 could not be run and the 16 database tests were skipped, because Docker Desktop was not running; `results/planted.txt` is unverified for those two patches. Proposed fix: with Docker Desktop running, `scripts/db.sh start`, the suite as CI runs it, then P4 and P15 by TESTING P, then `scripts/db.sh stop`; already left open by "Results (PLAN M10)".
+
+No wrong figure, no wrong claim, and no hygiene finding.
+
+### Not checked, and why
+
+- **Everything that needs the database:** P4, P15 and the 16 skipped tests (Docker Desktop down; not started here).
+- **The "529 checks, 0 mismatches" of "Results (PLAN M10)":** that program is not in the repository, so it could not be run again; the review's own 623 checks stand in its place.
+- **What happened on the GPU host:** only its copies under `data/runs/` (`rows.jsonl`, `prompts.jsonl`, the metas' `gpu_samples`) were read; the host's console and `nvidia-smi` captures (`step0-…`, `clock-q-…`, the clock files) and the vLLM server logs were not re-read, and the model, image and PDF hashes of the pins files were not recomputed against the host's files.
+- **The prices:** the Claude prices of 2026-11-03 and the g6.xlarge rate of 2026-12-15 were taken as `results/summary.json` gives them; the costs are checked as arithmetic from them, not against the vendors (no network). Likewise the dataset's revision and the PDFs' commit.
+- **The blind labels** (SPEC 11.3) do not exist; the sample reading above is not a substitute for them, and the verdict stays provisional.
+
+### Checks
+
+- `tests/test_hygiene.py` with this entry in place, `pytest -q -p no:cacheprovider` with `TMPDIR` under `.pytest_cache/`: 30 passed.
+- H4's check, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 145 files read; no question text, no 6-word run of a question or of an answer, and no whole answer.
+- `git status --short` before the commit: `LOG.md` only. `git diff 0ee967a..HEAD --stat -- filings prompts config scripts uv.lock pyproject.toml`: empty.
+- No e-mail address, home path or person's name in this entry; its `@` are those of "recall@10" and "MRR@10".
+
+### Commits
+
+1. Add the log of the review (this entry)
