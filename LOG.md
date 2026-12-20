@@ -3503,3 +3503,66 @@ No wrong figure, no wrong claim, and no hygiene finding.
 ### Commits
 
 1. Add the log of the review (this entry)
+
+## 2026-12-20: Documentation after the review (PLAN M11, M14)
+
+The documentation pass after the review: it made the changes that the review's five findings call for (LOG, "2026-12-20: Review (PLAN M11)"), finished three documentation items that earlier entries left open (the GPU session step, the owner's to-do 6 and PLAN's milestone status), and finished `docs/AGENT-WORKFLOW.md` (PLAN M14). It changed no code, no result and no frozen path: `filings/`, `prompts/`, `config/`, `scripts/`, `uv.lock` and `pyproject.toml` are as at F, 0ee967a, with no amendment, and nothing under `results/` changed. Every figure written here and in the changed documents comes from a committed file or a LOG entry, named where it is used, and the figures the review gave were read again from the committed files before they were written (below).
+
+**Not run:** no network, API, GPU, `ssh`, AWS or SEC call, no database and no Docker command; Docker Desktop was neither checked nor started. Each command of this repository ran as `uv run --offline …` from the repository root. The programs that read the results were inline `python -I -c` programs, which wrote no file and printed ids, counts and figures, no question or answer text. Nothing was written outside the repository, and nothing under `data/` or `results/`; pytest ran with `TMPDIR` under `.pytest_cache/`, where its output also went.
+
+The numbers in brackets are those of the commit list below. Times are UTC, on 2026-12-20; the pass began at 03:14.
+
+### The figures read again
+
+- **Finding 1, the vector ranking.** `results/summary.json`, `retrieval.<setting>.recall_at`: in `single`, fused 0.2367, 0.3767, 0.4744 and 0.6133 at k = 1, 3, 5 and 10, and vector 0.2622, 0.4644, 0.5511 and 0.6933; in `shared`, fused 0.1433, 0.2767, 0.3133 and 0.4356, and vector 0.1756, 0.3089, 0.3989 and 0.5100 (`overall` of `results/retrieval/<setting>-summary.json` holds the same). So the vector list's page recall is above the fused list's at every k in both settings. The summary holds no MRR of the vector list; the review computed it itself. An inline program of this pass read `results/retrieval/single.jsonl` and `shared.jsonl` and computed, by SPEC 12.2, MRR@10 and page recall@10 of each list over its first 10 chunks: in `single`, fused 0.3670 and 0.6133, vector 0.4298 and 0.6933, full text 0.2639 and 0.4167; in `shared`, fused 0.2475 and 0.4356, vector 0.3029 and 0.5100, full text 0.1359 and 0.2256; and at k = 10 the fused list finds fewer gold pages than the vector list on 20 questions and more on 6 in `single`, and on 20 and 8 in `shared`. Every figure equals the review's. README gives the MRR figures as computed from `results/retrieval/<setting>.jsonl` and names the review's entry for them.
+- **Finding 3, the 416 agreements.** `results/grades/numeric.jsonl`, 416 rows, by the checker's label and the grader's: `correct` and `correct` 208, `incorrect` and `incorrect` 26, `declined` and `declined` 182, with `agree` true in all 416. As the review gave them.
+- **Finding 4, the power cap.** `gpu_samples` of the four committed metas, `results/answers/single/nemotron-off-meta.json`, `nemotron-on-meta.json` and `nemotron-off-2-meta.json` and `results/answers/shared/nemotron-off-meta.json`: `clock_event_reasons` `["0x0000000000000004"]` in each, the one value among the busy samples; `power_draw_mean_w` 71.818, 72.021, 71.916 and 71.886; `clocks_sm_min_mhz` 870, 765, 810 and 810; `clocks_sm_max_mhz` 1,815, 1,530, 1,515 and 1,440; `n` 218, 1,366, 238 and 230 busy lines, with 2 idle each. So the review's "71.8 to 72.0 W" and "765 to 1,815 MHz" hold over the four runs, and README states them from the metas.
+- **Finding 5, CI.** `.github/workflows/ci.yml` runs `uv run pytest -q` with a `pgvector/pgvector:pg17` service container, by the digest of SPEC 1, on `127.0.0.1:5435` (SPEC 22), so the 16 `db` tests run in CI. The planted check does not: `scripts/planted.sh` runs on the Mac, with the database up (TESTING P).
+
+### The findings, and what changed
+
+[1], 6e87bd0, in README, NOTICE, DATA and SPEC 16:
+
+1. **Finding 1.** README, "Notes on the figures", a new "Retrieval" note, outside the generated block: in both settings the vector ranking alone has a higher page recall than the fused ranking at every cutoff, with the figures at 10 from `results/summary.json` and the MRR@10 figures from `results/retrieval/<setting>.jsonl`, so the passages every engine got came from a ranking that one of its own two parts beats on these questions; and the fusion (SPEC 7) was fixed before the freeze and has not been changed since (SPEC 14).
+2. **Finding 2.** NOTICE's `results/` bullet became four: `results/answers/**`, the development set's included, the engines' answers, one row per question and run, which can repeat phrases of the question and quote the reference answer; `results/grades/**`, the grader's labels and reasons, which quote the question and the reference answer, with the repeat and the numeric rows; `results/retrieval/**`, each question's document name and evidence page numbers, with the chunk keys and scores; and the sentence that no committed file holds a question whole, with the review's counts and their date. DATA's paragraph "No question text in the repository" is now "FinanceBench text in the committed files": it keeps the measurement of 2026-12-15 as what was true then and adds what the results held on 2026-12-20, by file, with the counts; its Licenses row says the same in short. SPEC 16's "No question text is committed either" became "No committed file holds a question whole", with the measurement of 2026-12-15, the counts of 2026-12-20 and what the retrieval rows hold. The counts are the review's: 6-word runs of question wording in 251 question-and-file pairs across 10 files, 6-word runs of reference answers in 77 pairs across 9 files, and whole reference answers of 8 or more characters in 29 pairs across 11 files, over the 49 tracked files under `results/`.
+3. **Finding 3.** README, "The numeric checker": one clause with the composition of the 416 agreements, 182 declined by both, 208 correct and 26 incorrect, from `results/grades/numeric.jsonl`.
+4. **Finding 4.** README, "GPU cost": one sentence from the metas: in each of the four test runs every busy sample carries the one clock event reason `0x0000000000000004`, the software power cap (SPEC 10.1), at a mean draw of 71.8 to 72.0 W and with the SM clock between 765 and 1,815 MHz, so the cost per 1,000 questions is the cost at those clocks.
+5. **Finding 5.** Nothing in README. The 16 database tests and the planted patches P4 and P15 stay unverified in the review and in this pass, which did not start Docker Desktop either; the 16 tests run in CI (SPEC 22), the planted check does not. Recorded here and in AGENT-WORKFLOW, sections 2 and 3 [3].
+
+README's "Documents" list now describes the link to the engineering workflow, as it describes the other documents.
+
+### The deferred items
+
+[2], 7f9fffe, in CLAUDE.md, PLAN and SPEC 16:
+
+6. **The GPU session step.** CLAUDE.md (section 4, "A session"), PLAN M5 ("The session") and M8, and SPEC 16 (the paragraph before the keys of `rows.jsonl`) tell the session to move what earlier sessions left in the host's `data/runs/` into `old-<UTC>/`. At M8 that move took the whole `dev/` folder, the development packet and prompts with it, so T10.13, which `stop.sh` runs and which reads `data/runs/dev/prompts.jsonl`, ran 1 of its 3 tests (LOG, "2026-12-18: Second GPU session (PLAN M8)", "What went unexpectedly"). The three places now keep `dev/packet.json` and `dev/prompts.jsonl` on the host, or copy them there again with the session's packets and prompts before `stop.sh`, whatever the session runs, and say why; the run folders under `dev/` are still moved. The scripts are frozen and unchanged: this is the session's procedure, not the scripts' behaviour.
+7. **The owner's to-do 6.** PLAN's publishing decision now states what the committed files hold: the engines' answers to every test question, a row for each of the 150 in each of the eight runs, one of `single/nemotron-on` without an answer, and to the 30 development questions, under `results/answers/`; the grader's reasons, which quote the questions and the reference answers; the retrieval rows' document names and evidence page numbers; and the counts of 2026-12-20, as in finding 2. The decision stays the owner's.
+8. **PLAN's milestones.** M6 to M11 are marked done, with their dates, LOG entries and commits, in M5's style: the freeze (0ee967a, 2026-12-18); the retrieval (f20645a, 1eabfd0) and the Claude runs (7645658), which ran after the second GPU session because of the Mac's load; the second GPU session (3bcbb6e), with the `no_answer` row and the partial T10.13; the grading (12a91e0), with the killed first try of the grader repeat, its second try and the 42 reservations that stay open; the results (11bd4d7); the review (0f7c858). M12 and M13 are marked not started, waiting for the owner's to-dos; M14 is marked done by this pass. The note on the GPU host says that M8's session is done and that no third session was needed.
+
+### AGENT-WORKFLOW (PLAN M14)
+
+[3] rewrites `docs/AGENT-WORKFLOW.md`, the one tracked file that may say how the project was produced (TESTING H1). The state line, which said "development runs done", now gives the state on 2026-12-20. The roles table's "What happened" column is filled for the test writer's M1f, the implementer's M2d, the runs (the freeze; the retrieval; the second GPU session before the Claude runs, and why; the Claude runs; the grading, with the grader repeat's crash and SPEC 15's rule for a command run again after it; the results) and the review, with a row for this pass. The rules table's "[to be recorded]" cells are filled from LOG. Section 3, "Review: what was found and fixed", gives the review's checks and figures (623 of 623, the bootstrap intervals exactly, 31 of the 31 planted bugs run caught and 2 not run, 832 passed, 17 skipped and 3 deselected, 46 of 48 labels agreed with and the two borderline cases), the five findings and what [1] and [2] did about each. Section 4, "How to reproduce any number", is the procedure: the meta, the gate, `filings.summary` and `filings.readme --check`, the review's method of recomputing from the raw files, the command table of SPEC 16, and the LOG entry of each step. It names no person; the owner is the only one referred to.
+
+### Checks
+
+- `uv run --offline python -m filings.readme --check README.md`: exit 0, "README.md: the numbers block matches results/summary.json", after each group of changes and with this entry in place, four times. The results block was not edited.
+- `mkdir -p .pytest_cache/tmp`, then `TMPDIR="$PWD/.pytest_cache/tmp" uv run --offline python -m pytest -q -p no:cacheprovider tests/test_hygiene.py`, H4 among them, since the dataset file is on the Mac: 30 passed each of the four times, in 4.2 to 4.3 s. H1's wording patterns matched nothing in README, NOTICE, DATA, SPEC, PLAN or this file.
+- `git diff 0ee967a..HEAD --stat -- filings prompts config scripts uv.lock pyproject.toml`: empty before and after each commit; `git status --porcelain` on the same paths: empty.
+- No e-mail address, home path or person's name in the changed files; their `@` are those of "recall@10" and "MRR@10".
+- No commit of this pass has a co-author line or any other trailer, and `git status` after the last commit is clean but for git-ignored files.
+
+### Left open
+
+1. **The database tests and P4, P15** (the review's finding 5): with Docker Desktop running, `scripts/db.sh start`, the suite as CI runs it, P4 and P15 by TESTING P, then `scripts/db.sh stop`.
+2. **T10.13 in full** needs a GPU session with `data/runs/dev/prompts.jsonl` on the host; none is planned.
+3. **The owner's to-dos** 2, 4, 5 and 6 (PLAN): the blind labels, which make the verdict final; the display name and the publishing decision, before M12; `.env`, before M13.
+4. **SPEC's state line** is dated 2026-12-15 and describes that date ("No code exists yet"); it was not changed here.
+
+### Commits
+
+In order:
+
+1. Name the results files that hold FinanceBench text, and add the review's three notes to README
+2. Keep the development prompts on the host for T10.13, and bring PLAN's milestones and the publishing to-do up to date
+3. Finish docs/AGENT-WORKFLOW.md (PLAN M14)
+4. Add the log of the documentation pass (this entry)
