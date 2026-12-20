@@ -1,0 +1,1482 @@
+{
+  "schema": "filings-rag-mcp/summary/1",
+  "meta": {
+    "command": [
+      "filings.summary"
+    ],
+    "freeze_commit": "0ee967ada4d1391aa79b6ca58abc2e71c88670fa",
+    "head": "ee70e35a3e3823f76be2d324fd49b40ca519c3e5",
+    "freeze_sha256": "1efd1589e9b8a47d4545d6a2a2833765d80466e72988037682bab948291274c2",
+    "amendments": [],
+    "started_utc": "2026-12-20T02:25:58Z",
+    "ended_utc": "2026-12-20T02:26:00Z",
+    "python": "3.13.18",
+    "packages": {
+      "anthropic": "2.21.0",
+      "mcp": "2.3.0",
+      "numpy": "2.5.5",
+      "onnxruntime": "1.32.0",
+      "pandas": "3.1.2",
+      "pgvector": "0.5.1",
+      "psycopg": "3.3.10",
+      "psycopg-binary": "3.3.10",
+      "pydantic": "2.14.4",
+      "pypdfium2": "5.15.2",
+      "tokenizers": "0.23.3"
+    },
+    "machine": {
+      "system": "Darwin",
+      "release": "27.2.0",
+      "machine": "arm64",
+      "cpus": 10
+    }
+  },
+  "questions": 150,
+  "runs": [
+    {
+      "setting": "single",
+      "run": "nemotron-off",
+      "label": "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens, one L4",
+      "status_counts": {
+        "answered": 150,
+        "refused": 0,
+        "no_answer": 0,
+        "error": 0,
+        "not_run": 0
+      },
+      "label_counts": {
+        "correct": 60,
+        "incorrect": 16,
+        "declined": 74,
+        "ungraded": 0
+      },
+      "accuracy": {
+        "value": 0.4,
+        "ci95": [
+          0.3250432073625253,
+          0.4799508415110901
+        ],
+        "correct": 60,
+        "n": 150
+      },
+      "by_doc_type": {
+        "10k": {
+          "value": 0.375,
+          "ci95": [
+            0.29088774297484243,
+            0.46740259379189353
+          ],
+          "correct": 42,
+          "n": 112
+        },
+        "10q": {
+          "value": 0.3333333333333333,
+          "ci95": [
+            0.1517632443971473,
+            0.5828645226148023
+          ],
+          "correct": 5,
+          "n": 15
+        },
+        "8k": {
+          "value": 1.0,
+          "ci95": [
+            0.7008549515804559,
+            1.0
+          ],
+          "correct": 9,
+          "n": 9
+        },
+        "Earnings": {
+          "value": 0.2857142857142857,
+          "ci95": [
+            0.11721378644576919,
+            0.5464908432989318
+          ],
+          "correct": 4,
+          "n": 14
+        }
+      },
+      "by_question_type": {
+        "domain-relevant": {
+          "value": 0.3,
+          "ci95": [
+            0.19103553500880954,
+            0.437503504644534
+          ],
+          "correct": 15,
+          "n": 50
+        },
+        "metrics-generated": {
+          "value": 0.48,
+          "ci95": [
+            0.34797135286578046,
+            0.6148825510995539
+          ],
+          "correct": 24,
+          "n": 50
+        },
+        "novel-generated": {
+          "value": 0.42,
+          "ci95": [
+            0.2937500335471198,
+            0.5576655823142176
+          ],
+          "correct": 21,
+          "n": 50
+        }
+      },
+      "declined_rate": 0.49333333333333335,
+      "refused_rate": 0.0,
+      "citation_correct": {
+        "value": 0.5,
+        "n": 76
+      },
+      "no_valid_citation": {
+        "value": 0.2631578947368421,
+        "n": 76
+      },
+      "citation_correct_among_correct": {
+        "value": 0.4666666666666667,
+        "n": 60
+      },
+      "latency_s": {
+        "ttfa_p50": 1.4251886519999744,
+        "ttfa_p90": 2.5724761660000013,
+        "total_p50": 6.800277363000021,
+        "total_p90": 24.76426830999992,
+        "n": 150
+      },
+      "tokens_mean": {
+        "input": 4684.76,
+        "output": 67.69333333333333
+      },
+      "cost_per_1000_usd": {
+        "list": 0.325231061308717,
+        "batch": null,
+        "basis": "GPU wall-clock hours \u00d7 $0.8048 per hour (AWS price list, read 2026-12-15), GPU assumed busy the whole time, at stock clocks"
+      },
+      "latency_where": "on the GPU host over the loopback address, 8 requests in flight",
+      "gpu_clocks": "stock: every clock lock reset before the session; the SM clocks and clock event reasons sampled during the runs are in the run meta"
+    },
+    {
+      "setting": "single",
+      "run": "nemotron-on",
+      "label": "Nemotron Nano 9B v2 FP8, reasoning on, at most 16,384 output tokens, one L4",
+      "status_counts": {
+        "answered": 149,
+        "refused": 0,
+        "no_answer": 1,
+        "error": 0,
+        "not_run": 0
+      },
+      "label_counts": {
+        "correct": 78,
+        "incorrect": 24,
+        "declined": 47,
+        "ungraded": 0
+      },
+      "accuracy": {
+        "value": 0.52,
+        "ci95": [
+          0.4405523690431856,
+          0.5984488211820913
+        ],
+        "correct": 78,
+        "n": 150
+      },
+      "by_doc_type": {
+        "10k": {
+          "value": 0.5089285714285714,
+          "ci95": [
+            0.417595238289514,
+            0.599669737655719
+          ],
+          "correct": 57,
+          "n": 112
+        },
+        "10q": {
+          "value": 0.4,
+          "ci95": [
+            0.1982449614134158,
+            0.6425316987937539
+          ],
+          "correct": 6,
+          "n": 15
+        },
+        "8k": {
+          "value": 0.8888888888888888,
+          "ci95": [
+            0.5650002944233439,
+            0.9801091123614551
+          ],
+          "correct": 8,
+          "n": 9
+        },
+        "Earnings": {
+          "value": 0.5,
+          "ci95": [
+            0.26799202452413634,
+            0.7320079754758637
+          ],
+          "correct": 7,
+          "n": 14
+        }
+      },
+      "by_question_type": {
+        "domain-relevant": {
+          "value": 0.42,
+          "ci95": [
+            0.2937500335471198,
+            0.5576655823142176
+          ],
+          "correct": 21,
+          "n": 50
+        },
+        "metrics-generated": {
+          "value": 0.62,
+          "ci95": [
+            0.4815044693099298,
+            0.7413721068980641
+          ],
+          "correct": 31,
+          "n": 50
+        },
+        "novel-generated": {
+          "value": 0.52,
+          "ci95": [
+            0.38511744890044614,
+            0.6520286471342196
+          ],
+          "correct": 26,
+          "n": 50
+        }
+      },
+      "declined_rate": 0.31333333333333335,
+      "refused_rate": 0.0,
+      "citation_correct": {
+        "value": 0.3627450980392157,
+        "n": 102
+      },
+      "no_valid_citation": {
+        "value": 0.4019607843137255,
+        "n": 102
+      },
+      "citation_correct_among_correct": {
+        "value": 0.41025641025641024,
+        "n": 78
+      },
+      "latency_s": {
+        "ttfa_p50": 36.385776433000046,
+        "ttfa_p90": 81.16477807800015,
+        "total_p50": 38.78688517399996,
+        "total_p90": 83.56993951900017,
+        "n": 149
+      },
+      "tokens_mean": {
+        "input": 4682.76,
+        "output": 872.0533333333333
+      },
+      "cost_per_1000_usd": {
+        "list": 2.0370387506747676,
+        "batch": null,
+        "basis": "GPU wall-clock hours \u00d7 $0.8048 per hour (AWS price list, read 2026-12-15), GPU assumed busy the whole time, at stock clocks"
+      },
+      "latency_where": "on the GPU host over the loopback address, 8 requests in flight",
+      "gpu_clocks": "stock: every clock lock reset before the session; the SM clocks and clock event reasons sampled during the runs are in the run meta"
+    },
+    {
+      "setting": "single",
+      "run": "nemotron-off-2",
+      "label": "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens, one L4",
+      "status_counts": {
+        "answered": 150,
+        "refused": 0,
+        "no_answer": 0,
+        "error": 0,
+        "not_run": 0
+      },
+      "label_counts": {
+        "correct": 57,
+        "incorrect": 14,
+        "declined": 79,
+        "ungraded": 0
+      },
+      "accuracy": {
+        "value": 0.38,
+        "ci95": [
+          0.3062372724644591,
+          0.45975558618387935
+        ],
+        "correct": 57,
+        "n": 150
+      },
+      "by_doc_type": {
+        "10k": {
+          "value": 0.36607142857142855,
+          "ci95": [
+            0.2826761790548729,
+            0.4583491817666298
+          ],
+          "correct": 41,
+          "n": 112
+        },
+        "10q": {
+          "value": 0.26666666666666666,
+          "ci95": [
+            0.10897453325692374,
+            0.5195043405598057
+          ],
+          "correct": 4,
+          "n": 15
+        },
+        "8k": {
+          "value": 0.8888888888888888,
+          "ci95": [
+            0.5650002944233439,
+            0.9801091123614551
+          ],
+          "correct": 8,
+          "n": 9
+        },
+        "Earnings": {
+          "value": 0.2857142857142857,
+          "ci95": [
+            0.11721378644576919,
+            0.5464908432989318
+          ],
+          "correct": 4,
+          "n": 14
+        }
+      },
+      "by_question_type": {
+        "domain-relevant": {
+          "value": 0.28,
+          "ci95": [
+            0.17474170665911232,
+            0.4166512369595657
+          ],
+          "correct": 14,
+          "n": 50
+        },
+        "metrics-generated": {
+          "value": 0.44,
+          "ci95": [
+            0.3116219921125717,
+            0.5769397197834315
+          ],
+          "correct": 22,
+          "n": 50
+        },
+        "novel-generated": {
+          "value": 0.42,
+          "ci95": [
+            0.2937500335471198,
+            0.5576655823142176
+          ],
+          "correct": 21,
+          "n": 50
+        }
+      },
+      "declined_rate": 0.5266666666666666,
+      "refused_rate": 0.0,
+      "citation_correct": {
+        "value": 0.5070422535211268,
+        "n": 71
+      },
+      "no_valid_citation": {
+        "value": 0.2535211267605634,
+        "n": 71
+      },
+      "citation_correct_among_correct": {
+        "value": 0.47368421052631576,
+        "n": 57
+      },
+      "latency_s": {
+        "ttfa_p50": 1.6452551669999593,
+        "ttfa_p90": 3.234849001999919,
+        "total_p50": 6.980459156999586,
+        "total_p90": 27.97931174300038,
+        "n": 150
+      },
+      "tokens_mean": {
+        "input": 4684.76,
+        "output": 67.83333333333333
+      },
+      "cost_per_1000_usd": {
+        "list": 0.35452315669793805,
+        "batch": null,
+        "basis": "GPU wall-clock hours \u00d7 $0.8048 per hour (AWS price list, read 2026-12-15), GPU assumed busy the whole time, at stock clocks"
+      },
+      "latency_where": "on the GPU host over the loopback address, 8 requests in flight",
+      "gpu_clocks": "stock: every clock lock reset before the session; the SM clocks and clock event reasons sampled during the runs are in the run meta"
+    },
+    {
+      "setting": "single",
+      "run": "haiku-1",
+      "label": "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens",
+      "status_counts": {
+        "answered": 150,
+        "refused": 0,
+        "no_answer": 0,
+        "error": 0,
+        "not_run": 0
+      },
+      "label_counts": {
+        "correct": 89,
+        "incorrect": 12,
+        "declined": 49,
+        "ungraded": 0
+      },
+      "accuracy": {
+        "value": 0.5933333333333334,
+        "ci95": [
+          0.5133466505133206,
+          0.6686589038713051
+        ],
+        "correct": 89,
+        "n": 150
+      },
+      "by_doc_type": {
+        "10k": {
+          "value": 0.5625,
+          "ci95": [
+            0.4700664958263496,
+            0.6507883357902824
+          ],
+          "correct": 63,
+          "n": 112
+        },
+        "10q": {
+          "value": 0.5333333333333333,
+          "ci95": [
+            0.30116980025498397,
+            0.7519046463426261
+          ],
+          "correct": 8,
+          "n": 15
+        },
+        "8k": {
+          "value": 1.0,
+          "ci95": [
+            0.7008549515804559,
+            1.0
+          ],
+          "correct": 9,
+          "n": 9
+        },
+        "Earnings": {
+          "value": 0.6428571428571429,
+          "ci95": [
+            0.38764423103907397,
+            0.8365526824644587
+          ],
+          "correct": 9,
+          "n": 14
+        }
+      },
+      "by_question_type": {
+        "domain-relevant": {
+          "value": 0.52,
+          "ci95": [
+            0.38511744890044614,
+            0.6520286471342196
+          ],
+          "correct": 26,
+          "n": 50
+        },
+        "metrics-generated": {
+          "value": 0.62,
+          "ci95": [
+            0.4815044693099298,
+            0.7413721068980641
+          ],
+          "correct": 31,
+          "n": 50
+        },
+        "novel-generated": {
+          "value": 0.64,
+          "ci95": [
+            0.501410168761127,
+            0.7586125034815325
+          ],
+          "correct": 32,
+          "n": 50
+        }
+      },
+      "declined_rate": 0.32666666666666666,
+      "refused_rate": 0.0,
+      "citation_correct": {
+        "value": 0.801980198019802,
+        "n": 101
+      },
+      "no_valid_citation": {
+        "value": 0.0,
+        "n": 101
+      },
+      "citation_correct_among_correct": {
+        "value": 0.8539325842696629,
+        "n": 89
+      },
+      "latency_s": {
+        "ttfa_p50": 1.7384705420117825,
+        "ttfa_p90": 3.0858352089999244,
+        "total_p50": 2.704852957976982,
+        "total_p90": 4.773664957960136,
+        "n": 150
+      },
+      "tokens_mean": {
+        "input": 6229.406666666667,
+        "output": 619.86
+      },
+      "cost_per_1000_usd": {
+        "list": 0.9328706666666667,
+        "batch": 0.46643533333333337,
+        "basis": "list price, from the usage of every attempt, including retried attempts"
+      },
+      "latency_where": "from the Mac over the internet to the API, 8 requests in flight"
+    },
+    {
+      "setting": "single",
+      "run": "haiku-2",
+      "label": "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens",
+      "status_counts": {
+        "answered": 150,
+        "refused": 0,
+        "no_answer": 0,
+        "error": 0,
+        "not_run": 0
+      },
+      "label_counts": {
+        "correct": 87,
+        "incorrect": 13,
+        "declined": 50,
+        "ungraded": 0
+      },
+      "accuracy": {
+        "value": 0.58,
+        "ci95": [
+          0.49998480543102514,
+          0.6560199554700825
+        ],
+        "correct": 87,
+        "n": 150
+      },
+      "by_doc_type": {
+        "10k": {
+          "value": 0.5625,
+          "ci95": [
+            0.4700664958263496,
+            0.6507883357902824
+          ],
+          "correct": 63,
+          "n": 112
+        },
+        "10q": {
+          "value": 0.4666666666666667,
+          "ci95": [
+            0.24809535365737387,
+            0.698830199745016
+          ],
+          "correct": 7,
+          "n": 15
+        },
+        "8k": {
+          "value": 1.0,
+          "ci95": [
+            0.7008549515804559,
+            1.0
+          ],
+          "correct": 9,
+          "n": 9
+        },
+        "Earnings": {
+          "value": 0.5714285714285714,
+          "ci95": [
+            0.3259064457965074,
+            0.7861920109552588
+          ],
+          "correct": 8,
+          "n": 14
+        }
+      },
+      "by_question_type": {
+        "domain-relevant": {
+          "value": 0.52,
+          "ci95": [
+            0.38511744890044614,
+            0.6520286471342196
+          ],
+          "correct": 26,
+          "n": 50
+        },
+        "metrics-generated": {
+          "value": 0.62,
+          "ci95": [
+            0.4815044693099298,
+            0.7413721068980641
+          ],
+          "correct": 31,
+          "n": 50
+        },
+        "novel-generated": {
+          "value": 0.6,
+          "ci95": [
+            0.4618143774758936,
+            0.7239161026974346
+          ],
+          "correct": 30,
+          "n": 50
+        }
+      },
+      "declined_rate": 0.3333333333333333,
+      "refused_rate": 0.0,
+      "citation_correct": {
+        "value": 0.8,
+        "n": 100
+      },
+      "no_valid_citation": {
+        "value": 0.0,
+        "n": 100
+      },
+      "citation_correct_among_correct": {
+        "value": 0.8620689655172413,
+        "n": 87
+      },
+      "latency_s": {
+        "ttfa_p50": 1.7366190839093179,
+        "ttfa_p90": 3.3372565410099924,
+        "total_p50": 2.8100490000797436,
+        "total_p90": 4.950088291079737,
+        "n": 150
+      },
+      "tokens_mean": {
+        "input": 6229.406666666667,
+        "output": 627.9933333333333
+      },
+      "cost_per_1000_usd": {
+        "list": 0.9369373333333335,
+        "batch": 0.46846866666666676,
+        "basis": "list price, from the usage of every attempt, including retried attempts"
+      },
+      "latency_where": "from the Mac over the internet to the API, 8 requests in flight"
+    },
+    {
+      "setting": "single",
+      "run": "sonnet",
+      "label": "Claude Sonnet 5.5, adaptive thinking at effort medium, at most 16,384 output tokens",
+      "status_counts": {
+        "answered": 150,
+        "refused": 0,
+        "no_answer": 0,
+        "error": 0,
+        "not_run": 0
+      },
+      "label_counts": {
+        "correct": 94,
+        "incorrect": 13,
+        "declined": 43,
+        "ungraded": 0
+      },
+      "accuracy": {
+        "value": 0.6266666666666667,
+        "ci95": [
+          0.5470058519845729,
+          0.7000016861088478
+        ],
+        "correct": 94,
+        "n": 150
+      },
+      "by_doc_type": {
+        "10k": {
+          "value": 0.5892857142857143,
+          "ci95": [
+            0.4966881513192573,
+            0.6759616081330742
+          ],
+          "correct": 66,
+          "n": 112
+        },
+        "10q": {
+          "value": 0.5333333333333333,
+          "ci95": [
+            0.30116980025498397,
+            0.7519046463426261
+          ],
+          "correct": 8,
+          "n": 15
+        },
+        "8k": {
+          "value": 1.0,
+          "ci95": [
+            0.7008549515804559,
+            1.0
+          ],
+          "correct": 9,
+          "n": 9
+        },
+        "Earnings": {
+          "value": 0.7857142857142857,
+          "ci95": [
+            0.524107694133997,
+            0.9242861328730683
+          ],
+          "correct": 11,
+          "n": 14
+        }
+      },
+      "by_question_type": {
+        "domain-relevant": {
+          "value": 0.6,
+          "ci95": [
+            0.4618143774758936,
+            0.7239161026974346
+          ],
+          "correct": 30,
+          "n": 50
+        },
+        "metrics-generated": {
+          "value": 0.62,
+          "ci95": [
+            0.4815044693099298,
+            0.7413721068980641
+          ],
+          "correct": 31,
+          "n": 50
+        },
+        "novel-generated": {
+          "value": 0.66,
+          "ci95": [
+            0.521538260502326,
+            0.7756305077749992
+          ],
+          "correct": 33,
+          "n": 50
+        }
+      },
+      "declined_rate": 0.2866666666666667,
+      "refused_rate": 0.0,
+      "citation_correct": {
+        "value": 0.7714285714285715,
+        "n": 105
+      },
+      "no_valid_citation": {
+        "value": 0.01904761904761905,
+        "n": 105
+      },
+      "citation_correct_among_correct": {
+        "value": 0.8064516129032258,
+        "n": 93
+      },
+      "latency_s": {
+        "ttfa_p50": 0.647453875048086,
+        "ttfa_p90": 1.09069070906844,
+        "total_p50": 2.2937460420653224,
+        "total_p90": 4.380745791946538,
+        "n": 150
+      },
+      "tokens_mean": {
+        "input": 6229.406666666667,
+        "output": 305.3933333333333
+      },
+      "cost_per_1000_usd": {
+        "list": 15.512746666666667,
+        "batch": 7.756373333333333,
+        "basis": "list price, from the usage of every attempt, including retried attempts"
+      },
+      "latency_where": "from the Mac over the internet to the API, 8 requests in flight"
+    },
+    {
+      "setting": "shared",
+      "run": "nemotron-off",
+      "label": "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens, one L4",
+      "status_counts": {
+        "answered": 150,
+        "refused": 0,
+        "no_answer": 0,
+        "error": 0,
+        "not_run": 0
+      },
+      "label_counts": {
+        "correct": 40,
+        "incorrect": 22,
+        "declined": 88,
+        "ungraded": 0
+      },
+      "accuracy": {
+        "value": 0.26666666666666666,
+        "ci95": [
+          0.20237161354935268,
+          0.3426145004890831
+        ],
+        "correct": 40,
+        "n": 150
+      },
+      "by_doc_type": {
+        "10k": {
+          "value": 0.23214285714285715,
+          "ci95": [
+            0.16363031200339673,
+            0.318420409639609
+          ],
+          "correct": 26,
+          "n": 112
+        },
+        "10q": {
+          "value": 0.2,
+          "ci95": [
+            0.07047549346981563,
+            0.45185448715169363
+          ],
+          "correct": 3,
+          "n": 15
+        },
+        "8k": {
+          "value": 0.6666666666666666,
+          "ci95": [
+            0.3542021355803963,
+            0.879416181613089
+          ],
+          "correct": 6,
+          "n": 9
+        },
+        "Earnings": {
+          "value": 0.35714285714285715,
+          "ci95": [
+            0.1634473175355414,
+            0.612355768960926
+          ],
+          "correct": 5,
+          "n": 14
+        }
+      },
+      "by_question_type": {
+        "domain-relevant": {
+          "value": 0.3,
+          "ci95": [
+            0.19103553500880954,
+            0.437503504644534
+          ],
+          "correct": 15,
+          "n": 50
+        },
+        "metrics-generated": {
+          "value": 0.18,
+          "ci95": [
+            0.09770192670234178,
+            0.30796053674300783
+          ],
+          "correct": 9,
+          "n": 50
+        },
+        "novel-generated": {
+          "value": 0.32,
+          "ci95": [
+            0.20758216260656845,
+            0.45810297308144077
+          ],
+          "correct": 16,
+          "n": 50
+        }
+      },
+      "declined_rate": 0.5866666666666667,
+      "refused_rate": 0.0,
+      "citation_correct": {
+        "value": 0.3225806451612903,
+        "n": 62
+      },
+      "no_valid_citation": {
+        "value": 0.22580645161290322,
+        "n": 62
+      },
+      "citation_correct_among_correct": {
+        "value": 0.35,
+        "n": 40
+      },
+      "latency_s": {
+        "ttfa_p50": 1.4887070969998604,
+        "ttfa_p90": 3.172463780000271,
+        "total_p50": 5.3761746870000025,
+        "total_p90": 28.762714469000002,
+        "n": 150
+      },
+      "tokens_mean": {
+        "input": 4662.84,
+        "output": 62.22
+      },
+      "cost_per_1000_usd": {
+        "list": 0.3430887239034222,
+        "batch": null,
+        "basis": "GPU wall-clock hours \u00d7 $0.8048 per hour (AWS price list, read 2026-12-15), GPU assumed busy the whole time, at stock clocks"
+      },
+      "latency_where": "on the GPU host over the loopback address, 8 requests in flight",
+      "gpu_clocks": "stock: every clock lock reset before the session; the SM clocks and clock event reasons sampled during the runs are in the run meta"
+    },
+    {
+      "setting": "shared",
+      "run": "haiku",
+      "label": "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens",
+      "status_counts": {
+        "answered": 150,
+        "refused": 0,
+        "no_answer": 0,
+        "error": 0,
+        "not_run": 0
+      },
+      "label_counts": {
+        "correct": 75,
+        "incorrect": 16,
+        "declined": 59,
+        "ungraded": 0
+      },
+      "accuracy": {
+        "value": 0.5,
+        "ci95": [
+          0.42099012028854144,
+          0.5790098797114586
+        ],
+        "correct": 75,
+        "n": 150
+      },
+      "by_doc_type": {
+        "10k": {
+          "value": 0.4642857142857143,
+          "ci95": [
+            0.37464361045629735,
+            0.5562964857627701
+          ],
+          "correct": 52,
+          "n": 112
+        },
+        "10q": {
+          "value": 0.4666666666666667,
+          "ci95": [
+            0.24809535365737387,
+            0.698830199745016
+          ],
+          "correct": 7,
+          "n": 15
+        },
+        "8k": {
+          "value": 0.7777777777777778,
+          "ci95": [
+            0.45258896910698887,
+            0.9367748928821533
+          ],
+          "correct": 7,
+          "n": 9
+        },
+        "Earnings": {
+          "value": 0.6428571428571429,
+          "ci95": [
+            0.38764423103907397,
+            0.8365526824644587
+          ],
+          "correct": 9,
+          "n": 14
+        }
+      },
+      "by_question_type": {
+        "domain-relevant": {
+          "value": 0.42,
+          "ci95": [
+            0.2937500335471198,
+            0.5576655823142176
+          ],
+          "correct": 21,
+          "n": 50
+        },
+        "metrics-generated": {
+          "value": 0.48,
+          "ci95": [
+            0.34797135286578046,
+            0.6148825510995539
+          ],
+          "correct": 24,
+          "n": 50
+        },
+        "novel-generated": {
+          "value": 0.6,
+          "ci95": [
+            0.4618143774758936,
+            0.7239161026974346
+          ],
+          "correct": 30,
+          "n": 50
+        }
+      },
+      "declined_rate": 0.3933333333333333,
+      "refused_rate": 0.0,
+      "citation_correct": {
+        "value": 0.6741573033707865,
+        "n": 89
+      },
+      "no_valid_citation": {
+        "value": 0.0,
+        "n": 89
+      },
+      "citation_correct_among_correct": {
+        "value": 0.7397260273972602,
+        "n": 73
+      },
+      "latency_s": {
+        "ttfa_p50": 1.8963099169777706,
+        "ttfa_p90": 3.5886348750209436,
+        "total_p50": 3.004809124977328,
+        "total_p90": 5.388653666013852,
+        "n": 150
+      },
+      "tokens_mean": {
+        "input": 6265.006666666667,
+        "output": 682.6666666666666
+      },
+      "cost_per_1000_usd": {
+        "list": 0.967834,
+        "batch": 0.483917,
+        "basis": "list price, from the usage of every attempt, including retried attempts"
+      },
+      "latency_where": "from the Mac over the internet to the API, 8 requests in flight"
+    }
+  ],
+  "retrieval": {
+    "single": {
+      "recall_at_10": 0.6133333333333333,
+      "mrr_at_10": 0.366994708994709,
+      "recall_at": {
+        "fused": {
+          "1": 0.23666666666666666,
+          "3": 0.37666666666666665,
+          "5": 0.4744444444444445,
+          "10": 0.6133333333333333
+        },
+        "vector": {
+          "1": 0.26222222222222225,
+          "3": 0.4644444444444445,
+          "5": 0.5511111111111111,
+          "10": 0.6933333333333334
+        },
+        "fulltext": {
+          "1": 0.19,
+          "3": 0.28222222222222226,
+          "5": 0.33666666666666667,
+          "10": 0.4166666666666667
+        }
+      },
+      "n": 150
+    },
+    "shared": {
+      "recall_at_10": 0.43555555555555553,
+      "mrr_at_10": 0.247510582010582,
+      "recall_at": {
+        "fused": {
+          "1": 0.14333333333333334,
+          "3": 0.27666666666666667,
+          "5": 0.31333333333333335,
+          "10": 0.43555555555555553
+        },
+        "vector": {
+          "1": 0.17555555555555555,
+          "3": 0.3088888888888889,
+          "5": 0.3988888888888889,
+          "10": 0.51
+        },
+        "fulltext": {
+          "1": 0.1,
+          "3": 0.13333333333333333,
+          "5": 0.16333333333333333,
+          "10": 0.22555555555555556
+        }
+      },
+      "n": 150
+    }
+  },
+  "main_comparison": {
+    "a": "nemotron-off",
+    "b": "haiku-1",
+    "a_label": "Nemotron Nano 9B v2 FP8, reasoning off, at most 2,048 output tokens",
+    "b_label": "Claude Haiku 5.5, adaptive thinking at effort medium, at most 16,384 output tokens",
+    "difference_points": -19.333333333333332,
+    "ci95_bootstrap_points": [
+      -26.666666666666668,
+      -12.666666666666666
+    ],
+    "ci95_tango_points": [
+      -26.919727699051688,
+      -12.555360233497142
+    ],
+    "margin_points": 10,
+    "verdict": "inferior",
+    "provisional": true,
+    "from_repeat": false,
+    "verdict_text": "Provisional: grader not validated on non-numeric questions. Nemotron is worse by more than 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 is less accurate than Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) by more than the margin, also when every missing answer counts in Nemotron's favour. 95 % intervals of the difference: [-26.7, -12.7] points (bootstrap), [-26.9, -12.6] points (Tango); with missing answers in Nemotron's favour, [-26.7, -12.7] and [-26.9, -12.6] points.",
+    "favouring_nemotron": {
+      "difference_points": -19.333333333333332,
+      "ci95_bootstrap_points": [
+        -26.666666666666668,
+        -12.666666666666666
+      ],
+      "ci95_tango_points": [
+        -26.919727699051688,
+        -12.555360233497142
+      ],
+      "verdict": "inferior"
+    },
+    "grader_agreement": {
+      "numeric_checker": {
+        "difference_points": 0.0,
+        "ci95_points": [
+          -6.879223612386243,
+          6.879223612386243
+        ],
+        "n_a": 52,
+        "n_b": 52,
+        "disclosed": false
+      },
+      "blind": {
+        "difference_points": null,
+        "ci95_points": [
+          null,
+          null
+        ],
+        "n_a": null,
+        "n_b": null,
+        "disclosed": null
+      }
+    },
+    "sensitivity": {
+      "refusals_count": "inferior",
+      "numeric_checker": "inferior"
+    },
+    "mcnemar_p": 4.176981747150421e-07,
+    "imputed_rows": {
+      "primary": {
+        "a": {},
+        "b": {}
+      },
+      "favouring_nemotron": {
+        "a": {},
+        "b": {}
+      },
+      "refusals_count": {
+        "a": {},
+        "b": {}
+      }
+    }
+  },
+  "other_comparisons": [
+    {
+      "setting": "single",
+      "a": "nemotron-on",
+      "b": "haiku-1",
+      "subset": null,
+      "difference_points": -7.333333333333333,
+      "ci95_bootstrap_points": [
+        -13.333333333333334,
+        -1.3333333333333333
+      ],
+      "flips": null
+    },
+    {
+      "setting": "single",
+      "a": "sonnet",
+      "b": "haiku-1",
+      "subset": null,
+      "difference_points": 3.3333333333333335,
+      "ci95_bootstrap_points": [
+        -1.3333333333333333,
+        8.0
+      ],
+      "flips": null
+    },
+    {
+      "setting": "single",
+      "a": "nemotron-on",
+      "b": "nemotron-off",
+      "subset": null,
+      "difference_points": 12.0,
+      "ci95_bootstrap_points": [
+        5.333333333333333,
+        18.666666666666668
+      ],
+      "flips": null
+    },
+    {
+      "setting": "single",
+      "a": "haiku-2",
+      "b": "haiku-1",
+      "subset": null,
+      "difference_points": -1.3333333333333333,
+      "ci95_bootstrap_points": [
+        -4.0,
+        1.3333333333333333
+      ],
+      "flips": 4
+    },
+    {
+      "setting": "single",
+      "a": "nemotron-off-2",
+      "b": "nemotron-off",
+      "subset": null,
+      "difference_points": -2.0,
+      "ci95_bootstrap_points": [
+        -6.0,
+        2.0
+      ],
+      "flips": 9
+    },
+    {
+      "setting": "shared",
+      "a": "nemotron-off",
+      "b": "haiku",
+      "subset": null,
+      "difference_points": -23.333333333333332,
+      "ci95_bootstrap_points": [
+        -31.333333333333332,
+        -16.0
+      ],
+      "flips": null
+    },
+    {
+      "setting": "single",
+      "a": "nemotron-off",
+      "b": "haiku-1",
+      "subset": "10k",
+      "difference_points": -18.75,
+      "ci95_bootstrap_points": [
+        -26.785714285714285,
+        -10.714285714285714
+      ],
+      "flips": null
+    },
+    {
+      "setting": "single",
+      "a": "nemotron-off",
+      "b": "haiku-1",
+      "subset": "10q",
+      "difference_points": -20.0,
+      "ci95_bootstrap_points": [
+        -46.666666666666664,
+        6.666666666666667
+      ],
+      "flips": null
+    },
+    {
+      "setting": "single",
+      "a": "nemotron-off",
+      "b": "haiku-1",
+      "subset": "8k",
+      "difference_points": 0.0,
+      "ci95_bootstrap_points": [
+        0.0,
+        0.0
+      ],
+      "flips": null
+    },
+    {
+      "setting": "single",
+      "a": "nemotron-off",
+      "b": "haiku-1",
+      "subset": "Earnings",
+      "difference_points": -35.714285714285715,
+      "ci95_bootstrap_points": [
+        -64.28571428571429,
+        -14.285714285714286
+      ],
+      "flips": null
+    },
+    {
+      "setting": "single",
+      "a": "nemotron-off",
+      "b": "haiku-1",
+      "subset": "domain-relevant",
+      "difference_points": -22.0,
+      "ci95_bootstrap_points": [
+        -34.0,
+        -10.0
+      ],
+      "flips": null
+    },
+    {
+      "setting": "single",
+      "a": "nemotron-off",
+      "b": "haiku-1",
+      "subset": "metrics-generated",
+      "difference_points": -14.0,
+      "ci95_bootstrap_points": [
+        -24.0,
+        -6.0
+      ],
+      "flips": null
+    },
+    {
+      "setting": "single",
+      "a": "nemotron-off",
+      "b": "haiku-1",
+      "subset": "novel-generated",
+      "difference_points": -22.0,
+      "ci95_bootstrap_points": [
+        -36.0,
+        -8.0
+      ],
+      "flips": null
+    }
+  ],
+  "grader_checks": {
+    "numeric_agreement": {
+      "value": 1.0,
+      "ci95": [
+        0.9908502156230959,
+        0.9999999999999999
+      ],
+      "agree": 416,
+      "n": 416
+    },
+    "numeric_agreement_by_run": [
+      {
+        "setting": "single",
+        "run": "nemotron-off",
+        "value": 1.0,
+        "ci95": [
+          0.9312077638761376,
+          1.0
+        ],
+        "agree": 52,
+        "n": 52,
+        "unparsed": 0,
+        "ungraded": 0
+      },
+      {
+        "setting": "single",
+        "run": "nemotron-on",
+        "value": 1.0,
+        "ci95": [
+          0.9312077638761376,
+          1.0
+        ],
+        "agree": 52,
+        "n": 52,
+        "unparsed": 0,
+        "ungraded": 0
+      },
+      {
+        "setting": "single",
+        "run": "nemotron-off-2",
+        "value": 1.0,
+        "ci95": [
+          0.9312077638761376,
+          1.0
+        ],
+        "agree": 52,
+        "n": 52,
+        "unparsed": 0,
+        "ungraded": 0
+      },
+      {
+        "setting": "single",
+        "run": "haiku-1",
+        "value": 1.0,
+        "ci95": [
+          0.9312077638761376,
+          1.0
+        ],
+        "agree": 52,
+        "n": 52,
+        "unparsed": 0,
+        "ungraded": 0
+      },
+      {
+        "setting": "single",
+        "run": "haiku-2",
+        "value": 1.0,
+        "ci95": [
+          0.9312077638761376,
+          1.0
+        ],
+        "agree": 52,
+        "n": 52,
+        "unparsed": 0,
+        "ungraded": 0
+      },
+      {
+        "setting": "single",
+        "run": "sonnet",
+        "value": 1.0,
+        "ci95": [
+          0.9312077638761376,
+          1.0
+        ],
+        "agree": 52,
+        "n": 52,
+        "unparsed": 0,
+        "ungraded": 0
+      },
+      {
+        "setting": "shared",
+        "run": "nemotron-off",
+        "value": 1.0,
+        "ci95": [
+          0.9312077638761376,
+          1.0
+        ],
+        "agree": 52,
+        "n": 52,
+        "unparsed": 0,
+        "ungraded": 0
+      },
+      {
+        "setting": "shared",
+        "run": "haiku",
+        "value": 1.0,
+        "ci95": [
+          0.9312077638761376,
+          1.0
+        ],
+        "agree": 52,
+        "n": 52,
+        "unparsed": 0,
+        "ungraded": 0
+      }
+    ],
+    "numeric_kappa": 1.0,
+    "blind_agreement": null,
+    "grader_repeat_changes": {
+      "changed": 0,
+      "n": 60
+    }
+  },
+  "grader": {
+    "grades": 1199,
+    "ungraded": 0,
+    "max_tokens_ungraded": 0,
+    "usd": 3.754926,
+    "usd_per_grade": 0.0031317147623019185
+  },
+  "spend_usd": 10.29327100000001,
+  "prices": [
+    {
+      "item": "claude-haiku-5-5",
+      "price": "$0.10 / $0.50 per million input / output tokens",
+      "date": "2026-11-03"
+    },
+    {
+      "item": "claude-sonnet-5-5",
+      "price": "$2.00 / $10.00 per million input / output tokens",
+      "date": "2026-11-03"
+    },
+    {
+      "item": "claude-opus-5-5",
+      "price": "$4.00 / $20.00 per million input / output tokens",
+      "date": "2026-11-03"
+    },
+    {
+      "item": "Message Batches API",
+      "price": "50 % of the list price, for the grader",
+      "date": "2026-11-03"
+    },
+    {
+      "item": "g6.xlarge, us-east-1, on-demand",
+      "price": "$0.8048 per hour",
+      "date": "2026-12-15"
+    }
+  ]
+}
