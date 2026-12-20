@@ -1,6 +1,6 @@
 # Specification
 
-**State on 2026-12-15: specification.** No code exists yet. No FinanceBench question has been retrieved or answered (section 14). The only thing run so far is the data check in [DATA.md](DATA.md), which reads the questions and the PDFs and runs no retrieval and no model.
+**State on 2026-12-20: in force, as frozen.** This specification is the one frozen at F, 0ee967a, on 2026-12-18 (section 14), with no amendment: `docs/amendments.json` is empty. With it, the 150 test questions were retrieved and answered, the answers graded, the results written and reviewed (PLAN M5 to M11 and M14; [LOG](../LOG.md)). The verdict of section 13 is `inferior`, provisional until the owner's blind labels exist (section 11.3). Not done: the website export of section 18 and the EDGAR demo of section 19, which wait for the owner's to-dos 5, 6 and 2 (PLAN). Changes to this document's text since the freeze are recorded in LOG; a change to a frozen path would need an amendment (section 14).
 
 Conventions:
 
