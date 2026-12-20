@@ -1,0 +1,31 @@
+{
+  "command": [
+    "filings.numeric"
+  ],
+  "freeze_commit": "0ee967ada4d1391aa79b6ca58abc2e71c88670fa",
+  "head": "42c2dec0cc89a5d55c464d4d281a17a9ba958893",
+  "freeze_sha256": "1efd1589e9b8a47d4545d6a2a2833765d80466e72988037682bab948291274c2",
+  "amendments": [],
+  "started_utc": "2026-12-19T02:52:33Z",
+  "ended_utc": "2026-12-19T02:52:34Z",
+  "python": "3.13.18",
+  "packages": {
+    "anthropic": "2.21.0",
+    "mcp": "2.3.0",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "pandas": "3.1.2",
+    "pgvector": "0.5.1",
+    "psycopg": "3.3.10",
+    "psycopg-binary": "3.3.10",
+    "pydantic": "2.14.4",
+    "pypdfium2": "5.15.2",
+    "tokenizers": "0.23.3"
+  },
+  "machine": {
+    "system": "Darwin",
+    "release": "27.2.0",
+    "machine": "arm64",
+    "cpus": 10
+  }
+}
