@@ -56,7 +56,7 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 - **Measured, then fixed by amendment before the freeze:** the prompt tokens, the engines' output tokens, and the grader's output tokens, which set its `max_tokens` and the grading budget (SPEC 11.1, 15). The plan's worst case, with the reserve for repeating both main runs, must then be at most $100; if it is not, runs are dropped in the order of SPEC 15, and if it still is not, nothing more is spent.
 - **A GPU session**, as M5 ran it at both of its starts (LOG, 2026-12-18, "Development runs, part b"), and as M8 and any later session run it:
   - **The starter,** whoever starts the host, works outside this repository. They launch the host, trying again while AWS has no capacity, and stop it at the hard stop, the launch plus the session's limit, whatever is running then. Before anything of this repository runs there, they do step 0 below on the host and write two files there: `data/runs/step0-<YYYYMMDDTHHMMZ>.txt`, then `data/runs/clock-q-<YYYYMMDDTHHMMZ>.txt`. The `clock-q` file comes last, and it marks step 0 done.
-  - **The session,** on the Mac, runs nothing on the host before the `clock-q` file is there. Its stop line is 12 minutes before the hard stop (SPEC 15). Before `start.sh`, it moves what earlier sessions left in the host's `data/runs/` into a new folder there, `data/runs/old-<YYYYMMDDTHHMMZ>/`, named by the UTC time of the move, with `mv`, each file or folder to the same path under it. Everything is moved but this session's `step0-…` and `clock-q-…` files, which the starter wrote for it; the run packets with their prompts, `<setting>/packet.json` and `<setting>/prompts.jsonl`, which the session copies there again anyway; and the `old-…` folders, which stay on the host and are not copied to the Mac. So nothing of an earlier session is taken for this session's: `stop.sh` would read an old `server.pid`, such as the one M5 left, if `start.sh` stopped at step 1 or 2, and send `TERM`, then `KILL`, to the process group of that number if a process of the same user had it by then; and a run's folder could hold an earlier run's files if the run failed before writing its own. It then runs steps 1 to 5, copies the session's files to the Mac (SPEC 16) and collects the runs. When it has finished with the host, for any reason, it creates `data/runs/host-done.txt` on the Mac, holding the UTC time, after copying back what it can: that releases the host, which the starter may then stop before the hard stop.
+  - **The session,** on the Mac, runs nothing on the host before the `clock-q` file is there. Its stop line is 12 minutes before the hard stop (SPEC 15). Before `start.sh`, it moves what earlier sessions left in the host's `data/runs/` into a new folder there, `data/runs/old-<YYYYMMDDTHHMMZ>/`, named by the UTC time of the move, with `mv`, each file or folder to the same path under it. Everything is moved but this session's `step0-…` and `clock-q-…` files, which the starter wrote for it; the run packets with their prompts, `<setting>/packet.json` and `<setting>/prompts.jsonl`, which the session copies there again anyway, the development set's `dev/packet.json` and `dev/prompts.jsonl` among them whatever the session runs (below); and the `old-…` folders, which stay on the host and are not copied to the Mac. So nothing of an earlier session is taken for this session's: `stop.sh` would read an old `server.pid`, such as the one M5 left, if `start.sh` stopped at step 1 or 2, and send `TERM`, then `KILL`, to the process group of that number if a process of the same user had it by then; and a run's folder could hold an earlier run's files if the run failed before writing its own. The development packet and prompts stay on the host, or are copied there again with the session's own, because T10.13, which `stop.sh` runs at step 5, reads its prompts from `data/runs/dev/prompts.jsonl`: without that file it skips 2 of its 3 tests, as at M8, where the move took the whole `dev/` folder, the scripts check's two runs with the packet and prompts, and T10.13 ran 1 of 3 (LOG, 2026-12-18, "Second GPU session"). The run folders under `dev/`, like any run folder of an earlier session, are moved. The session then runs steps 1 to 5, copies the session's files to the Mac (SPEC 16) and collects the runs. When it has finished with the host, for any reason, it creates `data/runs/host-done.txt` on the Mac, holding the UTC time, after copying back what it can: that releases the host, which the starter may then stop before the hard stop.
   - **The host steps** run from the committed `scripts/host/start.sh` (steps 1 to 4) and `scripts/host/stop.sh` (step 5), SPEC 16. At M5 they ran from two scripts made for the session in the git-ignored `data/runs/partb/`. From now on, nothing of a session runs from `data/` (CLAUDE.md).
 - **Scripts check** (at most 45 minutes), after M2c and before the freeze. The committed session scripts have run only against the stubs of the tests (T16.4, T16.5), and M8, after the freeze, would be the first session to run them on the host. After the freeze, a fix to `scripts/` is an amendment, and a run that the frozen code could not finish has no primary result (SPEC 14). So one GPU session runs them first, on the development set:
   - **Before it,** on the Mac, the development packet is written again, `uv run python -m filings.packet --setting dev`, and the new `results/packets/dev.json` is committed; the first pass's stays in git. M2c changed `config/eval.toml` and `filings/hostrun.py`, two of the files that the packet pins (SPEC 14), so `hostrun` would stop at the old packet with a `PacketError`.
@@ -94,37 +94,44 @@ The stages run in order. Each names the SPEC sections it covers and what must ho
 - **Exit:** every change these runs cause is an amendment to SPEC, made before the freeze.
 - **Done:** LOG, "Development runs", parts a, b and c (2026-12-17 and 2026-12-18), "Development runs, the second pass" and "Scripts check" (2026-12-18). The changes they caused are in the documents, by the ninth fix pass, in two parts, and the tenth and eleventh; M1e and M2c brought the tests and the code to the ninth.
 
-## M6. Freeze (SPEC 14)
+## M6. Freeze (SPEC 14): done on 2026-12-18
 
 - **Before it:** main is pushed, with the owner's approval, and CI passes on that commit (SPEC 22), so that a failure on Linux, on CI's `ubuntu-24.04` runner (`.github/workflows/ci.yml`), is fixed before the paths are frozen. The tests of the session scripts (T16.4, T16.5) have so far run only under the Mac's bash 3.2, while the scripts themselves ran on the host at the scripts check (M5).
 - `uv run python -m filings.freeze --write --host-record data/host/host-record.json` writes `config/freeze.json` (SPEC 14). One commit adds it and `docs/amendments.json` (an empty list). The LOG entry records its hash as the freeze commit.
 - From here on, a change to a frozen path needs an amendment (SPEC 14), and the gate checks it.
+- **Done:** LOG, "2026-12-18: The freeze (PLAN M6)": main was pushed at 8baa7e9, with the owner's approval, and CI passed on it; F is 0ee967a, which adds exactly `config/freeze.json` and `docs/amendments.json`; at F, with the database up, 849 tests passed and 3 were deselected, ruff was clean and `filings.readme --check` exited 0. The frozen paths are unchanged since: `git diff 0ee967a..HEAD --stat` on them was empty at the review (M11) and after it.
 
-## M7. Test runs on the Mac (SPEC 15, steps 5 and 6)
+## M7. Test runs on the Mac (SPEC 15, steps 5 and 6): done on 2026-12-18
 
 1. Retrieval in both settings, which writes the prompts.
 2. Claude: `haiku-1`, `sonnet`, `haiku-2`, then `shared/haiku`, within the approved budget.
 
-## M8. Second GPU session (SPEC 15, step 7)
+- **Done:** step 1, LOG, "2026-12-18: Test runs, step 1: the retrieval (PLAN M7)": both settings, at f20645a and 1eabfd0, 150 rows each, with their packets; page recall@10 0.613 in `single` and 0.436 in `shared`. Step 2, LOG, "2026-12-18: Test runs on the Mac (PLAN M7)": the four Claude runs at 7645658, 600 rows, all `answered`, $2.7525583 spent. Step 2 ran after the second GPU session (M8), which was moved ahead of it on 2026-12-18 because other programs had the Mac under heavy load, which would have distorted the latencies measured on it; no result depends on the order of the two (LOG, "Second GPU session").
 
-- As M5's GPU session: the starter's step 0 first, then the host steps from the committed scripts (SPEC 16).
+## M8. Second GPU session (SPEC 15, step 7): done on 2026-12-18
+
+- As M5's GPU session: the starter's step 0 first, then the host steps from the committed scripts (SPEC 16). The development packet and prompts, `data/runs/dev/packet.json` and `data/runs/dev/prompts.jsonl`, stay on the host or are copied there again with the `single` and `shared` ones, since `stop.sh` runs T10.13 on them (M5, "A GPU session"). At M8 they had been moved into `old-…` with the rest of `dev/`, and T10.13 ran 1 of its 3 tests.
 - `scripts/host/start.sh <stop line> single/nemotron-off single/nemotron-on shared/nemotron-off single/nemotron-off-2`: `hostrun --verify-host`, which checks the model files and the vLLM environment against `config/freeze.json` (SPEC 14); the GPU clocks recorded, as at M5, and if `hostrun --clocks` finds an application-clock setting, the script stops (12) and the session reports it; the server; then the runs, `nemotron-off-2` being the optional one. If more than 5 rows of `nemotron-off` are `error` or `not_run`, `nemotron-off-repeat` runs next and `nemotron-off-2` is left out (SPEC 13).
 - `scripts/host/stop.sh <stop line>`: T10.13, if the stop line leaves time, then the server stopped and the clocks recorded again.
 - The session has at most 1 hour 30 minutes from the host's launch to its hard stop, and the stop line is 12 minutes before the hard stop (SPEC 15). By the times of M5, the four runs take about 28 minutes, and about 30 with the server's start.
 - Each run is collected and checked for identical prompt hashes.
+- **Done:** LOG, "2026-12-18: Second GPU session (PLAN M8)": `start.sh` and `stop.sh` exited 0; the four runs, each with 150 rows `answered`, were collected at 3bcbb6e, with identical prompt hashes; no `nemotron-off-repeat` was needed. One row of `single/nemotron-on` ran to 16,384 output tokens while still reasoning and is `no_answer`. T10.13 ran 1 of its 3 tests, the other 2 skipped for the missing development prompts (above). The session ended 44 minutes 53 seconds before the hard stop.
 
-## M9. Grading (SPEC 11)
+## M9. Grading (SPEC 11): done on 2026-12-19
 
 1. The grader on every answer: first the two runs of the main comparison, then the rest (SPEC 11.1). Then the numeric checker, and the grader repeat on the 60.
 2. If a run of the main comparison failed (more than 5 rows `error`, `not_run` or `ungraded`), it is repeated once as `<run>-repeat` and graded (SPEC 13).
 3. The blind packet goes to `private/`, for the owner's to-do 4.
 
-## M10. Results (SPEC 12, 13, 16, 17)
+- **Done:** LOG, "2026-12-19: Grading (PLAN M9)": 1,199 grades at 12a91e0, none `ungraded`, each at its first attempt; the numeric checker agrees with the grader on 416 of 416 rows; neither main run failed, so none was repeated. The grader repeat's first try was killed just after it sent its first batch, of 42 requests, on 2026-12-19; it ran again on 2026-12-20, and 0 of the 60 labels changed. The first try's 42 reservations, $1.9575940, stay open in the ledger and count in `spend_usd`, as SPEC 15 has it. The blind packet is in `private/blind/`, for the owner's to-do 4.
+
+## M10. Results (SPEC 12, 13, 16, 17): done on 2026-12-19
 
 - **Written:** `results/summary.json`, the README table and the verdict, and the LOG entries.
 - README states what is not claimed (SPEC 0) and what the grader check rests on (SPEC 11.3), and, in its text outside the results block, the known effect on the first requests of `nemotron-on`: vLLM compiles its top-p kernels during them (SPEC 12.4).
+- **Done:** LOG, "2026-12-19: Results (PLAN M10)": `results/summary.json`, README's results block and the text around it, at 11bd4d7. The verdict is `inferior`, provisional until the owner's blind labels exist. 529 figures were recomputed from the results files, with no mismatch.
 
-## M11. Review
+## M11. Review: done on 2026-12-20
 
 A review done separately from the implementation:
 
@@ -135,9 +142,12 @@ A review done separately from the implementation:
 
 What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 
+**Done:** LOG, "2026-12-20: Review (PLAN M11)", at 0f7c858: 623 figures recomputed with 0 mismatches, the bootstrap intervals exactly; 31 of the 31 planted bugs that could be run caught, P4 and P15 not run and the 16 database tests skipped, since Docker Desktop was not running; 832 passed, 17 skipped and 3 deselected; 46 of 48 sampled labels agreed with. Five findings, of wording and of license coverage, and no wrong figure or wrong claim. What was fixed: LOG, "2026-12-20: Documentation after the review (PLAN M11, M14)", and AGENT-WORKFLOW, section 3.
+
 ## M12. Website export (SPEC 18)
 
 - **Needs:** the owner's to-dos 5 and 6.
+- **Not started:** it waits for those to-dos.
 - **Steps:**
   1. The website page is designed from the real results.
   2. SPEC 18 is changed to settle the format of the traces, and where their texts come from or that they are left out, since no file in `results/` holds them (SPEC 16, 18). The change needs no amendment (SPEC 14); LOG records it.
@@ -148,14 +158,15 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 ## M13. EDGAR and MCP demo (SPEC 8, 19)
 
 - **Needs:** the owner's to-do 2, and a time outside 2027-01-10 00:00 UTC to 2027-01-19 00:00 New York time (SPEC 19).
+- **Not started:** it waits for that to-do and that time.
 - **Steps:**
   1. Make the 6 requests.
   2. Ingest them as corpus `edgar`.
   3. Run a short demo through an MCP client; the commands for adding the server go into README.
 
-## M14. Engineering workflow
+## M14. Engineering workflow: done on 2026-12-20
 
-`docs/AGENT-WORKFLOW.md` is finished: roles, rules, what happened, the review's findings, and how to reproduce any number.
+`docs/AGENT-WORKFLOW.md` is finished: roles, rules, what happened, the review's findings, and how to reproduce any number. Done in the documentation pass after the review, which also made the changes the review called for (LOG, "2026-12-20: Documentation after the review (PLAN M11, M14)").
 
 ## The owner's to-dos
 
@@ -173,9 +184,11 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 
    FinanceBench is CC BY-NC 4.0, and the PDFs state no license (DATA, NOTICE). You confirmed on 2026-12-15 that your website is non-commercial, so publishing there is non-commercial use (SPEC 18).
 
+   What the committed files hold, for this decision (NOTICE; DATA, "FinanceBench questions"; LOG, "2026-12-20: Review (PLAN M11)"): the answer files under `results/answers/` hold the engines' answers to every test question, a row for each of the 150 in each of the eight runs (one row of `single/nemotron-on` has no answer), and to the 30 development questions; the grader's reasons in `results/grades/grader.jsonl` and `grader-repeat.jsonl` quote the questions and the reference answers; `results/retrieval/single.jsonl` and `shared.jsonl` hold each question's document name and evidence page numbers. Counted on 2026-12-20 over the 49 tracked files under `results/`: no question whole; 6-word runs of question wording in 251 question-and-file pairs across 10 files, of 76 questions; 6-word runs of reference answers in 77 pairs across 9 files, of 27 questions; whole reference answers of 8 or more characters in 29 pairs across 11 files, of 9 questions. The passage texts are not committed (SPEC 16), and the prompts, which hold the questions' text, are in the git-ignored `data/runs/` only.
+
 7. **The verdict rule** (SPEC 13). Done on 2026-12-15: you approved the verdict rule as written, the "inferior" rule included.
 
-Outside this repository, the GPU host was started for M5 (at most 45 minutes each time: the first GPU session and the scripts check, both done; Nemotron did not run again) and is started for M8 (at most 1 hour 30 minutes, SPEC 15), and stopped after each. A third session of at most 1 hour is needed only if `nemotron-off` fails in a way the M8 session cannot repeat (SPEC 13). Every session starts with step 0 of M5.
+Outside this repository, the GPU host was started for M5 (at most 45 minutes each time: the first GPU session and the scripts check, both done; Nemotron did not run again) and for M8 (at most 1 hour 30 minutes, SPEC 15; done on 2026-12-18, the session ending 44 minutes 53 seconds before the hard stop), and stopped after each. A third session of at most 1 hour was needed only if `nemotron-off` failed in a way the M8 session could not repeat (SPEC 13); it did not fail, so there was none. Every session starts with step 0 of M5.
 
 ## Not done
 
