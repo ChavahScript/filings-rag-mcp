@@ -3183,3 +3183,149 @@ In order:
 
 1. Add the grades of the test answers, the numeric check, the grader repeat and their ledger lines
 2. Add the log of the grading (this entry)
+
+## 2026-12-19: Results (PLAN M10)
+
+`filings.summary` wrote `results/summary.json` from the results files, with the frozen code: F, 0ee967a, with no amendment. The verdict of the main comparison is `inferior`, and it is provisional, since the owner's blind labels do not exist yet (SPEC 13). `filings.readme` wrote README's results block, and README's text outside the block now says what is not claimed, what the grader check rests on, how 4 answers whose decline differs are counted, the effect of vLLM's top-p kernels on `single/nemotron-on`, and what the spend figure counts [1]. A program recomputed the summary's figures from the results files: 529 checks, with no mismatch. The suite with the database did not run, because Docker Desktop was not running (What went unexpectedly).
+
+**Not run:** no API, GPU, `ssh`, AWS or SEC call, no network, and no database. Each command of this repository ran as `uv run --offline …` from the repository root, with its output in `data/logs/`; besides them, `docker info` and `docker ps` ran once each, to see whether Docker was running. The programs that read the results print ids, counts and figures, and no question or answer text; the one that read the dataset file, for the document and question types, ran as `python -I`.
+
+The numbers in brackets are those of the commit list below. Times are UTC, on 2026-12-20.
+
+### The commands
+
+- `uv run --offline python -m filings.summary`, 02:25:58 to 02:26:00 by its meta: exit 0, "wrote results/summary.json: 8 runs, main comparison inferior", with no warning. The meta has `head` ee70e35, `freeze_commit` F, `freeze_sha256` `1efd1589…` and no amendment.
+- `uv run --offline python -m filings.readme --write README.md`: exit 0, "README.md: wrote the numbers block from results/summary.json".
+- `uv run --offline python -m filings.readme --check README.md`: exit 0, "README.md: the numbers block matches results/summary.json", once after the block was written and again after the text outside it was changed. `--check` takes the README's path, as CI runs it (SPEC 17, 22).
+
+### The main comparison
+
+From `main_comparison` in `results/summary.json`: `single/nemotron-off`, a, against `single/haiku-1`, b, over the 150 pairs.
+
+- **Accuracies:** 40.0 % [32.5, 48.0], 60 of 150, against 59.3 % [51.3, 66.9], 89 of 150, with Wilson intervals.
+- **The difference:** -19.333333333333332 points; the bootstrap interval [-26.666666666666668, -12.666666666666666] and the Tango interval [-26.919727699051688, -12.555360233497142]; the margin, 10 points. 3 questions are correct in a only and 32 in b only, and the exact McNemar p is 4.176981747150421e-07.
+- **Imputed rows:** none, under each of the three rules, so the figures favouring Nemotron are the same, with the verdict `inferior` too.
+- **Sensitivity verdicts:** "refusals count" `inferior`, "numeric checker" `inferior`.
+- **The grader rule:** the numeric checker's agreement differs by 0.0 points between a and b, on 52 rows each, and its Newcombe interval, [-6.879223612386243, 6.879223612386243], includes 0, so nothing is disclosed. The blind check has no figures.
+- **The verdict:** `inferior`, with `provisional` true and `from_repeat` false. Its wording, as the code writes it (SPEC 13):
+
+  > Provisional: grader not validated on non-numeric questions. Nemotron is worse by more than 10 points: on these 150 questions, Nemotron Nano 9B v2 (FP8, reasoning off, at most 2,048 output tokens) on one L4 is less accurate than Claude Haiku 5.5 (adaptive thinking at effort medium, at most 16,384 output tokens) by more than the margin, also when every missing answer counts in Nemotron's favour. 95 % intervals of the difference: [-26.7, -12.7] points (bootstrap), [-26.9, -12.6] points (Tango); with missing answers in Nemotron's favour, [-26.7, -12.7] and [-26.9, -12.6] points.
+
+### The runs
+
+From `runs`, formatted by a program as README formats them, the costs to four decimals. "Declined" is `declined_rate`, from the grader's labels; tokens are means per request; the cost is per 1,000 questions.
+
+| Run | Accuracy | Declined | Citations correct | No valid citation | Citations correct, among correct | Input mean | Output mean | Cost per 1,000, list | Batch |
+|---|---|---|---|---|---|---|---|---|---|
+| `single/nemotron-off` | 40.0 % [32.5, 48.0], 60 of 150 | 49.3 % | 50.0 % of 76 | 26.3 % | 46.7 % of 60 | 4,684.8 | 67.7 | $0.3252 | - |
+| `single/nemotron-on` | 52.0 % [44.1, 59.8], 78 of 150 | 31.3 % | 36.3 % of 102 | 40.2 % | 41.0 % of 78 | 4,682.8 | 872.1 | $2.0370 | - |
+| `single/nemotron-off-2` | 38.0 % [30.6, 46.0], 57 of 150 | 52.7 % | 50.7 % of 71 | 25.4 % | 47.4 % of 57 | 4,684.8 | 67.8 | $0.3545 | - |
+| `single/haiku-1` | 59.3 % [51.3, 66.9], 89 of 150 | 32.7 % | 80.2 % of 101 | 0.0 % | 85.4 % of 89 | 6,229.4 | 619.9 | $0.9329 | $0.4664 |
+| `single/haiku-2` | 58.0 % [50.0, 65.6], 87 of 150 | 33.3 % | 80.0 % of 100 | 0.0 % | 86.2 % of 87 | 6,229.4 | 628.0 | $0.9369 | $0.4685 |
+| `single/sonnet` | 62.7 % [54.7, 70.0], 94 of 150 | 28.7 % | 77.1 % of 105 | 1.9 % | 80.6 % of 93 | 6,229.4 | 305.4 | $15.5127 | $7.7564 |
+| `shared/nemotron-off` | 26.7 % [20.2, 34.3], 40 of 150 | 58.7 % | 32.3 % of 62 | 22.6 % | 35.0 % of 40 | 4,662.8 | 62.2 | $0.3431 | - |
+| `shared/haiku` | 50.0 % [42.1, 57.9], 75 of 150 | 39.3 % | 67.4 % of 89 | 0.0 % | 74.0 % of 73 | 6,265.0 | 682.7 | $0.9678 | $0.4839 |
+
+Every run has 150 `answered` rows but `single/nemotron-on`, which has 149 and 1 `no_answer`; no row is `refused`, `error`, `not_run` or `ungraded`, and `refused_rate` is 0 in each. The label counts are those of "Grading (PLAN M9)".
+
+**Latency** (`latency_s`), by nearest rank over the requests that succeeded:
+
+| Run | TTFA p50 | TTFA p90 | Total p50 | Total p90 | n |
+|---|---|---|---|---|---|
+| `single/nemotron-off` | 1.43 s | 2.57 s | 6.80 s | 24.76 s | 150 |
+| `single/nemotron-on` | 36.39 s | 81.16 s | 38.79 s | 83.57 s | 149 |
+| `single/nemotron-off-2` | 1.65 s | 3.23 s | 6.98 s | 27.98 s | 150 |
+| `single/haiku-1` | 1.74 s | 3.09 s | 2.70 s | 4.77 s | 150 |
+| `single/haiku-2` | 1.74 s | 3.34 s | 2.81 s | 4.95 s | 150 |
+| `single/sonnet` | 0.65 s | 1.09 s | 2.29 s | 4.38 s | 150 |
+| `shared/nemotron-off` | 1.49 s | 3.17 s | 5.38 s | 28.76 s | 150 |
+| `shared/haiku` | 1.90 s | 3.59 s | 3.00 s | 5.39 s | 150 |
+
+The Mac runs' medians: TTFA 1.74 s, 1.74 s, 0.65 s and 1.90 s, and total 2.70 s, 2.81 s, 2.29 s and 3.00 s, for `single/haiku-1`, `single/haiku-2`, `single/sonnet` and `shared/haiku`. The GPU runs' wall time per question, `wall_seconds` of their metas over 150, from which their cost comes: 1.4548 s for `single/nemotron-off`, 9.1120 s for `single/nemotron-on`, 1.5858 s for `single/nemotron-off-2` and 1.5347 s for `shared/nemotron-off`. `latency_where` is "on the GPU host over the loopback address, 8 requests in flight" for Nemotron and "from the Mac over the internet to the API, 8 requests in flight" for Claude.
+
+**By document type and question type** (`by_doc_type`, `by_question_type`): correct answers and accuracy, with n in the header.
+
+| Run | 10k (112) | 10q (15) | 8k (9) | Earnings (14) | domain-relevant (50) | metrics-generated (50) | novel-generated (50) |
+|---|---|---|---|---|---|---|---|
+| `single/nemotron-off` | 42, 37.5 % | 5, 33.3 % | 9, 100.0 % | 4, 28.6 % | 15, 30.0 % | 24, 48.0 % | 21, 42.0 % |
+| `single/nemotron-on` | 57, 50.9 % | 6, 40.0 % | 8, 88.9 % | 7, 50.0 % | 21, 42.0 % | 31, 62.0 % | 26, 52.0 % |
+| `single/nemotron-off-2` | 41, 36.6 % | 4, 26.7 % | 8, 88.9 % | 4, 28.6 % | 14, 28.0 % | 22, 44.0 % | 21, 42.0 % |
+| `single/haiku-1` | 63, 56.2 % | 8, 53.3 % | 9, 100.0 % | 9, 64.3 % | 26, 52.0 % | 31, 62.0 % | 32, 64.0 % |
+| `single/haiku-2` | 63, 56.2 % | 7, 46.7 % | 9, 100.0 % | 8, 57.1 % | 26, 52.0 % | 31, 62.0 % | 30, 60.0 % |
+| `single/sonnet` | 66, 58.9 % | 8, 53.3 % | 9, 100.0 % | 11, 78.6 % | 30, 60.0 % | 31, 62.0 % | 33, 66.0 % |
+| `shared/nemotron-off` | 26, 23.2 % | 3, 20.0 % | 6, 66.7 % | 5, 35.7 % | 15, 30.0 % | 9, 18.0 % | 16, 32.0 % |
+| `shared/haiku` | 52, 46.4 % | 7, 46.7 % | 7, 77.8 % | 9, 64.3 % | 21, 42.0 % | 24, 48.0 % | 30, 60.0 % |
+
+### The other comparisons
+
+The thirteen entries of `other_comparisons`, in their order, in points, with the fifth the pair of SPEC 13 for `nemotron-off-2`:
+
+| # | Setting | a − b | Subset | Difference | Bootstrap 95 % interval | Flips |
+|---|---|---|---|---|---|---|
+| 1 | `single` | `nemotron-on` − `haiku-1` | all | -7.3333 | [-13.3333, -1.3333] | - |
+| 2 | `single` | `sonnet` − `haiku-1` | all | 3.3333 | [-1.3333, 8.0000] | - |
+| 3 | `single` | `nemotron-on` − `nemotron-off` | all | 12.0000 | [5.3333, 18.6667] | - |
+| 4 | `single` | `haiku-2` − `haiku-1` | all | -1.3333 | [-4.0000, 1.3333] | 4 |
+| 5 | `single` | `nemotron-off-2` − `nemotron-off` | all | -2.0000 | [-6.0000, 2.0000] | 9 |
+| 6 | `shared` | `nemotron-off` − `haiku` | all | -23.3333 | [-31.3333, -16.0000] | - |
+| 7 | `single` | `nemotron-off` − `haiku-1` | 10k | -18.7500 | [-26.7857, -10.7143] | - |
+| 8 | `single` | `nemotron-off` − `haiku-1` | 10q | -20.0000 | [-46.6667, 6.6667] | - |
+| 9 | `single` | `nemotron-off` − `haiku-1` | 8k | 0.0000 | [0.0000, 0.0000] | - |
+| 10 | `single` | `nemotron-off` − `haiku-1` | Earnings | -35.7143 | [-64.2857, -14.2857] | - |
+| 11 | `single` | `nemotron-off` − `haiku-1` | domain-relevant | -22.0000 | [-34.0000, -10.0000] | - |
+| 12 | `single` | `nemotron-off` − `haiku-1` | metrics-generated | -14.0000 | [-24.0000, -6.0000] | - |
+| 13 | `single` | `nemotron-off` − `haiku-1` | novel-generated | -22.0000 | [-36.0000, -8.0000] | - |
+
+### Retrieval, grader and spend
+
+- **Retrieval** (`retrieval`, equal to `overall` of `results/retrieval/<setting>-summary.json`): `single`, page recall@10 0.6133 and MRR@10 0.3670; `shared`, 0.4356 and 0.2475. Page recall at 1, 3, 5 and 10: `single` fused 0.2367, 0.3767, 0.4744, 0.6133; vector 0.2622, 0.4644, 0.5511, 0.6933; full text 0.19, 0.2822, 0.3367, 0.4167. `shared` fused 0.1433, 0.2767, 0.3133, 0.4356; vector 0.1756, 0.3089, 0.3989, 0.51; full text 0.1, 0.1333, 0.1633, 0.2256. In both settings the vector list alone has a higher page recall than the fused list at each k.
+- **`grader_checks`:** `numeric_agreement` 416 of 416, value 1.0, Wilson interval [0.9908502156230959, 0.9999999999999999]; `numeric_kappa` 1.0; `numeric_agreement_by_run`, 52 of 52 in each of the eight runs, [0.9312077638761376, 1.0], with 0 `unparsed` and 0 `ungraded`. `blind_agreement` is null, so the verdict is provisional and README's block has SPEC 11.3's sentence on the missing blind check. `grader_repeat_changes`: 0 changed of 60.
+- **`grader`:** 1,199 grades, 0 `ungraded`, 0 `max_tokens_ungraded`; `usd` 3.754926 and `usd_per_grade` 0.0031317147623019185, at the batch price.
+- **`spend_usd`:** 10.29327100000001, the ledger total (`filings.budget.ledger_total`, SPEC 15). It counts the bounds of the 42 reservations left open on 2026-12-19, $1.9575940; the settled amount, without them, is $8.3356770 (LOG, "Grading (PLAN M9)").
+- **`prices`:** `claude-haiku-5-5` "$0.10 / $0.50 per million input / output tokens", `claude-sonnet-5-5` "$2.00 / $10.00 …" and `claude-opus-5-5` "$4.00 / $20.00 …", each of 2026-11-03; "Message Batches API", "50 % of the list price, for the grader", 2026-11-03; "g6.xlarge, us-east-1, on-demand", "$0.8048 per hour", 2026-12-15.
+
+### The check of the figures
+
+A program read the results files and recomputed with its own code, for each run: the accuracy and its Wilson interval, the seven cells by document and question type, the statuses, label counts and rates, the three citation figures (from the answer rows and `results/retrieval/<setting>.jsonl`, passage i being the i-th of the `fused` list), TTFA and total p50 and p90 by nearest rank with n, the mean tokens, and the cost per 1,000 (for Nemotron from the meta's `wall_seconds`). It also recomputed the main comparison's difference, its bootstrap interval (SPEC 13's generator and call), its Tango interval (by bisection to 1e-12), the McNemar p and the Newcombe interval of the numeric check; for each of the 13 other comparisons the difference, the bootstrap interval with a generator of its own, and the flips; the numeric agreement, its interval, kappa and the agreement by run; the repeat's changes; the grader's figures; and `spend_usd` against `ledger_total`. 529 checks, 0 mismatches.
+
+### README
+
+[1] changes README outside the block that `filings.readme` writes, which is left as the code wrote it:
+
+- **The status line,** which said that the code was not written and that there were no results, now says that the code was frozen before any test question was retrieved, that every test run has been made and graded, that the verdict is provisional until a person's blind labels exist, and that the website export and the live EDGAR demo are not done.
+- **A new section, "Reading the results",** after the block: the two settings, then three parts.
+  - "The grader check" (SPEC 11.3, 13): the numeric checker, 416 of 416 on the 52 single-number questions and the same on both main runs; the grader repeat, 0 of 60 changed, which shows consistency, not correctness; and the blind labels, which do not exist yet, so the grader is not validated on the other questions and the verdict is provisional.
+  - "What is not claimed" (SPEC 0): scope, contamination, test-set exposure, configurations, latency, GPU cost and clocks, repeats, with the flips 4 and 9, and the grader.
+  - "Notes on the figures": what "Citations correct" counts; the 4 answers whose decline differs; `single/nemotron-on`'s first requests, which carry vLLM's compiling of its top-p kernels, kept in its times and given without a figure (SPEC 12.4), and its one `no_answer`; and the spend, the ledger total of $10.2932710 with the $1.9575940 of 42 open reservations, and the settled $8.3356770.
+- **The 4 answers** (`single/sonnet` 2, `shared/haiku` 2) have a final-answer line that the `declined` flag of SPEC 10.3 catches, and the grader labelled 3 of them `correct` and 1 `incorrect`. SPEC 12.1 and 17 count accuracy, the label counts and `declined_rate` by the grader's labels, and SPEC 12.3 counts citation correctness over the `answered` rows whose final answer is not declined, by that flag. The code does both: `run_entry` counts `correct` from the grader's labels, and `_citation_figures` keeps the `answered` rows whose `declined` is false and takes those labelled `correct` among them for the rate among correct answers. So `single/sonnet` has 94 correct, its flagged answer graded `correct` among them, and its citation figures count 105 rows, 93 among correct; `shared/haiku` has 75, 89 and 73. None of the 4 is on one of the 52 single-number questions, and none is in a run of the main comparison.
+- **Every number in the new text** is in a committed results file: `summary.json` (150, 52, 416, the 60 and 0 of the repeat, the 8 requests in flight, $0.8048, 16,384 and 2,048, the flips 4 and 9, the one `no_answer`, the 1,199 grades and $3.754926, and $10.2932710), the answer rows with `grader.jsonl` (the 4 answers, by run and label), and the ledger ($1.9575940 of 42 open reservations, and $8.3356770).
+
+### Checks
+
+- `filings.readme --check README.md`: exit 0, as above.
+- As CI runs them: `uv run --offline ruff check`, "All checks passed!", and `uv run --offline ruff format --check`, "85 files already formatted", both exit 0.
+- `pytest -q -p no:cacheprovider tests/test_hygiene.py`, with `TMPDIR` under `.pytest_cache/`, this entry included: 30 passed.
+- **The suite with the database** did not run (below). The suite without it, `pytest -q -p no:cacheprovider -rs` with `TMPDIR` under `.pytest_cache/`, from 02:34:01Z to 02:36:06Z: 832 passed, 17 skipped and 3 deselected, in 124.46 s, exit 0. The skips: 16 "PostgreSQL is not reachable at 127.0.0.1:5435 (start it with scripts/db.sh start)", at `tests/conftest.py:191`, and 1 "results/summary.json exists; T17.4 holds only while it does not", at `tests/test_readme.py:80`.
+- `filings.freeze.gate` on the repository at 11bd4d7, after [1]: `GateInfo(freeze_commit='0ee967ada4d1391aa79b6ca58abc2e71c88670fa', head='11bd4d70f06c8ac25fb232c84e070527b1cbfe0f', freeze_sha256='1efd1589e9b8a47d4545d6a2a2833765d80466e72988037682bab948291274c2', amendments=())`.
+- **H4's check**, `committed_text.py` over `git ls-files` outside `results/`, this entry included: 150 questions and 145 files read. No question text, no 6-word run of a question or of an answer, and no whole answer.
+- **The same check over `results/summary.json`,** which H4 does not cover: 150 questions and 1 file read; no question text, no 6-word run of a question or of an answer, and no whole answer.
+- No e-mail address, home path or user name in the files of [1], by `grep`: its only `@` are those of "recall@10" and "MRR@10".
+- No commit of this step has a co-author line, and `git status` is clean but for git-ignored files.
+
+### What went unexpectedly
+
+- **Docker Desktop was not running.** `docker info` gave "Cannot connect to the Docker daemon at unix://~/.docker/run/docker.sock. Is the docker daemon running?", and `scripts/db.sh status` printed "absent". The owner starts Docker Desktop (CLAUDE.md), so it was not started here, and the suite with the database was not run; the suite without it skipped the 16 tests that need it.
+- **README's status line was out of date:** it still said that the code was not written and that there were no results. It was replaced (above).
+
+### Left open
+
+1. **The suite with the database,** once Docker Desktop runs: `scripts/db.sh start`, the suite with `TMPDIR` under `.pytest_cache/`, then `scripts/db.sh stop`.
+2. **The owner's blind labels** (SPEC 11.3, the owner's to-do 4): until they exist, the verdict is provisional.
+3. **The website export and the EDGAR demo** (PLAN M12, M13), not run here.
+
+### Commits
+
+In order:
+
+1. Add the results summary and write the results into README
+2. Add the log of the results (this entry)
