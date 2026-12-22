@@ -54,8 +54,10 @@ reference answers take, and none is copied from FinanceBench.
 
 Use: non-commercial. The owner's own website, where the results may be
 published, is non-commercial: the owner confirmed this on 2026-12-15
-(LOG.md). Whether anything is published is still the owner's decision
-(docs/PLAN.md, the owner's to-do 6).
+(LOG.md). Decided on 2026-12-22 (docs/PLAN.md, the owner's to-do 6): the
+repository is public, and the committed answers, grades and retrieval files
+stay as they are, under this notice. The code is under the MIT license
+(LICENSE); this notice covers the derived material only.
 
 The FinanceBench PDFs
 ---------------------

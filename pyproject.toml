@@ -3,6 +3,7 @@ name = "filings-rag-mcp"
 version = "0.1.0"
 description = "Question answering over SEC filings with page citations, served over MCP, and a measured comparison of answer engines on FinanceBench."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "anthropic==2.21.0",

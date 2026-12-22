@@ -177,7 +177,7 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
 3. **Start Docker Desktop** (before M3). It is not started for you. Done on 2026-12-15: Docker Desktop is running.
 4. **Blind labels** (after M9). Fill the `label` column (correct, incorrect or declined) of the 60 rows in `private/blind/packet.csv` without opening `private/blind/key.json`, then say so. If this is not done, README says the grader was checked against the numeric checker only (SPEC 11.3).
 5. **Display name** (before M12): the title the website shows for this project (`title` in `site-export/project.json`).
-6. **Publishing decision** (before anything leaves the Mac):
+6. **Publishing decision** (before anything leaves the Mac). Done on 2026-12-22.
    - whether the repository becomes public;
    - whether answer texts and the passage quotations of the three traces are published;
    - the license of the code.
@@ -185,6 +185,8 @@ What it finds, and what is fixed, goes into LOG and AGENT-WORKFLOW.
    FinanceBench is CC BY-NC 4.0, and the PDFs state no license (DATA, NOTICE). You confirmed on 2026-12-15 that your website is non-commercial, so publishing there is non-commercial use (SPEC 18).
 
    What the committed files hold, for this decision (NOTICE; DATA, "FinanceBench questions"; LOG, "2026-12-20: Review (PLAN M11)"): the answer files under `results/answers/` hold the engines' answers to every test question, a row for each of the 150 in each of the eight runs (one row of `single/nemotron-on` has no answer), and to the 30 development questions; the grader's reasons in `results/grades/grader.jsonl` and `grader-repeat.jsonl` quote the questions and the reference answers; `results/retrieval/single.jsonl` and `shared.jsonl` hold each question's document name and evidence page numbers. Counted on 2026-12-20 over the 49 tracked files under `results/`: no question whole; 6-word runs of question wording in 251 question-and-file pairs across 10 files, of 76 questions; 6-word runs of reference answers in 77 pairs across 9 files, of 27 questions; whole reference answers of 8 or more characters in 29 pairs across 11 files, of 9 questions. The passage texts are not committed (SPEC 16), and the prompts, which hold the questions' text, are in the git-ignored `data/runs/` only.
+
+   Done on 2026-12-22: the repository becomes public (github.com/ChavahScript/filings-rag-mcp); the committed answers, grades and retrieval files stay as they are, under NOTICE; the passage quotations of the three traces may be published on the website with NOTICE's attribution (M12 still waits for to-do 5); the code is under the MIT license (LICENSE, pyproject.toml). The history is not rewritten: before 55b7e4f it holds two bare numeric reference answers, which NOTICE's terms cover.
 
 7. **The verdict rule** (SPEC 13). Done on 2026-12-15: you approved the verdict rule as written, the "inferior" rule included.
 
