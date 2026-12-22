@@ -3568,3 +3568,13 @@ In order:
 4. Add the log of the documentation pass (this entry)
 5. Update SPEC's state line to 2026-12-20
 6. Note the update of SPEC's state line in the log (this change)
+
+## 2026-12-22: Publication (the owner's to-do 6)
+
+The owner decided on 2026-12-22 that the work is finished and is published. Recorded in PLAN (to-do 6, done), NOTICE ("Use") and README ("Data and licenses"): the repository becomes public; the committed answers, grades and retrieval files stay as they are, under NOTICE; the passage quotations of the three traces may be published on the website with NOTICE's attribution when M12 runs (M12 still waits for to-do 5, the display name); the code is under the MIT license, in a new `LICENSE` (holder "the filings-rag-mcp authors", in the form the other repositories use) and as `license = "MIT"` in `pyproject.toml`. The history is not rewritten: before 55b7e4f it holds two bare numeric reference answers, which NOTICE's terms cover.
+
+Order of the publication: these two commits and the 20 commits of 2026-12-18 and 2026-12-19 are pushed; when the CI run on `main` is green, the visibility is changed with `gh repo edit --visibility public` and private vulnerability reporting is turned on. The change of visibility is logged in the entry that follows.
+
+**Not run:** no network, API, GPU, `ssh`, AWS or SEC call, no database and no Docker command; Docker Desktop is not running, so the `db` tests were skipped with their reason. Each command ran as `uv run --offline …` from the repository root, with `TMPDIR` inside `.pytest_cache/tmp`.
+
+Ran: `uv lock --check --offline` -> `Resolved 60 packages`; `uv run --offline ruff check .` -> `All checks passed!`; `uv run --offline pytest tests/test_hygiene.py tests/test_freeze.py -q` -> `95 passed`; `uv run --offline pytest -q` -> `832 passed, 17 skipped, 3 deselected in 123.04s (0:02:03)` (the output is in `data/logs/pytest-2026-12-22-publication.txt`, git-ignored).
