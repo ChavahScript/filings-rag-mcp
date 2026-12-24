@@ -3578,3 +3578,9 @@ Order of the publication: these two commits and the 20 commits of 2026-12-18 and
 **Not run:** no network, API, GPU, `ssh`, AWS or SEC call, no database and no Docker command; Docker Desktop is not running, so the `db` tests were skipped with their reason. Each command ran as `uv run --offline …` from the repository root, with `TMPDIR` inside `.pytest_cache/tmp`.
 
 Ran: `uv lock --check --offline` -> `Resolved 60 packages`; `uv run --offline ruff check .` -> `All checks passed!`; `uv run --offline pytest tests/test_hygiene.py tests/test_freeze.py -q` -> `95 passed`; `uv run --offline pytest -q` -> `832 passed, 17 skipped, 3 deselected in 123.04s (0:02:03)` (the output is in `data/logs/pytest-2026-12-22-publication.txt`, git-ignored).
+
+## 2026-12-23: Visibility changed to public
+
+The CI run on `main` at 0831454 (run 51138059412, the 22 commits of the push of 2026-12-22, the `db` tests included through the service container) finished with success. Then `gh repo edit ChavahScript/filings-rag-mcp --visibility public --accept-visibility-change-consequences` and `gh api -X PUT repos/ChavahScript/filings-rag-mcp/private-vulnerability-reporting` (204). The repository is public since 2026-12-23 (UTC; the evening of 2026-12-22 in New York), as the entry above planned.
+
+**Not run:** nothing else; no test, network, API, GPU or database command.
